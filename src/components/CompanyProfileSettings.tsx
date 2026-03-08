@@ -29,6 +29,8 @@ export function CompanyProfileSettings() {
     iban: "",
     bic: "",
     logo_url: "",
+    accent_color: "#B8860B",
+    secondary_color: "#1E293B",
   });
 
   useEffect(() => {

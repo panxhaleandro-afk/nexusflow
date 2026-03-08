@@ -362,7 +362,7 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
   const today = startOfDay(new Date());
 
   const getDeadlinesForDay = (day: Date) =>
-    deadlines.filter((d) => isSameDay(new Date(d.due_date), day));
+    deadlines.filter((d) => isSameDay(parseLocalDate(d.due_date), day));
 
   return (
     <div className="space-y-4">

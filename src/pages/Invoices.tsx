@@ -1,47 +1,54 @@
 import { useState, useMemo } from "react";
-import { useInvoices, useInvoice, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, FileText, Trash2, Send, Receipt, Euro, Download, PenLine, FileCode } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3 } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
+import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
+import BillingAnalytics from "@/components/BillingAnalytics";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   sent: "bg-blue-100 text-blue-700",
   paid: "bg-green-100 text-green-700",
   cancelled: "bg-red-100 text-red-700",
+};
+
+const einvoiceStatusColors: Record<string, string> = {
+  not_sent: "bg-muted text-muted-foreground",
+  queued: "bg-amber-100 text-amber-700",
+  sent: "bg-blue-100 text-blue-700",
+  delivered: "bg-green-100 text-green-700",
+  rejected: "bg-red-100 text-red-700",
+};
+
+const einvoiceStatusLabels: Record<string, string> = {
+  not_sent: "Non envoyé",
+  queued: "En file",
+  sent: "Envoyé",
+  delivered: "Délivré",
+  rejected: "Rejeté",
 };
 
 function formatCurrency(amount: number) {
@@ -77,7 +84,6 @@ export default function Invoices() {
         .single();
       if (error) throw error;
 
-      // Convert logo to base64 for PDF embedding
       let logoBase64: string | null = null;
       if (companyProfile?.logo_url) {
         try {
@@ -97,6 +103,43 @@ export default function Invoices() {
     }
   };
 
+  const buildUblData = (inv: any): UblInvoiceData => ({
+    invoiceNumber: inv.invoice_number,
+    issueDate: inv.issue_date,
+    dueDate: inv.due_date,
+    supplier: {
+      name: companyProfile?.company_name || "—",
+      vatNumber: companyProfile?.vat_number,
+      address: companyProfile?.address,
+      postalCode: companyProfile?.postal_code,
+      city: companyProfile?.city,
+      email: companyProfile?.email,
+      phone: companyProfile?.phone,
+    },
+    customer: {
+      name: inv.clients?.company_name || "—",
+      vatNumber: inv.clients?.vat_number,
+      peppolEndpointId: inv.clients?.peppol_endpoint_id,
+      address: inv.clients?.address,
+      postalCode: inv.clients?.postal_code,
+      city: inv.clients?.city,
+    },
+    lines: (inv.invoice_lines || []).map((l: any, i: number) => ({
+      id: String(i + 1),
+      description: l.description,
+      quantity: Number(l.quantity),
+      unitPrice: Number(l.unit_price),
+      vatRate: Number(l.vat_rate),
+      lineTotal: Number(l.line_total),
+    })),
+    subtotal: Number(inv.subtotal),
+    vatAmount: Number(inv.vat_amount),
+    total: Number(inv.total),
+    notes: inv.notes,
+    paymentIban: companyProfile?.iban,
+    paymentBic: companyProfile?.bic,
+  });
+
   const handleExportUbl = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
@@ -107,46 +150,30 @@ export default function Invoices() {
         .single();
       if (error) throw error;
 
-      const inv = data as any;
-      const ublData: UblInvoiceData = {
-        invoiceNumber: inv.invoice_number,
-        issueDate: inv.issue_date,
-        dueDate: inv.due_date,
-        supplier: {
-          name: companyProfile?.company_name || "—",
-          vatNumber: companyProfile?.vat_number,
-          address: companyProfile?.address,
-          postalCode: companyProfile?.postal_code,
-          city: companyProfile?.city,
-          email: companyProfile?.email,
-          phone: companyProfile?.phone,
-        },
-        customer: {
-          name: inv.clients?.company_name || "—",
-          vatNumber: inv.clients?.vat_number,
-          peppolEndpointId: inv.clients?.peppol_endpoint_id,
-          address: inv.clients?.address,
-          postalCode: inv.clients?.postal_code,
-          city: inv.clients?.city,
-        },
-        lines: (inv.invoice_lines || []).map((l: any, i: number) => ({
-          id: String(i + 1),
-          description: l.description,
-          quantity: Number(l.quantity),
-          unitPrice: Number(l.unit_price),
-          vatRate: Number(l.vat_rate),
-          lineTotal: Number(l.line_total),
-        })),
-        subtotal: Number(inv.subtotal),
-        vatAmount: Number(inv.vat_amount),
-        total: Number(inv.total),
-        notes: inv.notes,
-        paymentIban: companyProfile?.iban,
-        paymentBic: companyProfile?.bic,
-      };
+      const ublData = buildUblData(data);
+      const validation = validateUblData(ublData);
+
+      if (!validation.valid) {
+        toast({
+          title: "Validation EN 16931 échouée",
+          description: validation.errors.join(" • "),
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (validation.warnings.length > 0) {
+        toast({
+          title: "Avertissements Peppol",
+          description: validation.warnings.slice(0, 3).join(" • "),
+        });
+      }
 
       downloadUblXml(ublData);
-      toast({ title: "UBL XML téléchargé" });
+
+      // Update einvoice_status to queued
+      await updateInvoice.mutateAsync({ id: invoiceId, einvoice_status: "queued" });
+      toast({ title: "UBL XML téléchargé", description: "Statut e-facture mis à jour → En file" });
     } catch (err: any) {
       toast({ title: "Erreur export UBL", description: err.message, variant: "destructive" });
     }
@@ -191,29 +218,38 @@ export default function Invoices() {
         total,
         lines,
       });
-      toast({ title: "Invoice created" });
+      toast({ title: "Facture créée" });
       setDialogOpen(false);
       setSelectedClientId("");
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: "Erreur", description: err.message, variant: "destructive" });
     }
   };
 
   const handleStatusChange = async (id: string, status: string) => {
     try {
       await updateInvoice.mutateAsync({ id, status });
-      toast({ title: `Invoice marked as ${status}` });
+      toast({ title: `Facture marquée ${status}` });
     } catch {
-      toast({ title: "Error updating invoice", variant: "destructive" });
+      toast({ title: "Erreur mise à jour", variant: "destructive" });
+    }
+  };
+
+  const handleEinvoiceStatusChange = async (id: string, einvoice_status: string) => {
+    try {
+      await updateInvoice.mutateAsync({ id, einvoice_status });
+      toast({ title: `Statut e-facture → ${einvoiceStatusLabels[einvoice_status]}` });
+    } catch {
+      toast({ title: "Erreur mise à jour", variant: "destructive" });
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await deleteInvoice.mutateAsync(id);
-      toast({ title: "Invoice deleted" });
+      toast({ title: "Facture supprimée" });
     } catch {
-      toast({ title: "Error deleting invoice", variant: "destructive" });
+      toast({ title: "Erreur suppression", variant: "destructive" });
     }
   };
 
@@ -241,101 +277,131 @@ export default function Invoices() {
       {/* Summary cards */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Draft</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Brouillon</CardTitle></CardHeader>
           <CardContent><p className="text-2xl font-bold">{formatCurrency(totalDraft)}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Sent / Awaiting</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Envoyé / En attente</CardTitle></CardHeader>
           <CardContent><p className="text-2xl font-bold">{formatCurrency(totalSent)}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Paid</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Payé</CardTitle></CardHeader>
           <CardContent><p className="text-2xl font-bold text-green-600">{formatCurrency(totalPaid)}</p></CardContent>
         </Card>
       </div>
 
-      {/* Invoices table */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
-      ) : invoices.length === 0 ? (
-        <Card><CardContent className="py-12 text-center text-muted-foreground">No invoices yet. Create one from uninvoiced time entries.</CardContent></Card>
-      ) : (
-        <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Invoice #</TableHead>
-                <TableHead>Client</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="w-[100px]" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {invoices.map((inv: any) => (
-                <TableRow key={inv.id}>
-                  <TableCell className="font-mono text-sm">{inv.invoice_number}</TableCell>
-                  <TableCell>{inv.clients?.company_name || "—"}</TableCell>
-                  <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
-                  <TableCell>
-                    <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
-                      <SelectTrigger className="w-28 h-7 text-xs">
-                        <Badge variant="outline" className={`${statusColors[inv.status]} text-xs`}>{inv.status}</Badge>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {["draft", "sent", "paid", "cancelled"].map((s) => (
-                          <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="Télécharger UBL XML (EN 16931)">
-                        <FileCode className="h-4 w-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Supprimer la facture ?</AlertDialogTitle>
-                            <AlertDialogDescription>Ceci supprimera définitivement {inv.invoice_number}.</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Annuler</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDelete(inv.id)}>Supprimer</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      {/* Tabs: Invoices / Analytics */}
+      <Tabs defaultValue="invoices">
+        <TabsList>
+          <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="analytics" className="gap-1">
+            <BarChart3 className="h-4 w-4" /> Analyse
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="invoices" className="mt-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+          ) : invoices.length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-muted-foreground">Aucune facture. Créez-en une à partir de vos prestations.</CardContent></Card>
+          ) : (
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N° Facture</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead>E-facture</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="w-[100px]" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invoices.map((inv: any) => (
+                    <TableRow key={inv.id}>
+                      <TableCell className="font-mono text-sm">{inv.invoice_number}</TableCell>
+                      <TableCell>{inv.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell>
+                        <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
+                          <SelectTrigger className="w-28 h-7 text-xs">
+                            <Badge variant="outline" className={`${statusColors[inv.status]} text-xs`}>{inv.status}</Badge>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["draft", "sent", "paid", "cancelled"].map((s) => (
+                              <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                        <Select value={inv.einvoice_status || "not_sent"} onValueChange={(v) => handleEinvoiceStatusChange(inv.id, v)}>
+                          <SelectTrigger className="w-28 h-7 text-xs">
+                            <Badge variant="outline" className={`${einvoiceStatusColors[inv.einvoice_status || "not_sent"]} text-xs`}>
+                              {einvoiceStatusLabels[inv.einvoice_status || "not_sent"]}
+                            </Badge>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["not_sent", "queued", "sent", "delivered", "rejected"].map((s) => (
+                              <SelectItem key={s} value={s}>{einvoiceStatusLabels[s]}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
+                            <FileCode className="h-4 w-4" />
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Supprimer la facture ?</AlertDialogTitle>
+                                <AlertDialogDescription>Ceci supprimera définitivement {inv.invoice_number}.</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDelete(inv.id)}>Supprimer</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="analytics" className="mt-4">
+          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} />
+        </TabsContent>
+      </Tabs>
 
       {/* Create invoice dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>Create Invoice from Time Entries</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Créer une facture depuis les prestations</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Client</Label>
               <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                <SelectTrigger><SelectValue placeholder="Select client with uninvoiced time" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un client avec des prestations non facturées" /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(uninvoicedByClient).map(([cid, c]) => (
                     <SelectItem key={cid} value={cid}>
-                      {c.name} — {formatCurrency(c.total)} ({c.entries.length} entries)
+                      {c.name} — {formatCurrency(c.total)} ({c.entries.length} entrées)
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -348,7 +414,7 @@ export default function Invoices() {
                   {selectedEntries.map((e: any) => (
                     <div key={e.id} className="flex items-center justify-between p-2 text-sm">
                       <div className="flex-1 min-w-0">
-                        <span className="truncate">{e.description || "Time entry"}</span>
+                        <span className="truncate">{e.description || "Prestation"}</span>
                         <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
                       </div>
                       <span className="shrink-0 ml-2 font-mono text-xs">
@@ -358,15 +424,15 @@ export default function Invoices() {
                   ))}
                 </div>
                 <div className="space-y-1 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">VAT (21%)</span><span>{formatCurrency(vatAmount)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatCurrency(subtotal)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">TVA (21%)</span><span>{formatCurrency(vatAmount)}</span></div>
                   <div className="flex justify-between font-bold border-t pt-1"><span>Total</span><span>{formatCurrency(total)}</span></div>
                 </div>
                 <div className="flex gap-2 pt-2">
                   <Button onClick={handleCreateInvoice} disabled={createInvoice.isPending} className="gap-2">
-                    <Receipt className="h-4 w-4" /> {createInvoice.isPending ? "Creating…" : "Create invoice"}
+                    <Receipt className="h-4 w-4" /> {createInvoice.isPending ? "Création…" : "Créer la facture"}
                   </Button>
-                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>
                 </div>
               </>
             )}

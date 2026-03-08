@@ -110,7 +110,7 @@ function generateTaxFilingDeadlines(
     // Personal income tax (IPP) – Tax-on-Web deadline typically June 30
     deadlines.push({
       title: `Personal Income Tax (IPP) – Tax year ${year - 1}`,
-      due_date: formatDate(new Date(year, 5, 30)), // June 30
+      due_date: formatDate(nextBusinessDay(new Date(year, 5, 30))), // June 30
       category: "income_tax",
       client_id: clientId,
       created_by: createdBy,

@@ -67,6 +67,8 @@ export default function ClientDetail() {
   const addNote = useAddNote();
   const addMandate = useAddMandate();
   const upsertCompliance = useUpsertCompliance();
+  const updateClient = useUpdateClient();
+  const generateBelgianDeadlines = useGenerateBelgianDeadlines();
 
   const [noteText, setNoteText] = useState("");
   const [noteTarget, setNoteTarget] = useState<string>("primary");

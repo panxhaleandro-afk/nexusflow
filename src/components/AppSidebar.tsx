@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, Building2, CalendarClock } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, Building2, CalendarClock, Timer } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";

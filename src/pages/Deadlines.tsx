@@ -212,23 +212,25 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
+function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }: {
   deadlines: any[];
   onToggleComplete: (d: any) => void;
   onDelete: (id: string) => void;
+  onVatParsed: (suggestion: VatEmailSuggestion) => void;
 }) {
   const today = startOfDay(new Date());
   const { user } = useAuth();
   const updateDeadline = useUpdateDeadline();
   const { toast } = useToast();
+  const [parsingId, setParsingId] = useState<string | null>(null);
 
-  const handleFileUpload = async (deadlineId: string, file: File) => {
+  const handleFileUpload = async (deadline: any, file: File) => {
     if (!user) return;
     if (file.type !== "application/pdf") {
       toast({ title: "Only PDF files are allowed", variant: "destructive" });
       return;
     }
-    const path = `${user.id}/${deadlineId}/${file.name}`;
+    const path = `${user.id}/${deadline.id}/${file.name}`;
     const { error: uploadError } = await supabase.storage
       .from("deadline-documents")
       .upload(path, file, { upsert: true });
@@ -237,10 +239,45 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
       return;
     }
     try {
-      await updateDeadline.mutateAsync({ id: deadlineId, file_path: path });
-      toast({ title: "PDF attached" });
+      await updateDeadline.mutateAsync({ id: deadline.id, file_path: path });
+      toast({ title: "PDF attached, analyzing…" });
     } catch {
       toast({ title: "Failed to save attachment", variant: "destructive" });
+      return;
+    }
+
+    // Parse the PDF for VAT data
+    setParsingId(deadline.id);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("clientName", deadline.clients?.company_name || "");
+      formData.append("clientEmail", deadline.clients?.email || "");
+      formData.append("deadlineTitle", deadline.title || "");
+
+      const resp = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-vat-pdf`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: formData,
+        }
+      );
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to parse PDF");
+      }
+
+      const result: VatEmailSuggestion = await resp.json();
+      onVatParsed(result);
+    } catch (err: any) {
+      console.error("VAT parse error:", err);
+      toast({ title: "Could not analyze PDF", description: err.message, variant: "destructive" });
+    } finally {
+      setParsingId(null);
     }
   };
 

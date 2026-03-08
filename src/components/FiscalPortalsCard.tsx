@@ -23,6 +23,12 @@ export default function FiscalPortalsCard({ clientType, intervatAccess, myminfin
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        <Alert className="border-muted">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            NexusFlow never stores eID PINs or itsme credentials. Portal links open official authentication flows in a new tab.
+          </AlertDescription>
+        </Alert>
         {links.map((link) => (
           <div key={link.label} className="flex items-start justify-between gap-3">
             <div className="min-w-0">

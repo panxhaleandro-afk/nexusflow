@@ -6,26 +6,41 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { MfaChallenge } from "@/components/MfaChallenge";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [needsMfa, setNeedsMfa] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
-    } else {
-      navigate("/");
+      setLoading(false);
+      return;
     }
+    // Check if user has MFA enrolled
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const hasVerifiedTotp = factors?.totp?.some((f) => f.status === "verified");
+    if (hasVerifiedTotp) {
+      setNeedsMfa(true);
+      setLoading(false);
+      return;
+    }
+    navigate("/");
     setLoading(false);
   };
+
+  if (needsMfa) {
+    return <MfaChallenge onSuccess={() => navigate("/")} />;
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">

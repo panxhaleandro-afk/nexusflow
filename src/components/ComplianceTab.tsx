@@ -14,7 +14,8 @@ import { useAmlAssessments, useAddAmlAssessment } from "@/hooks/useAmlAssessment
 import { useClientAcceptance, useUpsertClientAcceptance } from "@/hooks/useClientAcceptance";
 import { useGdprRequests, useAddGdprRequest, useUpdateGdprRequest } from "@/hooks/useGdprRequests";
 import { useUpsertCompliance } from "@/hooks/useClients";
-import { Plus, Trash2, Upload, AlertTriangle, Shield, FileText, Users, CheckCircle2 } from "lucide-react";
+import { useGenerateComplianceReminders } from "@/hooks/useComplianceReminders";
+import { Plus, Trash2, Upload, AlertTriangle, Shield, FileText, Users, CheckCircle2, Bell } from "lucide-react";
 
 interface ComplianceTabProps {
   clientId: string;

@@ -120,9 +120,9 @@ export default function EmailComposer({
       if (data.subject) setSubject(data.subject);
       if (data.body) setBody(data.body);
       setCurrentLang(targetLang);
-      toast({ title: `Translated to ${languageOptions.find((l) => l.value === targetLang)?.label}` });
+      toast({ title: `Traduit en ${languageOptions.find((l) => l.value === targetLang)?.label}` });
     } catch (err: any) {
-      toast({ title: "Translation failed", description: err.message, variant: "destructive" });
+      toast({ title: "Échec de la traduction", description: err.message, variant: "destructive" });
     } finally {
       setTranslating(false);
     }

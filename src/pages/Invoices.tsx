@@ -391,8 +391,12 @@ export default function Invoices() {
           )}
         </TabsContent>
 
+        <TabsContent value="expenses" className="mt-4">
+          <ExpensesTab />
+        </TabsContent>
+
         <TabsContent value="analytics" className="mt-4">
-          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} />
+          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
         </TabsContent>
       </Tabs>
 

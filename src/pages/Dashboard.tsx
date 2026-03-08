@@ -40,7 +40,7 @@ export default function Dashboard() {
     .filter((d: any) => d.status !== "completed" && !isBefore(parseLocalDate(d.due_date), today))
     .slice(0, 5);
   const overdueCount = deadlines.filter((d: any) =>
-    isBefore(new Date(d.due_date), today) && d.status !== "completed"
+    isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed"
   ).length;
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);

@@ -16,12 +16,12 @@ interface GenerateDeadlinesParams {
 interface DeadlineToCreate {
   title: string;
   due_date: string;
-  category: string;
+  category: DeadlineCategory;
   client_id: string;
   created_by: string;
   recurring: boolean;
   recurrence_interval: string | null;
-  priority: string;
+  priority: DeadlinePriority;
   description: string;
 }
 

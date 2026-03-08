@@ -117,7 +117,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   let y = 14;
 
   if (s.logoBase64) {
-    try { doc.addImage(s.logoBase64, "PNG", margin, y, 40, 20); } catch { /* skip */ }
+    try { doc.addImage(s.logoBase64, "PNG", margin, y - 2, 50, 25); } catch { /* skip */ }
   }
 
   let sellerY = y + 2;

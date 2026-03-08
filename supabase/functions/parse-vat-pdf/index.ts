@@ -226,7 +226,7 @@ async function processGeneralDocument(
     const toolCall = aiResult.choices?.[0]?.message?.tool_calls?.[0];
 
     let emailSubject = `${categoryLabel} – ${deadlineTitle}`;
-    let suggestedEmail = `Beste,\n\nHierbij ontvangt u het document voor "${deadlineTitle}" (${categoryLabel}).\n\nHet document is bijgevoegd aan deze e-mail.\n\nMet vriendelijke groeten`;
+    let suggestedEmail = `Bonjour,\n\nVeuillez trouver ci-joint le document relatif à "${deadlineTitle}" (${categoryLabel}).\n\nLe document est joint à cet e-mail.\n\nCordialement`;
 
     if (toolCall?.function?.arguments) {
       const parsed = JSON.parse(toolCall.function.arguments);

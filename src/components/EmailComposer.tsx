@@ -60,7 +60,7 @@ export default function EmailComposer({
   const [body, setBody] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [currentLang, setCurrentLang] = useState("nl");
+  const [currentLang, setCurrentLang] = useState("fr");
 
   // Initialize with AI suggestion or first matching template
   if (open && !initialized) {

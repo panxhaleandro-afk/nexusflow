@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.parse-vat-pdf]
 verify_jwt = false
+
+[functions.extract-client-info]
+verify_jwt = false

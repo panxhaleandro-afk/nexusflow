@@ -78,6 +78,8 @@ export default function ClientNew() {
         <ArrowLeft className="h-4 w-4" /> Back to clients
       </Button>
 
+      <ClientAIExtractor onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))} />
+
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Type & Identity */}
         <Card>

@@ -524,6 +524,19 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                     </SelectContent>
                   </Select>
 
+                  {/* Intervat export for VAT deadlines */}
+                  {d.category === "vat_return" && (d.status === "filed" || d.status === "prepared") && d.clients?.company_name && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-muted-foreground hover:text-primary"
+                      title="Export Intervat XML"
+                      onClick={() => setIntervatDeadline(d)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  )}
+
                   {/* Compose email button */}
                   {d.clients?.email && (
                     <Button

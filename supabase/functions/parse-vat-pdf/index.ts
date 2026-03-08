@@ -182,7 +182,7 @@ async function processGeneralDocument(
         messages: [
           {
             role: "system",
-            content: `You are a Belgian accountant's assistant. Generate short, professional emails in Dutch (Flemish style). Always use "Beste" as greeting and "Met vriendelijke groeten" as closing. Keep it concise — max 4-5 lines of body text.`,
+            content: `You are a Belgian accountant's assistant. Generate short, professional emails in French. Always use "Bonjour" as greeting and "Cordialement" as closing. Keep it concise — max 4-5 lines of body text.`,
           },
           {
             role: "user",

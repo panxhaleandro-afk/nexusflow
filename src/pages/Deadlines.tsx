@@ -41,6 +41,8 @@ interface VatEmailSuggestion {
   suggestedEmail: string;
   emailSubject: string;
   clientEmail: string;
+  /** The deadline that triggered this suggestion */
+  sourceDeadline?: any;
 }
 
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];

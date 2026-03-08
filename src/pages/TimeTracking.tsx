@@ -344,7 +344,8 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
     return acc;
   }, {});
 
-  const clientList = Object.entries(byClient).sort(([, a], [, b]) => b.totalAmount - a.totalAmount);
+  type ClientRecap = { name: string; totalMin: number; totalAmount: number; ids: string[] };
+  const clientList = Object.entries(byClient).sort(([, a], [, b]) => (b as ClientRecap).totalAmount - (a as ClientRecap).totalAmount) as [string, ClientRecap][];
 
   if (clientList.length === 0) return null;
 

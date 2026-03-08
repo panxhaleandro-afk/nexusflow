@@ -13,18 +13,18 @@ import { useToast } from "@/hooks/use-toast";
 import { Copy, Mail, FileText, Languages, Loader2 } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
-  vat_return: "VAT Return",
-  documents_request: "Documents Request",
-  payment_reminder: "Payment Reminder",
-  annual_accounts: "Annual Accounts",
-  corporate_tax: "Corporate Tax",
-  income_tax: "Income Tax",
-  general: "General",
+  vat_return: "Déclaration TVA",
+  documents_request: "Demande de documents",
+  payment_reminder: "Rappel de paiement",
+  annual_accounts: "Comptes annuels",
+  corporate_tax: "Impôt des sociétés",
+  income_tax: "IPP",
+  general: "Général",
 };
 
 const languageOptions = [
-  { value: "nl", label: "🇧🇪 Nederlands" },
   { value: "fr", label: "🇫🇷 Français" },
+  { value: "nl", label: "🇧🇪 Nederlands" },
   { value: "en", label: "🇬🇧 English" },
 ];
 
@@ -86,7 +86,7 @@ export default function EmailComposer({
     setSelectedTemplateId("ai");
     setSubject("");
     setBody("");
-    setCurrentLang("nl");
+    setCurrentLang("fr");
   }
 
   function applyTemplate(template: EmailTemplate) {
@@ -120,9 +120,9 @@ export default function EmailComposer({
       if (data.subject) setSubject(data.subject);
       if (data.body) setBody(data.body);
       setCurrentLang(targetLang);
-      toast({ title: `Translated to ${languageOptions.find((l) => l.value === targetLang)?.label}` });
+      toast({ title: `Traduit en ${languageOptions.find((l) => l.value === targetLang)?.label}` });
     } catch (err: any) {
-      toast({ title: "Translation failed", description: err.message, variant: "destructive" });
+      toast({ title: "Échec de la traduction", description: err.message, variant: "destructive" });
     } finally {
       setTranslating(false);
     }
@@ -132,12 +132,12 @@ export default function EmailComposer({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(body);
-    toast({ title: "Email copied to clipboard" });
+    toast({ title: "Email copié dans le presse-papiers" });
   };
 
   const handleSendViaMailto = async () => {
     if (!recipientEmail) {
-      toast({ title: "No recipient email", variant: "destructive" });
+      toast({ title: "Aucun destinataire", variant: "destructive" });
       return;
     }
 
@@ -176,10 +176,10 @@ export default function EmailComposer({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Mail className="h-5 w-5" />
-            Email Composer
+            Composer un email
           </DialogTitle>
           <DialogDescription>
-            Choose a template or use the AI suggestion, then edit and send.
+            Choisissez un modèle ou utilisez la suggestion IA, puis modifiez et envoyez.
           </DialogDescription>
         </DialogHeader>
 
@@ -187,15 +187,15 @@ export default function EmailComposer({
           {/* Template picker + language */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2 space-y-2">
-              <Label>Template</Label>
+              <Label>Modèle</Label>
               <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a template…" />
+                  <SelectValue placeholder="Sélectionner un modèle…" />
                 </SelectTrigger>
                 <SelectContent>
                   {aiSuggestion && (
                     <SelectItem value="ai">
-                      ✨ AI-generated suggestion
+                      ✨ Suggestion générée par IA
                     </SelectItem>
                   )}
                   {sortedTemplates.map((t) => (
@@ -215,7 +215,7 @@ export default function EmailComposer({
 
             <div className="space-y-2">
               <Label className="flex items-center gap-1">
-                <Languages className="h-3.5 w-3.5" /> Language
+                <Languages className="h-3.5 w-3.5" /> Langue
               </Label>
               <Select value={currentLang} onValueChange={handleTranslate} disabled={translating}>
                 <SelectTrigger>
@@ -232,35 +232,35 @@ export default function EmailComposer({
 
           {translating && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Traduction en cours…
             </div>
           )}
 
           {/* Recipient */}
           <div className="space-y-2">
-            <Label>To</Label>
+            <Label>Destinataire</Label>
             <Input value={recipientEmail} disabled className="font-mono text-sm" />
           </div>
 
           {/* Subject */}
           <div className="space-y-2">
-            <Label>Subject</Label>
+            <Label>Objet</Label>
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="text-sm" />
           </div>
 
           {/* Body */}
           <div className="space-y-2">
-            <Label>Email body</Label>
+            <Label>Corps du message</Label>
             <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="font-mono text-sm" />
           </div>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={handleCopy} className="gap-2">
-            <Copy className="h-4 w-4" /> Copy
+            <Copy className="h-4 w-4" /> Copier
           </Button>
           <Button onClick={handleSendViaMailto} className="gap-2" disabled={!recipientEmail}>
-            <Mail className="h-4 w-4" /> Open in email client
+            <Mail className="h-4 w-4" /> Ouvrir dans le client mail
           </Button>
         </DialogFooter>
       </DialogContent>

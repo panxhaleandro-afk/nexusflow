@@ -135,7 +135,7 @@ export function getTemplateVariables(context: {
   if (context.deadline) {
     vars.deadline_title = context.deadline.title || "";
     vars.due_date = context.deadline.due_date
-      ? new Date(context.deadline.due_date + "T00:00:00").toLocaleDateString("nl-BE")
+      ? new Date(context.deadline.due_date + "T00:00:00").toLocaleDateString("fr-BE")
       : "";
     vars.period = context.deadline.title || "";
     vars.filing_reference = context.deadline.filing_reference || "";

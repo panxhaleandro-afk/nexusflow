@@ -147,7 +147,7 @@ export default function Dashboard() {
                     <p className="font-medium">{d.title}</p>
                     <p className="text-sm text-muted-foreground">
                       {d.clients?.company_name && `${d.clients.company_name} • `}
-                      Due {format(new Date(d.due_date), "dd MMM yyyy")}
+                      Due {format(parseLocalDate(d.due_date), "dd MMM yyyy")}
                     </p>
                   </div>
                   <Badge variant="outline">{d.category.replace("_", " ")}</Badge>

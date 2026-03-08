@@ -247,6 +247,12 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
   const updateDeadline = useUpdateDeadline();
   const { toast } = useToast();
   const [parsingId, setParsingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Get task counts for all deadlines
+  const deadlineIds = deadlines.map((d: any) => d.id);
+  const { data: taskCounts = {} } = useTaskCounts(deadlineIds);
+  const [parsingId, setParsingId] = useState<string | null>(null);
 
   const handleFileUpload = async (deadline: any, file: File) => {
     if (!user) return;

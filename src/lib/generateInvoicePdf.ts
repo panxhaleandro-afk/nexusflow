@@ -19,6 +19,7 @@ interface SellerInfo {
   email?: string | null;
   iban?: string | null;
   bic?: string | null;
+  logoBase64?: string | null;
 }
 
 interface InvoiceData {
@@ -68,16 +69,26 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;
   const rightCol = pageW - margin;
+  const s = seller || {};
+
+  // --- Logo ---
+  let headerY = 18;
+  if (s.logoBase64) {
+    try {
+      doc.addImage(s.logoBase64, "PNG", margin, 10, 30, 15);
+      headerY = 30;
+    } catch { /* skip if image fails */ }
+  }
 
   // --- Header ---
   doc.setFontSize(22);
   doc.setFont("helvetica", "bold");
-  doc.text("FACTURE", margin, 25);
+  doc.text("FACTURE", margin, headerY + 7);
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(100, 100, 100);
-  doc.text(`N° ${invoice.invoice_number}`, margin, 32);
+  doc.text(`N° ${invoice.invoice_number}`, margin, headerY + 14);
   doc.setTextColor(0, 0, 0);
 
   // --- Seller info (top-right) ---
@@ -87,7 +98,6 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.setFont("helvetica", "normal");
   doc.setTextColor(80, 80, 80);
   let sellerY = 23;
-  const s = seller || {};
   doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
   sellerY += 4;
   if (s.address) { doc.text(s.address, rightCol, sellerY, { align: "right" }); sellerY += 4; }

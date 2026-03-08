@@ -1,19 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
-import { Building2, Save } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { Building2, Save, Upload, X } from "lucide-react";
 
 export function CompanyProfileSettings() {
   const { data: profile, isLoading } = useCompanyProfile();
+  const { user } = useAuth();
   const upsert = useUpsertCompanyProfile();
   const { toast } = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
 
   const [form, setForm] = useState({
-    company_name: "",
+    company_name: "Entelechy BE",
     vat_number: "",
     address: "",
     postal_code: "",
@@ -23,12 +28,13 @@ export function CompanyProfileSettings() {
     email: "",
     iban: "",
     bic: "",
+    logo_url: "",
   });
 
   useEffect(() => {
     if (profile) {
       setForm({
-        company_name: profile.company_name || "",
+        company_name: profile.company_name || "Entelechy BE",
         vat_number: profile.vat_number || "",
         address: profile.address || "",
         postal_code: profile.postal_code || "",
@@ -38,9 +44,34 @@ export function CompanyProfileSettings() {
         email: profile.email || "",
         iban: profile.iban || "",
         bic: profile.bic || "",
+        logo_url: profile.logo_url || "",
       });
     }
   }, [profile]);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    setUploading(true);
+    try {
+      const ext = file.name.split(".").pop();
+      const path = `${user.id}/logo.${ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from("company-logos")
+        .upload(path, file, { upsert: true });
+      if (uploadErr) throw uploadErr;
+      const { data: urlData } = supabase.storage.from("company-logos").getPublicUrl(path);
+      const url = urlData.publicUrl;
+      setForm((f) => ({ ...f, logo_url: url }));
+      toast({ title: "Logo uploaded" });
+    } catch (err: any) {
+      toast({ title: "Upload error", description: err.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveLogo = () => setForm((f) => ({ ...f, logo_url: "" }));
 
   const handleSave = async () => {
     try {
@@ -74,6 +105,32 @@ export function CompanyProfileSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {/* Logo section */}
+        <div className="mb-6 space-y-2">
+          <Label>Company Logo</Label>
+          <div className="flex items-center gap-4">
+            {form.logo_url ? (
+              <div className="relative">
+                <img src={form.logo_url} alt="Company logo" className="h-16 w-auto rounded border bg-background object-contain p-1" />
+                <button onClick={handleRemoveLogo} className="absolute -top-2 -right-2 rounded-full bg-destructive p-0.5 text-destructive-foreground">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex h-16 w-24 items-center justify-center rounded border border-dashed text-xs text-muted-foreground">
+                No logo
+              </div>
+            )}
+            <div>
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+              <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-1">
+                <Upload className="h-3 w-3" /> {uploading ? "Uploading…" : "Upload logo"}
+              </Button>
+              <p className="text-xs text-muted-foreground mt-1">PNG or JPG, max 2 MB</p>
+            </div>
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="cp_name">Company Name</Label>

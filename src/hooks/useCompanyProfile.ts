@@ -15,6 +15,7 @@ export interface CompanyProfile {
   email: string | null;
   iban: string | null;
   bic: string | null;
+  logo_url: string | null;
 }
 
 export function useCompanyProfile() {

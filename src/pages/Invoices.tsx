@@ -61,6 +61,21 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
 
+  const handleExportPdf = async (invoiceId: string) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
+        .eq("id", invoiceId)
+        .single();
+      if (error) throw error;
+      generateInvoicePdf(data as any);
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    }
+  };
+
   // Uninvoiced billable entries grouped by client
   const uninvoicedByClient = useMemo(() => {
     const uninvoiced = (entries as any[]).filter((e) => e.billable && !e.invoiced && e.client_id);

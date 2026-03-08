@@ -244,7 +244,7 @@ export default function EmailComposer({
 
           {/* Subject */}
           <div className="space-y-2">
-            <Label>Subject</Label>
+            <Label>Objet</Label>
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="text-sm" />
           </div>
 

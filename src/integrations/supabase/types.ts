@@ -406,6 +406,7 @@ export type Database = {
           linked_client_id: string | null
           myminfin_access: string | null
           nace_codes: string[] | null
+          peppol_endpoint_id: string | null
           phone: string | null
           postal_code: string | null
           status: string
@@ -431,6 +432,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null
           status?: string
@@ -456,6 +458,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null
           status?: string
@@ -859,6 +862,7 @@ export type Database = {
           created_at: string
           created_by: string
           due_date: string | null
+          einvoice_status: Database["public"]["Enums"]["einvoice_status"] | null
           id: string
           invoice_number: string
           issue_date: string
@@ -875,6 +879,9 @@ export type Database = {
           created_at?: string
           created_by: string
           due_date?: string | null
+          einvoice_status?:
+            | Database["public"]["Enums"]["einvoice_status"]
+            | null
           id?: string
           invoice_number: string
           issue_date?: string
@@ -891,6 +898,9 @@ export type Database = {
           created_at?: string
           created_by?: string
           due_date?: string | null
+          einvoice_status?:
+            | Database["public"]["Enums"]["einvoice_status"]
+            | null
           id?: string
           invoice_number?: string
           issue_date?: string
@@ -1327,6 +1337,7 @@ export type Database = {
         | "prepared"
         | "under_review"
         | "filed"
+      einvoice_status: "not_sent" | "queued" | "sent" | "delivered" | "rejected"
       invoice_status: "draft" | "sent" | "paid" | "cancelled"
       kyc_status: "not_started" | "in_progress" | "verified" | "expired"
       mandate_status: "active" | "inactive" | "pending"
@@ -1492,6 +1503,7 @@ export const Constants = {
         "under_review",
         "filed",
       ],
+      einvoice_status: ["not_sent", "queued", "sent", "delivered", "rejected"],
       invoice_status: ["draft", "sent", "paid", "cancelled"],
       kyc_status: ["not_started", "in_progress", "verified", "expired"],
       mandate_status: ["active", "inactive", "pending"],

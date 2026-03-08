@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe } from "lucide-react";
+import FiscalPortalsCard from "@/components/FiscalPortalsCard";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
@@ -292,6 +293,13 @@ export default function ClientDetail() {
               </CardContent>
             </Card>
           )}
+
+          {/* Fiscal Portals */}
+          <FiscalPortalsCard
+            clientType={clientType}
+            intervatAccess={(client as any).intervat_access}
+            myminfinAccess={(client as any).myminfin_access}
+          />
 
           <div className="grid gap-4 md:grid-cols-3">
             <Card>

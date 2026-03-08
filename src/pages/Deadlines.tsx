@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2, ChevronDown, ChevronRight, ListTodo } from "lucide-react";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2, ChevronDown, ChevronRight, ListTodo, Download } from "lucide-react";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
@@ -38,6 +38,7 @@ import EmailComposer from "@/components/EmailComposer";
 import { useTaskCounts } from "@/hooks/useTasks";
 import TaskList from "@/components/TaskList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import IntervatExportDialog from "@/components/IntervatExportDialog";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -305,6 +306,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
   const { toast } = useToast();
   const [parsingId, setParsingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [intervatDeadline, setIntervatDeadline] = useState<any>(null);
 
   // Get task counts for all deadlines
   const deadlineIds = deadlines.map((d: any) => d.id);
@@ -522,6 +524,19 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                     </SelectContent>
                   </Select>
 
+                  {/* Intervat export for VAT deadlines */}
+                  {d.category === "vat_return" && (d.status === "filed" || d.status === "prepared") && d.clients?.company_name && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-muted-foreground hover:text-primary"
+                      title="Export Intervat XML"
+                      onClick={() => setIntervatDeadline(d)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  )}
+
                   {/* Compose email button */}
                   {d.clients?.email && (
                     <Button
@@ -565,6 +580,15 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           );
         })
       )}
+
+      {/* Intervat export dialog */}
+      <IntervatExportDialog
+        open={!!intervatDeadline}
+        onOpenChange={(open) => !open && setIntervatDeadline(null)}
+        deadline={intervatDeadline}
+        clientVatNumber={intervatDeadline?.clients?.company_name ? (intervatDeadline as any).clients?.vat_number : undefined}
+        clientName={intervatDeadline?.clients?.company_name}
+      />
     </div>
   );
 }

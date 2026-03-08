@@ -258,6 +258,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
       formData.append("clientEmail", deadline.clients?.email || "");
       formData.append("deadlineTitle", deadline.title || "");
       formData.append("deadlineId", deadline.id);
+      formData.append("category", deadline.category || "other");
 
       const resp = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-vat-pdf`,
@@ -644,42 +645,51 @@ export default function Deadlines() {
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
 
-      {/* VAT Email Suggestion Dialog */}
+      {/* Email Suggestion Dialog */}
       <Dialog open={!!vatSuggestion} onOpenChange={(open) => !open && setVatSuggestion(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" /> VAT Declaration Analysis
+              <Mail className="h-5 w-5" />
+              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
+                ? "VAT Declaration Analysis"
+                : "Suggested Email"}
             </DialogTitle>
             <DialogDescription>
-              Extracted VAT data from the uploaded PDF
+              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
+                ? "Extracted VAT data from the uploaded PDF"
+                : "AI-generated email for your client"}
             </DialogDescription>
           </DialogHeader>
 
           {vatSuggestion && (
             <div className="space-y-4">
-              {/* VAT Summary */}
-              <div className="grid grid-cols-2 gap-3">
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
-                    <p className="text-xl font-bold text-destructive">
-                      €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
-                    <p className="text-xl font-bold text-primary">
-                      €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
+              {/* VAT Summary — only show when there are VAT amounts */}
+              {(vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0) && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
+                        <p className="text-xl font-bold text-destructive">
+                          €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4 text-center">
+                        <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
+                        <p className="text-xl font-bold text-primary">
+                          €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </div>
 
-              {vatSuggestion.period && (
-                <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
+                  {vatSuggestion.period && (
+                    <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
+                  )}
+                </>
               )}
 
               {/* Suggested Email */}

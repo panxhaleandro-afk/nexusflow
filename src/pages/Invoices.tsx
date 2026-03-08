@@ -62,6 +62,7 @@ export default function Invoices() {
   const deleteInvoice = useDeleteInvoice();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
 
   const handleExportPdf = async (invoiceId: string) => {

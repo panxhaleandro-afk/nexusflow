@@ -43,10 +43,11 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, ...rest } = form;
+      const { linked_client_id, date_of_birth, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
+        date_of_birth: date_of_birth || null,
       });
       // If linking, update the other client to point back
       if (linked_client_id) {

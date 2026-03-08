@@ -153,12 +153,17 @@ export default function Invoices() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
-          <p className="text-sm text-muted-foreground">Manage invoices from tracked time</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
+          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="gap-2" disabled={Object.keys(uninvoicedByClient).length === 0}>
-          <Plus className="h-4 w-4" /> Create Invoice
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setManualDialogOpen(true)} className="gap-2">
+            <PenLine className="h-4 w-4" /> Facture manuelle
+          </Button>
+          <Button onClick={() => setDialogOpen(true)} className="gap-2" disabled={Object.keys(uninvoicedByClient).length === 0}>
+            <Plus className="h-4 w-4" /> Depuis prestations
+          </Button>
+        </div>
       </div>
 
       {/* Summary cards */}

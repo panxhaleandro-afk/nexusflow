@@ -192,6 +192,8 @@ export default function ClientDetail() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
+          <TabsTrigger value="contacts">Contacts</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
           <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>

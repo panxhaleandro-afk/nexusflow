@@ -334,6 +334,69 @@ export type Database = {
         }
         Relationships: []
       }
+      time_entries: {
+        Row: {
+          billable: boolean
+          client_id: string | null
+          created_at: string
+          created_by: string
+          date: string
+          description: string | null
+          duration_minutes: number
+          end_time: string | null
+          hourly_rate: number | null
+          id: string
+          mandate_id: string | null
+          start_time: string | null
+          updated_at: string
+        }
+        Insert: {
+          billable?: boolean
+          client_id?: string | null
+          created_at?: string
+          created_by: string
+          date?: string
+          description?: string | null
+          duration_minutes?: number
+          end_time?: string | null
+          hourly_rate?: number | null
+          id?: string
+          mandate_id?: string | null
+          start_time?: string | null
+          updated_at?: string
+        }
+        Update: {
+          billable?: boolean
+          client_id?: string | null
+          created_at?: string
+          created_by?: string
+          date?: string
+          description?: string | null
+          duration_minutes?: number
+          end_time?: string | null
+          hourly_rate?: number | null
+          id?: string
+          mandate_id?: string | null
+          start_time?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_entries_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_mandate_id_fkey"
+            columns: ["mandate_id"]
+            isOneToOne: false
+            referencedRelation: "client_mandates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string

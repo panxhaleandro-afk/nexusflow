@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, Building2, CalendarClock } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, Building2, CalendarClock, Timer } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,6 +21,7 @@ const navItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Clients", url: "/clients", icon: Users },
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock },
+  { title: "Time Tracking", url: "/time", icon: Timer },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

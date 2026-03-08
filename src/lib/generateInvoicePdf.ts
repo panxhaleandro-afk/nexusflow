@@ -19,6 +19,7 @@ interface SellerInfo {
   email?: string | null;
   iban?: string | null;
   bic?: string | null;
+  logoBase64?: string | null;
 }
 
 interface InvoiceData {

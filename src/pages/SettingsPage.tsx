@@ -3,13 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuditLog } from "@/hooks/useAuditLog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ObligationTypesManager } from "@/components/ObligationTypesManager";
 
 export default function SettingsPage() {
   const { user } = useAuth();
   const { data: auditEntries = [], isLoading } = useAuditLog(100);
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">Manage your account and review activity</p>
@@ -31,6 +32,8 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <ObligationTypesManager />
 
       <Card>
         <CardHeader>

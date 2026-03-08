@@ -252,7 +252,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
         <p className="text-center py-12 text-muted-foreground">No deadlines yet. Create one to get started.</p>
       ) : (
         deadlines.map((d) => {
-          const dueDate = new Date(d.due_date);
+          const dueDate = parseLocalDate(d.due_date);
           const isOverdue = isBefore(dueDate, today) && d.status !== "completed";
           const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
 

@@ -68,15 +68,15 @@ function generateVatDeadlines(
   } else {
     // Quarterly VAT: due by the 20th of the month following quarter end
     const quarters = [
-      { label: "Q1", periodMonths: "Jan–Mar", dueMonth: 3, dueDay: 20 },
-      { label: "Q2", periodMonths: "Apr–Jun", dueMonth: 6, dueDay: 20 },
-      { label: "Q3", periodMonths: "Jul–Sep", dueMonth: 9, dueDay: 20 },
-      { label: "Q4", periodMonths: "Oct–Dec", dueMonth: 0, dueYear: 1 },
+      { label: "Q1", periodMonths: "Jan–Mar", dueMonth: 3 },
+      { label: "Q2", periodMonths: "Apr–Jun", dueMonth: 6 },
+      { label: "Q3", periodMonths: "Jul–Sep", dueMonth: 9 },
+      { label: "Q4", periodMonths: "Oct–Dec", dueMonth: 0 },
     ];
 
     for (const q of quarters) {
       const dueYear = q.label === "Q4" ? year + 1 : year;
-      const dueDate = new Date(dueYear, q.label === "Q4" ? 0 : q.dueMonth, 20);
+      const dueDate = nextBusinessDay(new Date(dueYear, q.label === "Q4" ? 0 : q.dueMonth, 25));
 
       deadlines.push({
         title: `VAT Return – ${q.label} ${year} (${q.periodMonths})`,

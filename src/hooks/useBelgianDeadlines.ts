@@ -137,7 +137,7 @@ function generateTaxFilingDeadlines(
     // Filing deadline: typically September 30
     deadlines.push({
       title: `Corporate Tax (ISOC) – FY ${year - 1}`,
-      due_date: formatDate(new Date(year, 8, 30)), // September 30
+      due_date: formatDate(nextBusinessDay(new Date(year, 8, 30))), // September 30
       category: "corporate_tax",
       client_id: clientId,
       created_by: createdBy,

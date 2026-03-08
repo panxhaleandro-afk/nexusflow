@@ -298,6 +298,8 @@ export default function Invoices() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ManualInvoiceDialog open={manualDialogOpen} onOpenChange={setManualDialogOpen} />
     </div>
   );
 }

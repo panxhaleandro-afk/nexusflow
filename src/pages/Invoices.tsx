@@ -27,6 +27,9 @@ import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
+import ExpensesTab from "@/components/ExpensesTab";
+import { useExpenses } from "@/hooks/useExpenses";
+import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",

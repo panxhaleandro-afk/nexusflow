@@ -47,6 +47,8 @@ export function CompanyProfileSettings() {
         iban: profile.iban || "",
         bic: profile.bic || "",
         logo_url: profile.logo_url || "",
+        accent_color: profile.accent_color || "#B8860B",
+        secondary_color: profile.secondary_color || "#1E293B",
       });
     }
   }, [profile]);

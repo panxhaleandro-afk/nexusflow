@@ -27,13 +27,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2 } from "lucide-react";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2, ChevronDown, ChevronRight, ListTodo } from "lucide-react";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import EmailComposer from "@/components/EmailComposer";
+import { useTaskCounts } from "@/hooks/useTasks";
+import TaskList from "@/components/TaskList";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -244,6 +247,11 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
   const updateDeadline = useUpdateDeadline();
   const { toast } = useToast();
   const [parsingId, setParsingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Get task counts for all deadlines
+  const deadlineIds = deadlines.map((d: any) => d.id);
+  const { data: taskCounts = {} } = useTaskCounts(deadlineIds);
 
   const handleFileUpload = async (deadline: any, file: File) => {
     if (!user) return;
@@ -349,129 +357,154 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           const isOverdue = isBefore(dueDate, today) && d.status !== "completed";
           const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
 
-          return (
-            <Card key={d.id} className={cn(d.status === "completed" && "opacity-60")}>
-              <CardContent className="flex items-center gap-4 p-4">
-                <button
-                  onClick={() => onToggleComplete(d)}
-                  className="shrink-0"
-                  title={d.status === "completed" ? "Reopen" : "Mark as done"}
-                >
-                  <StatusIcon className={cn(
-                    "h-5 w-5",
-                    d.status === "completed" ? "text-green-600" : isOverdue ? "text-destructive" : "text-muted-foreground"
-                  )} />
-                </button>
-                <div className="flex-1 min-w-0">
-                  <p className={cn("font-medium", d.status === "completed" && "line-through")}>{d.title}</p>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
-                    <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
-                    <Badge variant="outline" className="text-xs">{statusLabels[d.status as DeadlineStatus]}</Badge>
-                    <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
-                      {d.priority}
-                    </span>
-                    {d.clients?.company_name && (
-                      <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
-                    )}
-                    {(d as any).filing_reference && (
-                      <span className="text-xs text-muted-foreground">• Ref: {(d as any).filing_reference}</span>
-                    )}
-                    {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
-                  </div>
-                </div>
+          const tc = (taskCounts as Record<string, { total: number; done: number }>)[d.id];
+          const isExpanded = expandedId === d.id;
 
-                {/* PDF attachment */}
-                {d.file_path ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 text-primary"
-                    title="View attached PDF"
-                    onClick={() => handleDownload(d.file_path)}
+          return (
+            <Collapsible key={d.id} open={isExpanded} onOpenChange={(open) => setExpandedId(open ? d.id : null)}>
+              <Card className={cn(d.status === "completed" && "opacity-60")}>
+                <CardContent className="flex items-center gap-4 p-4">
+                  <button
+                    onClick={() => onToggleComplete(d)}
+                    className="shrink-0"
+                    title={d.status === "completed" ? "Reopen" : "Mark as done"}
                   >
-                    <FileText className="h-4 w-4" />
-                  </Button>
-                ) : parsingId === d.id ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 text-primary"
-                    title="Analyzing PDF…"
-                    disabled
-                  >
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 text-muted-foreground"
-                    title="Attach PDF"
-                    onClick={() => {
-                      const input = document.createElement("input");
-                      input.type = "file";
-                      input.accept = "application/pdf";
-                      input.onchange = (e) => {
-                        const file = (e.target as HTMLInputElement).files?.[0];
-                        if (file) handleFileUpload(d, file);
-                      };
-                      input.click();
+                    <StatusIcon className={cn(
+                      "h-5 w-5",
+                      d.status === "completed" ? "text-green-600" : isOverdue ? "text-destructive" : "text-muted-foreground"
+                    )} />
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className={cn("font-medium", d.status === "completed" && "line-through")}>{d.title}</p>
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
+                      <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
+                      <Badge variant="outline" className="text-xs">{statusLabels[d.status as DeadlineStatus]}</Badge>
+                      <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
+                        {d.priority}
+                      </span>
+                      {d.clients?.company_name && (
+                        <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
+                      )}
+                      {(d as any).filing_reference && (
+                        <span className="text-xs text-muted-foreground">• Ref: {(d as any).filing_reference}</span>
+                      )}
+                      {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
+                    </div>
+                  </div>
+
+                  {/* Task count badge + expand toggle */}
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 text-muted-foreground h-8 px-2">
+                      <ListTodo className="h-3.5 w-3.5" />
+                      {tc ? (
+                        <span className="text-xs">{tc.done}/{tc.total}</span>
+                      ) : (
+                        <span className="text-xs">0</span>
+                      )}
+                      {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                    </Button>
+                  </CollapsibleTrigger>
+
+                  {/* PDF attachment */}
+                  {d.file_path ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-primary"
+                      title="View attached PDF"
+                      onClick={() => handleDownload(d.file_path)}
+                    >
+                      <FileText className="h-4 w-4" />
+                    </Button>
+                  ) : parsingId === d.id ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-primary"
+                      title="Analyzing PDF…"
+                      disabled
+                    >
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-muted-foreground"
+                      title="Attach PDF"
+                      onClick={() => {
+                        const input = document.createElement("input");
+                        input.type = "file";
+                        input.accept = "application/pdf";
+                        input.onchange = (e) => {
+                          const file = (e.target as HTMLInputElement).files?.[0];
+                          if (file) handleFileUpload(d, file);
+                        };
+                        input.click();
+                      }}
+                    >
+                      <Paperclip className="h-4 w-4" />
+                    </Button>
+                  )}
+
+                  {/* Status dropdown */}
+                  <Select
+                    value={d.status}
+                    onValueChange={(newStatus) => {
+                      onToggleComplete({ ...d, _newStatus: newStatus });
                     }}
                   >
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
-                )}
+                    <SelectTrigger className="w-[140px] h-8 text-xs shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Constants.public.Enums.deadline_status.filter((s) => s !== "overdue").map((s) => (
+                        <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-                {/* Status dropdown */}
-                <Select
-                  value={d.status}
-                  onValueChange={(newStatus) => {
-                    onToggleComplete({ ...d, _newStatus: newStatus });
-                  }}
-                >
-                  <SelectTrigger className="w-[140px] h-8 text-xs shrink-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Constants.public.Enums.deadline_status.filter((s) => s !== "overdue").map((s) => (
-                      <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {/* Compose email button */}
-                {d.clients?.email && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 text-muted-foreground"
-                    title="Compose email"
-                    onClick={() => onCompose(d)}
-                  >
-                    <Mail className="h-4 w-4" />
-                  </Button>
-                )}
-
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">
-                      <Trash2 className="h-4 w-4" />
+                  {/* Compose email button */}
+                  {d.clients?.email && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0 text-muted-foreground"
+                      title="Compose email"
+                      onClick={() => onCompose(d)}
+                    >
+                      <Mail className="h-4 w-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete deadline?</AlertDialogTitle>
-                      <AlertDialogDescription>This will permanently delete "{d.title}".</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => onDelete(d.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </CardContent>
-            </Card>
+                  )}
+
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete deadline?</AlertDialogTitle>
+                        <AlertDialogDescription>This will permanently delete "{d.title}".</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => onDelete(d.id)}>Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </CardContent>
+
+                {/* Expandable task list */}
+                <CollapsibleContent>
+                  <div className="border-t">
+                    <TaskList deadlineId={d.id} clientId={d.client_id || undefined} />
+                  </div>
+                </CollapsibleContent>
+              </Card>
+            </Collapsible>
           );
         })
       )}

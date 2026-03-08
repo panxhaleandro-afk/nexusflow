@@ -663,78 +663,19 @@ export default function Deadlines() {
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
 
-      {/* Email Suggestion Dialog */}
-      <Dialog open={!!vatSuggestion} onOpenChange={(open) => !open && setVatSuggestion(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" />
-              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
-                ? "VAT Declaration Analysis"
-                : "Suggested Email"}
-            </DialogTitle>
-            <DialogDescription>
-              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
-                ? "Extracted VAT data from the uploaded PDF"
-                : "AI-generated email for your client"}
-            </DialogDescription>
-          </DialogHeader>
-
-          {vatSuggestion && (
-            <div className="space-y-4">
-              {/* VAT Summary — only show when there are VAT amounts */}
-              {(vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0) && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Card>
-                      <CardContent className="p-4 text-center">
-                        <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
-                        <p className="text-xl font-bold text-destructive">
-                          €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
-                        </p>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="p-4 text-center">
-                        <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
-                        <p className="text-xl font-bold text-primary">
-                          €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </div>
-
-                  {vatSuggestion.period && (
-                    <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
-                  )}
-                </>
-              )}
-
-              {/* Suggested Email */}
-              <div className="space-y-2">
-                <Label>Suggested email</Label>
-                <Textarea
-                  value={vatSuggestion.suggestedEmail}
-                  onChange={(e) => setVatSuggestion({ ...vatSuggestion, suggestedEmail: e.target.value })}
-                  rows={8}
-                  className="font-mono text-sm"
-                />
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={handleCopyEmail} className="gap-2">
-              <Copy className="h-4 w-4" /> Copy
-            </Button>
-            {vatSuggestion?.clientEmail && (
-              <Button onClick={handleMailto} className="gap-2">
-                <Mail className="h-4 w-4" /> Send email
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Email Composer — replaces old VAT email dialog */}
+      <EmailComposer
+        open={!!vatSuggestion}
+        onOpenChange={(open) => !open && setVatSuggestion(null)}
+        client={vatSuggestion?.sourceDeadline?.clients}
+        deadline={vatSuggestion?.sourceDeadline}
+        defaultCategory={vatSuggestion?.sourceDeadline?.category}
+        aiSuggestion={vatSuggestion ? {
+          subject: vatSuggestion.emailSubject,
+          body: vatSuggestion.suggestedEmail,
+          clientEmail: vatSuggestion.clientEmail,
+        } : null}
+      />
     </div>
   );
 }

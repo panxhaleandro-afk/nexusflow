@@ -160,12 +160,12 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   };
 
   // Group obligation types by category for nicer display
-  const groupedObligations = obligationTypes.reduce((acc, ob) => {
+  const groupedObligations = obligationTypes.reduce((acc: Record<string, any[]>, ob: any) => {
     const cat = categoryLabels[ob.category as DeadlineCategory] || ob.category;
     if (!acc[cat]) acc[cat] = [];
     acc[cat].push(ob);
     return acc;
-  }, {} as Record<string, typeof obligationTypes>);
+  }, {});
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

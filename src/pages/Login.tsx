@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Building2 } from "lucide-react";
+import nexusflowLogo from "@/assets/nexusflow-logo.png";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -31,11 +31,9 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-primary">
-            <Building2 className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-2 h-12 w-12 object-contain" />
           <CardTitle className="text-2xl">Welcome back</CardTitle>
-          <CardDescription>Sign in to your practice management account</CardDescription>
+          <CardDescription>Sign in to your NexusFlow account</CardDescription>
         </CardHeader>
         <form onSubmit={handleLogin}>
           <CardContent className="space-y-4">
@@ -57,7 +55,7 @@ export default function Login() {
             </Button>
             <p className="text-sm text-muted-foreground">
               Don't have an account?{" "}
-              <Link to="/signup" className="text-primary hover:underline">Sign up</Link>
+              <Link to="/signup" className="text-accent hover:underline">Sign up</Link>
             </p>
           </CardFooter>
         </form>

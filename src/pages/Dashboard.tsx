@@ -27,7 +27,7 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Overview of your practice</p>
+          <p className="text-sm text-muted-foreground">Your NexusFlow overview</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => navigate("/deadlines")} className="gap-2">

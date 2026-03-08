@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import QRCode from "qrcode";
 
 interface InvoiceLine {
   description: string;
@@ -20,6 +21,8 @@ interface SellerInfo {
   iban?: string | null;
   bic?: string | null;
   logoBase64?: string | null;
+  accent_color?: string | null;
+  secondary_color?: string | null;
 }
 
 interface InvoiceData {
@@ -41,13 +44,21 @@ interface InvoiceData {
   invoice_lines: InvoiceLine[];
 }
 
-// --- Design tokens ---
-const NAVY = [30, 41, 59] as const;       // #1E293B
-const GOLD = [184, 134, 11] as const;     // #B8860B
-const SLATE = [71, 85, 105] as const;     // #475569
-const LIGHT_BG = [248, 250, 252] as const; // #F8FAFC
-const WARM_BG = [253, 246, 227] as const;  // #FDF6E3
-const WHITE = [255, 255, 255] as const;
+// --- Color helpers ---
+type RGB = readonly [number, number, number];
+
+function hexToRgb(hex: string): RGB {
+  const h = hex.replace("#", "");
+  return [
+    parseInt(h.substring(0, 2), 16),
+    parseInt(h.substring(2, 4), 16),
+    parseInt(h.substring(4, 6), 16),
+  ] as const;
+}
+
+const SLATE: RGB = [71, 85, 105];
+const LIGHT_BG: RGB = [248, 250, 252];
+const WARM_BG: RGB = [253, 246, 227];
 
 function generateStructuredCommunication(invoiceNumber: string): string {
   const digits = invoiceNumber.replace(/\D/g, "").slice(0, 10).padStart(10, "0");
@@ -68,12 +79,29 @@ function fmtCurrency(n: number): string {
   return `€ ${n.toFixed(2).replace(".", ",")}`;
 }
 
-function drawRoundedRect(doc: jsPDF, x: number, y: number, w: number, h: number, r: number, fill: readonly [number, number, number]) {
+function drawRoundedRect(doc: jsPDF, x: number, y: number, w: number, h: number, r: number, fill: RGB) {
   doc.setFillColor(fill[0], fill[1], fill[2]);
   doc.roundedRect(x, y, w, h, r, r, "F");
 }
 
-export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null) {
+function buildEpcPayload(seller: SellerInfo, amount: number, structComm: string): string | null {
+  if (!seller.iban) return null;
+  const iban = seller.iban.replace(/\s/g, "");
+  const bic = seller.bic?.replace(/\s/g, "") || "";
+  const name = (seller.company_name || "").slice(0, 70);
+  const ref = structComm.replace(/\+/g, "").replace(/\//g, "");
+  return [
+    "BCD", "002", "1", "SCT",
+    bic, name, iban,
+    `EUR${amount.toFixed(2)}`, "", ref, "",
+  ].join("\n");
+}
+
+async function generateQrDataUrl(text: string): Promise<string> {
+  return QRCode.toDataURL(text, { width: 200, margin: 1, errorCorrectionLevel: "M" });
+}
+
+export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 18;
@@ -81,21 +109,21 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   const contentW = rightCol - margin;
   const s = seller || {};
 
+  // Dynamic colors from company profile
+  const ACCENT: RGB = hexToRgb(s.accent_color || "#B8860B");
+  const PRIMARY: RGB = hexToRgb(s.secondary_color || "#1E293B");
+
   // ━━━ HEADER SECTION ━━━
   let y = 14;
 
-  // Logo (left, bigger with breathing room)
   if (s.logoBase64) {
-    try {
-      doc.addImage(s.logoBase64, "PNG", margin, y, 40, 20);
-    } catch { /* skip */ }
+    try { doc.addImage(s.logoBase64, "PNG", margin, y, 40, 20); } catch { /* skip */ }
   }
 
-  // Seller info (top-right)
   let sellerY = y + 2;
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
   sellerY += 5;
   doc.setFontSize(8);
@@ -110,9 +138,8 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
   if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
 
-  // Gold accent line
   y = Math.max(y + 26, sellerY + 4);
-  doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+  doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.setLineWidth(0.8);
   doc.line(margin, y, rightCol, y);
 
@@ -120,13 +147,13 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   y += 10;
   doc.setFontSize(28);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text("FACTURE", margin, y);
 
   y += 6;
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(GOLD[0], GOLD[1], GOLD[2]);
+  doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.text(`N° ${invoice.invoice_number}`, margin, y);
 
   // ━━━ CLIENT & METADATA BOXES ━━━
@@ -134,7 +161,6 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   const boxH = 32;
   const boxW = (contentW - 8) / 2;
 
-  // Client box (left)
   drawRoundedRect(doc, margin, y, boxW, boxH, 3, LIGHT_BG);
   let cy = y + 6;
   doc.setFontSize(7);
@@ -147,7 +173,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   if (client) {
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
     doc.text(client.company_name, margin + 6, cy);
     cy += 4.5;
     doc.setFontSize(8);
@@ -164,7 +190,6 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
     }
   }
 
-  // Metadata box (right)
   const metaX = margin + boxW + 8;
   drawRoundedRect(doc, metaX, y, boxW, boxH, 3, LIGHT_BG);
   let my = y + 6;
@@ -182,7 +207,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
     my += 4;
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
     doc.text(value, metaX + 6, my);
     my += 7;
   });
@@ -206,7 +231,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
     body: tableBody,
     styles: { fontSize: 9, cellPadding: 4, lineColor: [226, 232, 240], lineWidth: 0.1 },
     headStyles: {
-      fillColor: [NAVY[0], NAVY[1], NAVY[2]],
+      fillColor: [PRIMARY[0], PRIMARY[1], PRIMARY[2]],
       textColor: 255,
       fontStyle: "bold",
       fontSize: 8,
@@ -220,7 +245,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
       4: { halign: "right", cellWidth: 30 },
     },
     alternateRowStyles: { fillColor: [LIGHT_BG[0], LIGHT_BG[1], LIGHT_BG[2]] },
-    bodyStyles: { textColor: [NAVY[0], NAVY[1], NAVY[2]] },
+    bodyStyles: { textColor: [PRIMARY[0], PRIMARY[1], PRIMARY[2]] },
   });
 
   // ━━━ TOTALS ━━━
@@ -228,40 +253,37 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   let totY = finalY + 10;
   const totLabelX = rightCol - 60;
 
-  // Subtotal
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
   doc.text("Sous-total HTVA", totLabelX, totY);
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(fmtCurrency(invoice.subtotal), rightCol, totY, { align: "right" });
   totY += 6;
 
-  // VAT
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
   doc.text("TVA (21%)", totLabelX, totY);
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(fmtCurrency(invoice.vat_amount), rightCol, totY, { align: "right" });
   totY += 4;
 
-  // Separator
-  doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+  doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.setLineWidth(0.6);
   doc.line(totLabelX, totY, rightCol, totY);
   totY += 6;
 
-  // Total TTC — accent color, large
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(GOLD[0], GOLD[1], GOLD[2]);
+  doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.text("Total TTC", totLabelX, totY);
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(fmtCurrency(invoice.total), rightCol, totY, { align: "right" });
 
-  // ━━━ PAYMENT BOX ━━━
+  // ━━━ PAYMENT BOX + QR CODE ━━━
   totY += 14;
   const structComm = generateStructuredCommunication(invoice.invoice_number);
-  const payBoxH = s.iban ? 20 : 16;
+  const hasQr = !!s.iban;
+  const payBoxH = hasQr ? 32 : (s.iban ? 20 : 16);
 
   drawRoundedRect(doc, margin, totY - 5, contentW, payBoxH, 3, WARM_BG);
 
@@ -271,7 +293,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.text("COMMUNICATION STRUCTURÉE", margin + 6, totY);
   doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(structComm, margin + 6, totY + 7);
 
   if (s.iban) {
@@ -282,8 +304,24 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
     doc.text("IBAN", ibanX, totY);
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
     doc.text(`${s.iban}${s.bic ? `  ·  BIC: ${s.bic}` : ""}`, ibanX, totY + 7);
+  }
+
+  // EPC QR Code
+  if (hasQr) {
+    const epcPayload = buildEpcPayload(s, invoice.total, structComm);
+    if (epcPayload) {
+      try {
+        const qrDataUrl = await generateQrDataUrl(epcPayload);
+        const qrSize = 25;
+        doc.addImage(qrDataUrl, "PNG", rightCol - qrSize, totY - 4, qrSize, qrSize);
+        doc.setFontSize(6);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
+        doc.text("Scannez pour payer", rightCol - qrSize + qrSize / 2, totY + qrSize - 2, { align: "center" });
+      } catch { /* skip QR on error */ }
+    }
   }
 
   // ━━━ FOOTER ━━━
@@ -301,9 +339,8 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.setTextColor(180, 180, 180);
   doc.text("Facture conforme EN 16931 — TVA belge applicable", margin, totY);
 
-  // Bottom gold line
   const pageH = doc.internal.pageSize.getHeight();
-  doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+  doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.setLineWidth(0.8);
   doc.line(margin, pageH - 10, rightCol, pageH - 10);
 

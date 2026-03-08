@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useInvoices, useInvoice, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";

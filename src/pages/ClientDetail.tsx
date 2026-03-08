@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake } from "lucide-react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe } from "lucide-react";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
@@ -163,11 +163,19 @@ export default function ClientDetail() {
               Linked: {linkedClient.company_name}
             </p>
           )}
-          <p className="text-sm text-muted-foreground">{client.vat_number || "No VAT number"}</p>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            {client.vat_number && (
+              <Badge variant="outline" className="text-xs font-mono">{client.vat_number}</Badge>
+            )}
+            {(client as any).company_number && (
+              <Badge variant="outline" className="text-xs font-mono">KBO: {(client as any).company_number}</Badge>
+            )}
             <Badge variant="outline" className="text-xs">
               VAT: {(client as any).vat_frequency === "monthly" ? "Monthly" : (client as any).vat_frequency === "none" ? "None" : "Quarterly"}
             </Badge>
+            {(client as any).tax_regime && (
+              <Badge variant="outline" className="text-xs">{(client as any).tax_regime}</Badge>
+            )}
           </div>
         </div>
         <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
@@ -183,62 +191,81 @@ export default function ClientDetail() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Contact Information</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Building2 className="h-4 w-4 text-muted-foreground" />
-                <span>{client.contact_person || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>{client.email || "—"}</span>
-              </div>
-               <div className="flex items-center gap-2 text-sm">
-                <Phone className="h-4 w-4 text-muted-foreground" />
-                <span>{client.phone || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <span>{[client.address, client.postal_code, client.city, client.country].filter(Boolean).join(", ") || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Cake className="h-4 w-4 text-muted-foreground" />
-                <span>{(client as any).date_of_birth ? new Date((client as any).date_of_birth).toLocaleDateString() : "—"}</span>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Contact Information */}
+            <Card>
+              <CardHeader><CardTitle className="text-base">Contact Information</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Contact:</span>
+                  <span>{client.contact_person || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{client.email || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{client.phone || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{[client.address, client.postal_code, client.city, client.country].filter(Boolean).join(", ") || "—"}</span>
+                </div>
+                {(client as any).date_of_birth && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Cake className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span>{new Date((client as any).date_of_birth).toLocaleDateString()}</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Business & Tax Details</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="text-sm">
-                <span className="text-muted-foreground">Company number (KBO):</span>{" "}
-                <span>{(client as any).company_number || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">NACE codes:</span>{" "}
-                <span>{(client as any).nace_codes?.length ? (client as any).nace_codes.join(", ") : "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">Tax regime:</span>{" "}
-                <span>{(client as any).tax_regime || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">Intervat access:</span>{" "}
-                <span>{(client as any).intervat_access || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">MyMinfin access:</span>{" "}
-                <span>{(client as any).myminfin_access || "—"}</span>
-              </div>
-            </CardContent>
-          </Card>
+            {/* Tax & Fiscal */}
+            <Card>
+              <CardHeader><CardTitle className="text-base">Tax & Fiscal</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">VAT:</span>
+                  <span className="font-mono">{client.vat_number || "—"}</span>
+                </div>
+                {isBusiness && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">KBO:</span>
+                    <span className="font-mono">{(client as any).company_number || "—"}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">NACE:</span>
+                  <span>{(client as any).nace_codes?.length ? (client as any).nace_codes.join(", ") : "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Regime:</span>
+                  <span>{(client as any).tax_regime || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Intervat:</span>
+                  <span>{(client as any).intervat_access || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">MyMinfin:</span>
+                  <span>{(client as any).myminfin_access || "—"}</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           {linkedClient && (
             <Card>
               <CardHeader><CardTitle className="text-base">Linked {(linkedClient as any).client_type === "business" ? "Business" : "Person"}: {linkedClient.company_name}</CardTitle></CardHeader>
-              <CardContent className="grid gap-4 md:grid-cols-2">
+              <CardContent className="grid gap-4 md:grid-cols-3">
                 <div className="flex items-center gap-2 text-sm">
                   <Mail className="h-4 w-4 text-muted-foreground" />
                   <span>{linkedClient.email || "—"}</span>
@@ -247,6 +274,12 @@ export default function ClientDetail() {
                   <Phone className="h-4 w-4 text-muted-foreground" />
                   <span>{linkedClient.phone || "—"}</span>
                 </div>
+                {(linkedClient as any).vat_number && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Hash className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-mono">{(linkedClient as any).vat_number}</span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -340,22 +373,32 @@ export default function ClientDetail() {
             <p className="text-sm text-muted-foreground text-center py-8">No deadlines for this client</p>
           ) : (
             <div className="space-y-2">
-              {clientDeadlines.map((d: any) => (
-                <Card key={d.id}>
-                  <CardContent className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-3">
-                      <EntityBadge clientId={d.client_id} />
-                      <div>
-                        <p className="font-medium">{d.title}</p>
-                        <p className="text-sm text-muted-foreground">Due: {new Date(d.due_date + "T00:00:00").toLocaleDateString()}</p>
+              {clientDeadlines.map((d: any) => {
+                const statusLabel: Record<string, string> = {
+                  pending: "Pending", in_progress: "In Progress", documents_requested: "Docs Requested",
+                  documents_received: "Docs Received", prepared: "Prepared", under_review: "Under Review",
+                  filed: "Filed", completed: "Completed", overdue: "Overdue",
+                };
+                return (
+                  <Card key={d.id}>
+                    <CardContent className="flex items-center justify-between p-4">
+                      <div className="flex items-center gap-3">
+                        <EntityBadge clientId={d.client_id} />
+                        <div>
+                          <p className="font-medium">{d.title}</p>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <span>Due: {new Date(d.due_date + "T00:00:00").toLocaleDateString()}</span>
+                            {d.filing_reference && <span>• Ref: {d.filing_reference}</span>}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <Badge variant={d.status === "completed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
-                      {d.status}
-                    </Badge>
-                  </CardContent>
-                </Card>
-              ))}
+                      <Badge variant={d.status === "completed" || d.status === "filed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
+                        {statusLabel[d.status] || d.status}
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </TabsContent>

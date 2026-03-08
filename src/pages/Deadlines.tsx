@@ -430,7 +430,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Constants.public.Enums.deadline_status.map((s) => (
+                    {Constants.public.Enums.deadline_status.filter((s) => s !== "overdue").map((s) => (
                       <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
                     ))}
                   </SelectContent>

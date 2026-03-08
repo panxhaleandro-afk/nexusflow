@@ -53,7 +53,8 @@ export default function Clients() {
   const filtered = displayClients.filter((c: any) =>
     c.company_name.toLowerCase().includes(search.toLowerCase()) ||
     c.vat_number?.toLowerCase().includes(search.toLowerCase()) ||
-    c.contact_person?.toLowerCase().includes(search.toLowerCase())
+    c.contact_person?.toLowerCase().includes(search.toLowerCase()) ||
+    c.company_number?.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleDelete = async (id: string) => {
@@ -88,7 +89,7 @@ export default function Clients() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>VAT Number</TableHead>
+              <TableHead>VAT / KBO</TableHead>
               <TableHead>Contact</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-24">Actions</TableHead>
@@ -124,7 +125,14 @@ export default function Clients() {
                         {isBusiness ? "Business" : "Person"}
                       </Badge>
                     </TableCell>
-                    <TableCell>{client.vat_number || "—"}</TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        <span className="font-mono">{client.vat_number || "—"}</span>
+                        {(client as any).company_number && (
+                          <span className="block text-xs text-muted-foreground font-mono">KBO: {(client as any).company_number}</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{client.contact_person || "—"}</TableCell>
                     <TableCell>
                       <span className={`text-xs rounded-full px-2 py-0.5 ${client.status === "active" ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>

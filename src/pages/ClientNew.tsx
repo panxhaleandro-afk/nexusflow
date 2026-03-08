@@ -4,10 +4,11 @@ import { useCreateClient, useClients, useUpdateClient } from "@/hooks/useClients
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Building2, User } from "lucide-react";
 
 export default function ClientNew() {
   const navigate = useNavigate();
@@ -39,9 +40,10 @@ export default function ClientNew() {
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
 
-  // Filter linkable clients: only show the opposite type that aren't already linked
+  const isBusiness = form.client_type === "business";
+
   const linkableClients = existingClients.filter((c) => {
-    const oppositeType = form.client_type === "business" ? "physical_person" : "business";
+    const oppositeType = isBusiness ? "physical_person" : "business";
     return (c as any).client_type === oppositeType && !(c as any).linked_client_id;
   });
 
@@ -59,7 +61,6 @@ export default function ClientNew() {
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
       });
-      // If linking, update the other client to point back
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
       }
@@ -76,15 +77,20 @@ export default function ClientNew() {
         <ArrowLeft className="h-4 w-4" /> Back to clients
       </Button>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>New Client</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Section 1: Type & Identity */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {isBusiness ? <Building2 className="h-5 w-5" /> : <User className="h-5 w-5" />}
+              {isBusiness ? "New Business Client" : "New Physical Person"}
+            </CardTitle>
+            <CardDescription>Basic identification and type</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="client_type">Client type</Label>
+                <Label>Client type</Label>
                 <Select value={form.client_type} onValueChange={(v) => { update("client_type", v); update("linked_client_id", ""); }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -94,7 +100,42 @@ export default function ClientNew() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="linked_client_id">Link to {form.client_type === "business" ? "physical person" : "business"}</Label>
+                <Label>Status</Label>
+                <Select value={form.status} onValueChange={(v) => update("status", v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{isBusiness ? "Company name" : "Full name"} *</Label>
+                <Input value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
+              </div>
+              {isBusiness ? (
+                <div className="space-y-2">
+                  <Label>Company number (KBO/BCE)</Label>
+                  <Input placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Date of birth</Label>
+                  <Input type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{isBusiness ? "VAT number" : "National register / VAT"}</Label>
+                <Input placeholder="BE0123.456.789" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Link to {isBusiness ? "physical person" : "business"}</Label>
                 <Select value={form.linked_client_id || "none"} onValueChange={(v) => update("linked_client_id", v === "none" ? "" : v)}>
                   <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                   <SelectContent>
@@ -107,108 +148,122 @@ export default function ClientNew() {
               </div>
             </div>
 
-            <div className="space-y-2 max-w-xs">
-              <Label htmlFor="vat_frequency">VAT declaration frequency</Label>
-              <Select value={form.vat_frequency} onValueChange={(v) => update("vat_frequency", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="monthly">Monthly</SelectItem>
-                  <SelectItem value="quarterly">Quarterly</SelectItem>
-                  <SelectItem value="none">None (no VAT)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Date of birth for businesses (optional), company number for persons (optional) */}
+            {isBusiness && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Date of birth (representative)</Label>
+                  <Input type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
+                </div>
+              </div>
+            )}
+            {!isBusiness && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Company number (if applicable)</Label>
+                  <Input placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
+        {/* Section 2: Contact Details */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Contact Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="company_name">{form.client_type === "physical_person" ? "Full name" : "Company name"} *</Label>
-                <Input id="company_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
+                <Label>Contact person</Label>
+                <Input value={form.contact_person} onChange={(e) => update("contact_person", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="company_number">Company number (KBO/BCE)</Label>
-                <Input id="company_number" placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+                <Label>Email</Label>
+                <Input type="email" value={form.email} onChange={(e) => update("email", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="date_of_birth">Date of birth</Label>
-                <Input id="date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="vat_number">{form.client_type === "physical_person" ? "National register / VAT" : "VAT number"}</Label>
-                <Input id="vat_number" placeholder="BE0123.456.789" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contact_person">Contact person</Label>
-                <Input id="contact_person" value={form.contact_person} onChange={(e) => update("contact_person", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone</Label>
-                <Input id="phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="status">Status</Label>
-                <Select value={form.status} onValueChange={(v) => update("status", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Phone</Label>
+                <Input value={form.phone} onChange={(e) => update("phone", e.target.value)} />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="nace_codes">NACE codes (comma separated)</Label>
-              <Input id="nace_codes" placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="tax_regime">Tax regime</Label>
-                <Input id="tax_regime" placeholder="e.g. Normal, Forfait, Micro" value={form.tax_regime} onChange={(e) => update("tax_regime", e.target.value)} />
-              </div>
-            </div>
+            <Separator />
 
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Input id="address" value={form.address} onChange={(e) => update("address", e.target.value)} />
+              <Label>Address</Label>
+              <Input value={form.address} onChange={(e) => update("address", e.target.value)} />
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="postal_code">Postal code</Label>
-                <Input id="postal_code" value={form.postal_code} onChange={(e) => update("postal_code", e.target.value)} />
+                <Label>Postal code</Label>
+                <Input value={form.postal_code} onChange={(e) => update("postal_code", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
-                <Input id="city" value={form.city} onChange={(e) => update("city", e.target.value)} />
+                <Label>City</Label>
+                <Input value={form.city} onChange={(e) => update("city", e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="country">Country</Label>
-                <Input id="country" value={form.country} onChange={(e) => update("country", e.target.value)} />
+                <Label>Country</Label>
+                <Input value={form.country} onChange={(e) => update("country", e.target.value)} />
               </div>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+          </CardContent>
+        </Card>
+
+        {/* Section 3: Tax & Fiscal */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Tax & Fiscal Configuration</CardTitle>
+            <CardDescription>VAT frequency, NACE codes, tax regime, and e-government access</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="intervat_access">Intervat access details</Label>
-                <Input id="intervat_access" placeholder="e.g. Mandate via Isabel, token" value={form.intervat_access} onChange={(e) => update("intervat_access", e.target.value)} />
+                <Label>VAT declaration frequency</Label>
+                <Select value={form.vat_frequency} onValueChange={(v) => update("vat_frequency", v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="monthly">Monthly</SelectItem>
+                    <SelectItem value="quarterly">Quarterly</SelectItem>
+                    <SelectItem value="none">None (no VAT)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="myminfin_access">MyMinfin access details</Label>
-                <Input id="myminfin_access" placeholder="e.g. eID mandate" value={form.myminfin_access} onChange={(e) => update("myminfin_access", e.target.value)} />
+                <Label>Tax regime</Label>
+                <Input placeholder="e.g. Normal, Forfait, Micro" value={form.tax_regime} onChange={(e) => update("tax_regime", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>NACE codes</Label>
+                <Input placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
               </div>
             </div>
 
-            <div className="flex gap-2 pt-4">
-              <Button type="submit" disabled={createClient.isPending}>
-                {createClient.isPending ? "Creating…" : "Create client"}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/clients")}>Cancel</Button>
+            <Separator />
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Intervat access</Label>
+                <Input placeholder="e.g. Mandate via Isabel, token" value={form.intervat_access} onChange={(e) => update("intervat_access", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>MyMinfin access</Label>
+                <Input placeholder="e.g. eID mandate, certificate" value={form.myminfin_access} onChange={(e) => update("myminfin_access", e.target.value)} />
+              </div>
             </div>
-          </form>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+
+        {/* Submit */}
+        <div className="flex gap-2">
+          <Button type="submit" disabled={createClient.isPending}>
+            {createClient.isPending ? "Creating…" : "Create client"}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => navigate("/clients")}>Cancel</Button>
+        </div>
+      </form>
     </div>
   );
 }

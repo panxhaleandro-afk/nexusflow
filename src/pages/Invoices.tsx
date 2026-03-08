@@ -97,6 +97,61 @@ export default function Invoices() {
     }
   };
 
+  const handleExportUbl = async (invoiceId: string) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("*, clients(company_name, vat_number, address, postal_code, city, peppol_endpoint_id), invoice_lines(*)")
+        .eq("id", invoiceId)
+        .single();
+      if (error) throw error;
+
+      const inv = data as any;
+      const ublData: UblInvoiceData = {
+        invoiceNumber: inv.invoice_number,
+        issueDate: inv.issue_date,
+        dueDate: inv.due_date,
+        supplier: {
+          name: companyProfile?.company_name || "—",
+          vatNumber: companyProfile?.vat_number,
+          address: companyProfile?.address,
+          postalCode: companyProfile?.postal_code,
+          city: companyProfile?.city,
+          email: companyProfile?.email,
+          phone: companyProfile?.phone,
+        },
+        customer: {
+          name: inv.clients?.company_name || "—",
+          vatNumber: inv.clients?.vat_number,
+          peppolEndpointId: inv.clients?.peppol_endpoint_id,
+          address: inv.clients?.address,
+          postalCode: inv.clients?.postal_code,
+          city: inv.clients?.city,
+        },
+        lines: (inv.invoice_lines || []).map((l: any, i: number) => ({
+          id: String(i + 1),
+          description: l.description,
+          quantity: Number(l.quantity),
+          unitPrice: Number(l.unit_price),
+          vatRate: Number(l.vat_rate),
+          lineTotal: Number(l.line_total),
+        })),
+        subtotal: Number(inv.subtotal),
+        vatAmount: Number(inv.vat_amount),
+        total: Number(inv.total),
+        notes: inv.notes,
+        paymentIban: companyProfile?.iban,
+        paymentBic: companyProfile?.bic,
+      };
+
+      downloadUblXml(ublData);
+      toast({ title: "UBL XML téléchargé" });
+    } catch (err: any) {
+      toast({ title: "Erreur export UBL", description: err.message, variant: "destructive" });
+    }
+  };
+
   // Uninvoiced billable entries grouped by client
   const uninvoicedByClient = useMemo(() => {
     const uninvoiced = (entries as any[]).filter((e) => e.billable && !e.invoiced && e.client_id);

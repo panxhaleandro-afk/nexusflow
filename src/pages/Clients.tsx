@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useClients, useDeleteClient } from "@/hooks/useClients";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Trash2, Eye } from "lucide-react";
+import { Plus, Search, Trash2, Eye, User, Building2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 
 export default function Clients() {
   const { data: clients = [], isLoading } = useClients();
@@ -25,7 +26,31 @@ export default function Clients() {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
 
-  const filtered = clients.filter((c) =>
+  // Group linked clients: show primary rows, hide linked sub-entities
+  const displayClients = useMemo(() => {
+    const linkedIds = new Set<string>();
+    // Collect IDs that are referenced as linked_client_id by another client
+    clients.forEach((c: any) => {
+      if (c.linked_client_id) {
+        linkedIds.add(c.linked_client_id);
+      }
+    });
+    // Show clients that are NOT just a linked sub-entity (unless they also have their own link)
+    return clients.filter((c: any) => {
+      // If this client is referenced by someone else AND doesn't itself reference another, hide it
+      if (linkedIds.has(c.id) && !c.linked_client_id) return false;
+      return true;
+    });
+  }, [clients]);
+
+  // Build a lookup for linked client names
+  const clientById = useMemo(() => {
+    const map = new Map<string, any>();
+    clients.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [clients]);
+
+  const filtered = displayClients.filter((c: any) =>
     c.company_name.toLowerCase().includes(search.toLowerCase()) ||
     c.vat_number?.toLowerCase().includes(search.toLowerCase()) ||
     c.contact_person?.toLowerCase().includes(search.toLowerCase())
@@ -61,7 +86,8 @@ export default function Clients() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Company</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Type</TableHead>
               <TableHead>VAT Number</TableHead>
               <TableHead>Contact</TableHead>
               <TableHead>Status</TableHead>
@@ -70,46 +96,68 @@ export default function Clients() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Loading…</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Loading…</TableCell></TableRow>
             ) : filtered.length === 0 ? (
-              <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No clients found</TableCell></TableRow>
+              <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No clients found</TableCell></TableRow>
             ) : (
-              filtered.map((client) => (
-                <TableRow key={client.id} className="cursor-pointer" onClick={() => navigate(`/clients/${client.id}`)}>
-                  <TableCell className="font-medium">{client.company_name}</TableCell>
-                  <TableCell>{client.vat_number || "—"}</TableCell>
-                  <TableCell>{client.contact_person || "—"}</TableCell>
-                  <TableCell>
-                    <span className={`text-xs rounded-full px-2 py-0.5 ${client.status === "active" ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
-                      {client.status}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Button variant="ghost" size="icon" onClick={() => navigate(`/clients/${client.id}`)}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete client?</AlertDialogTitle>
-                            <AlertDialogDescription>This will permanently delete {client.company_name} and all associated data.</AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDelete(client.id)}>Delete</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+              filtered.map((client: any) => {
+                const linkedClient = client.linked_client_id ? clientById.get(client.linked_client_id) : null;
+                const isBusiness = client.client_type === "business";
+
+                return (
+                  <TableRow key={client.id} className="cursor-pointer" onClick={() => navigate(`/clients/${client.id}`)}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        {isBusiness ? <Building2 className="h-4 w-4 text-muted-foreground shrink-0" /> : <User className="h-4 w-4 text-muted-foreground shrink-0" />}
+                        <div>
+                          <span>{client.company_name}</span>
+                          {linkedClient && (
+                            <span className="block text-xs text-muted-foreground">
+                              + {linkedClient.company_name} ({(linkedClient as any).client_type === "physical_person" ? "Person" : "Business"})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-xs">
+                        {isBusiness ? "Business" : "Person"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{client.vat_number || "—"}</TableCell>
+                    <TableCell>{client.contact_person || "—"}</TableCell>
+                    <TableCell>
+                      <span className={`text-xs rounded-full px-2 py-0.5 ${client.status === "active" ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
+                        {client.status}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                        <Button variant="ghost" size="icon" onClick={() => navigate(`/clients/${client.id}`)}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete client?</AlertDialogTitle>
+                              <AlertDialogDescription>This will permanently delete {client.company_name} and all associated data.</AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleDelete(client.id)}>Delete</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

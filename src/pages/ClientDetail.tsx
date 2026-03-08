@@ -1,14 +1,18 @@
 import { useParams, useNavigate } from "react-router-dom";
 import {
   useClient,
+  useLinkedClient,
   useClientMandates,
+  useClientMandatesMultiple,
   useClientCompliance,
   useClientNotes,
+  useClientNotesMultiple,
   useAddNote,
   useAddMandate,
   useUpsertCompliance,
   useUpdateClient,
 } from "@/hooks/useClients";
+import { useDeadlines } from "@/hooks/useDeadlines";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,15 +23,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User } from "lucide-react";
+import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 type MandateStatus = Database["public"]["Enums"]["mandate_status"];
-type AmlRisk = Database["public"]["Enums"]["aml_risk"];
-type KycStatus = Database["public"]["Enums"]["kyc_status"];
 
 const mandateTypeLabels: Record<MandateType, string> = {
   vat_returns: "VAT Returns",
@@ -45,14 +47,29 @@ export default function ClientDetail() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { data: client, isLoading } = useClient(id);
-  const { data: mandates = [] } = useClientMandates(id);
+  const linkedClientId = (client as any)?.linked_client_id;
+  const { data: linkedClient } = useLinkedClient(linkedClientId);
+
+  // Collect both client IDs for combined queries
+  const allClientIds = useMemo(() => {
+    const ids: string[] = [];
+    if (id) ids.push(id);
+    if (linkedClientId) ids.push(linkedClientId);
+    return ids;
+  }, [id, linkedClientId]);
+
+  const { data: mandates = [] } = useClientMandatesMultiple(allClientIds);
   const { data: compliance } = useClientCompliance(id);
-  const { data: notes = [] } = useClientNotes(id);
+  const { data: linkedCompliance } = useClientCompliance(linkedClientId);
+  const { data: notes = [] } = useClientNotesMultiple(allClientIds);
+  const { data: allDeadlines = [] } = useDeadlines();
   const addNote = useAddNote();
   const addMandate = useAddMandate();
   const upsertCompliance = useUpsertCompliance();
 
   const [noteText, setNoteText] = useState("");
+  const [noteTarget, setNoteTarget] = useState<string>("primary");
+  const [mandateTarget, setMandateTarget] = useState<string>("primary");
   const [newMandate, setNewMandate] = useState<{ mandate_type: MandateType; status: MandateStatus }>({
     mandate_type: "vat_returns",
     status: "active",
@@ -66,10 +83,24 @@ export default function ClientDetail() {
     return <div className="py-12 text-center text-muted-foreground">Client not found</div>;
   }
 
+  const clientType = (client as any).client_type || "business";
+  const isBusiness = clientType === "business";
+
+  // Deadlines for both entities
+  const clientDeadlines = allDeadlines.filter((d: any) => allClientIds.includes(d.client_id));
+
+  const getEntityLabel = (entityClientId: string) => {
+    if (entityClientId === id) return isBusiness ? "Business" : "Person";
+    if (entityClientId === linkedClientId) return linkedClient ? ((linkedClient as any).client_type === "business" ? "Business" : "Person") : "Linked";
+    return "";
+  };
+
+  const getTargetClientId = (target: string) => target === "linked" && linkedClientId ? linkedClientId : id!;
+
   const handleAddNote = async () => {
     if (!noteText.trim()) return;
     try {
-      await addNote.mutateAsync({ clientId: client.id, content: noteText.trim() });
+      await addNote.mutateAsync({ clientId: getTargetClientId(noteTarget), content: noteText.trim() });
       setNoteText("");
       toast({ title: "Note added" });
     } catch {
@@ -79,20 +110,20 @@ export default function ClientDetail() {
 
   const handleAddMandate = async () => {
     try {
-      await addMandate.mutateAsync({ client_id: client.id, ...newMandate });
+      await addMandate.mutateAsync({ client_id: getTargetClientId(mandateTarget), ...newMandate });
       toast({ title: "Mandate added" });
     } catch {
       toast({ title: "Error adding mandate", variant: "destructive" });
     }
   };
 
-  const handleComplianceUpdate = async (field: string, value: any) => {
+  const handleComplianceUpdate = async (targetClientId: string, currentCompliance: any, field: string, value: any) => {
     try {
       await upsertCompliance.mutateAsync({
-        client_id: client.id,
-        aml_risk: compliance?.aml_risk ?? "low",
-        kyc_status: compliance?.kyc_status ?? "not_started",
-        gdpr_consent: compliance?.gdpr_consent ?? false,
+        client_id: targetClientId,
+        aml_risk: currentCompliance?.aml_risk ?? "low",
+        kyc_status: currentCompliance?.kyc_status ?? "not_started",
+        gdpr_consent: currentCompliance?.gdpr_consent ?? false,
         ...{ [field]: value },
       });
       toast({ title: "Compliance updated" });
@@ -100,6 +131,15 @@ export default function ClientDetail() {
       toast({ title: "Error updating compliance", variant: "destructive" });
     }
   };
+
+  const EntityBadge = ({ clientId }: { clientId: string }) => (
+    <Badge variant="outline" className="text-xs shrink-0">
+      {clientId === id
+        ? (isBusiness ? <Building2 className="h-3 w-3 mr-1" /> : <User className="h-3 w-3 mr-1" />)
+        : (linkedClient && (linkedClient as any).client_type === "business" ? <Building2 className="h-3 w-3 mr-1" /> : <User className="h-3 w-3 mr-1" />)}
+      {getEntityLabel(clientId)}
+    </Badge>
+  );
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -109,7 +149,16 @@ export default function ClientDetail() {
 
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{client.company_name}</h1>
+          <div className="flex items-center gap-2">
+            {isBusiness ? <Building2 className="h-5 w-5 text-muted-foreground" /> : <User className="h-5 w-5 text-muted-foreground" />}
+            <h1 className="text-2xl font-semibold tracking-tight">{client.company_name}</h1>
+          </div>
+          {linkedClient && (
+            <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
+              {(linkedClient as any).client_type === "business" ? <Building2 className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}
+              Linked: {linkedClient.company_name}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">{client.vat_number || "No VAT number"}</p>
         </div>
         <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
@@ -118,6 +167,7 @@ export default function ClientDetail() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
@@ -146,6 +196,22 @@ export default function ClientDetail() {
             </CardContent>
           </Card>
 
+          {linkedClient && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Linked {(linkedClient as any).client_type === "business" ? "Business" : "Person"}: {linkedClient.company_name}</CardTitle></CardHeader>
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <span>{linkedClient.email || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <span>{linkedClient.phone || "—"}</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="grid gap-4 md:grid-cols-3">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Mandates</CardTitle></CardHeader>
@@ -160,19 +226,54 @@ export default function ClientDetail() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">KYC Status</CardTitle></CardHeader>
-              <CardContent>
-                <Badge variant="secondary">{compliance?.kyc_status?.replace("_", " ") || "Not started"}</Badge>
-              </CardContent>
+              <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Deadlines</CardTitle></CardHeader>
+              <CardContent><p className="text-2xl font-bold">{clientDeadlines.length}</p></CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="deadlines" className="space-y-4 mt-4">
+          {clientDeadlines.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No deadlines for this client</p>
+          ) : (
+            <div className="space-y-2">
+              {clientDeadlines.map((d: any) => (
+                <Card key={d.id}>
+                  <CardContent className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <EntityBadge clientId={d.client_id} />
+                      <div>
+                        <p className="font-medium">{d.title}</p>
+                        <p className="text-sm text-muted-foreground">Due: {new Date(d.due_date).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+                    <Badge variant={d.status === "completed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
+                      {d.status}
+                    </Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="mandates" className="space-y-4 mt-4">
           <Card>
             <CardHeader><CardTitle className="text-base">Add Mandate</CardTitle></CardHeader>
             <CardContent>
-              <div className="flex gap-3 items-end">
+              <div className="flex gap-3 items-end flex-wrap">
+                {linkedClient && (
+                  <div className="space-y-2">
+                    <Label>For</Label>
+                    <Select value={mandateTarget} onValueChange={setMandateTarget}>
+                      <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="primary">{client.company_name}</SelectItem>
+                        <SelectItem value="linked">{linkedClient.company_name}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div className="space-y-2 flex-1">
                   <Label>Service type</Label>
                   <Select value={newMandate.mandate_type} onValueChange={(v) => setNewMandate((p) => ({ ...p, mandate_type: v as MandateType }))}>
@@ -206,14 +307,17 @@ export default function ClientDetail() {
             <p className="text-sm text-muted-foreground text-center py-8">No mandates yet</p>
           ) : (
             <div className="space-y-2">
-              {mandates.map((m) => (
+              {mandates.map((m: any) => (
                 <Card key={m.id}>
                   <CardContent className="flex items-center justify-between p-4">
-                    <div>
-                      <p className="font-medium">{mandateTypeLabels[m.mandate_type as MandateType]}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Since {new Date(m.created_at).toLocaleDateString()}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      {linkedClient && <EntityBadge clientId={m.client_id} />}
+                      <div>
+                        <p className="font-medium">{mandateTypeLabels[m.mandate_type as MandateType]}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Since {new Date(m.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
                     </div>
                     <Badge variant={m.status === "active" ? "default" : "secondary"}>{m.status}</Badge>
                   </CardContent>
@@ -224,49 +328,68 @@ export default function ClientDetail() {
         </TabsContent>
 
         <TabsContent value="compliance" className="space-y-4 mt-4">
-          <Card>
-            <CardHeader><CardTitle className="text-base">AML / KYC / GDPR</CardTitle></CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>AML Risk Classification</Label>
-                  <Select value={compliance?.aml_risk ?? "low"} onValueChange={(v) => handleComplianceUpdate("aml_risk", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="low">Low</SelectItem>
-                      <SelectItem value="medium">Medium</SelectItem>
-                      <SelectItem value="high">High</SelectItem>
-                    </SelectContent>
-                  </Select>
+          {[
+            { label: client.company_name, type: clientType, comp: compliance, cId: id! },
+            ...(linkedClient ? [{ label: linkedClient.company_name, type: (linkedClient as any).client_type, comp: linkedCompliance, cId: linkedClientId }] : []),
+          ].map((entity) => (
+            <Card key={entity.cId}>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  {entity.type === "business" ? <Building2 className="h-4 w-4" /> : <User className="h-4 w-4" />}
+                  {entity.label} — AML / KYC / GDPR
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>AML Risk Classification</Label>
+                    <Select value={entity.comp?.aml_risk ?? "low"} onValueChange={(v) => handleComplianceUpdate(entity.cId, entity.comp, "aml_risk", v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>KYC Verification</Label>
+                    <Select value={entity.comp?.kyc_status ?? "not_started"} onValueChange={(v) => handleComplianceUpdate(entity.cId, entity.comp, "kyc_status", v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="not_started">Not Started</SelectItem>
+                        <SelectItem value="in_progress">In Progress</SelectItem>
+                        <SelectItem value="verified">Verified</SelectItem>
+                        <SelectItem value="expired">Expired</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>KYC Verification</Label>
-                  <Select value={compliance?.kyc_status ?? "not_started"} onValueChange={(v) => handleComplianceUpdate("kyc_status", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="not_started">Not Started</SelectItem>
-                      <SelectItem value="in_progress">In Progress</SelectItem>
-                      <SelectItem value="verified">Verified</SelectItem>
-                      <SelectItem value="expired">Expired</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={entity.comp?.gdpr_consent ?? false}
+                    onCheckedChange={(checked) => handleComplianceUpdate(entity.cId, entity.comp, "gdpr_consent", !!checked)}
+                  />
+                  <Label className="cursor-pointer">GDPR consent obtained</Label>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  checked={compliance?.gdpr_consent ?? false}
-                  onCheckedChange={(checked) => handleComplianceUpdate("gdpr_consent", !!checked)}
-                />
-                <Label className="cursor-pointer">GDPR consent obtained</Label>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ))}
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-4 mt-4">
           <Card>
             <CardContent className="pt-6">
               <div className="flex gap-2">
+                {linkedClient && (
+                  <Select value={noteTarget} onValueChange={setNoteTarget}>
+                    <SelectTrigger className="w-40 shrink-0"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="primary">{client.company_name}</SelectItem>
+                      <SelectItem value="linked">{linkedClient.company_name}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
                 <Textarea
                   placeholder="Add a note…"
                   value={noteText}
@@ -284,9 +407,12 @@ export default function ClientDetail() {
             <p className="text-sm text-muted-foreground text-center py-8">No notes yet</p>
           ) : (
             <div className="space-y-2">
-              {notes.map((note) => (
+              {notes.map((note: any) => (
                 <Card key={note.id}>
                   <CardContent className="p-4">
+                    <div className="flex items-center gap-2 mb-1">
+                      {linkedClient && <EntityBadge clientId={note.client_id} />}
+                    </div>
                     <p className="text-sm whitespace-pre-wrap">{note.content}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
                       {new Date(note.created_at).toLocaleString()}

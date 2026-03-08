@@ -37,6 +37,22 @@ export function useClient(id: string | undefined) {
   });
 }
 
+export function useLinkedClient(linkedId: string | undefined | null) {
+  return useQuery({
+    queryKey: ["clients", linkedId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("*")
+        .eq("id", linkedId!)
+        .single();
+      if (error) throw error;
+      return data as Client;
+    },
+    enabled: !!linkedId,
+  });
+}
+
 export function useClientMandates(clientId: string | undefined) {
   return useQuery({
     queryKey: ["client_mandates", clientId],
@@ -50,6 +66,22 @@ export function useClientMandates(clientId: string | undefined) {
       return data;
     },
     enabled: !!clientId,
+  });
+}
+
+export function useClientMandatesMultiple(clientIds: string[]) {
+  return useQuery({
+    queryKey: ["client_mandates", ...clientIds],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_mandates")
+        .select("*")
+        .in("client_id", clientIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: clientIds.length > 0,
   });
 }
 
@@ -82,6 +114,22 @@ export function useClientNotes(clientId: string | undefined) {
       return data;
     },
     enabled: !!clientId,
+  });
+}
+
+export function useClientNotesMultiple(clientIds: string[]) {
+  return useQuery({
+    queryKey: ["client_notes", ...clientIds],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_notes")
+        .select("*")
+        .in("client_id", clientIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: clientIds.length > 0,
   });
 }
 
@@ -143,7 +191,9 @@ export function useAddNote() {
         .insert({ client_id: clientId, content, created_by: user!.id });
       if (error) throw error;
     },
-    onSuccess: (_, vars) => queryClient.invalidateQueries({ queryKey: ["client_notes", vars.clientId] }),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["client_notes"] });
+    },
   });
 }
 
@@ -157,7 +207,9 @@ export function useAddMandate() {
         .insert({ ...mandate, created_by: user!.id });
       if (error) throw error;
     },
-    onSuccess: (_, vars) => queryClient.invalidateQueries({ queryKey: ["client_mandates", vars.client_id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client_mandates"] });
+    },
   });
 }
 

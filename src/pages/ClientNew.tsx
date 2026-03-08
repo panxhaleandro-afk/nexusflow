@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useCreateClient } from "@/hooks/useClients";
+import { useCreateClient, useClients, useUpdateClient } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +12,8 @@ import { ArrowLeft } from "lucide-react";
 export default function ClientNew() {
   const navigate = useNavigate();
   const createClient = useCreateClient();
+  const updateClient = useUpdateClient();
+  const { data: existingClients = [] } = useClients();
   const { toast } = useToast();
   const [form, setForm] = useState({
     company_name: "",
@@ -24,14 +26,30 @@ export default function ClientNew() {
     phone: "",
     contact_person: "",
     status: "active",
+    client_type: "business",
+    linked_client_id: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
 
+  // Filter linkable clients: only show the opposite type that aren't already linked
+  const linkableClients = existingClients.filter((c) => {
+    const oppositeType = form.client_type === "business" ? "physical_person" : "business";
+    return (c as any).client_type === oppositeType && !(c as any).linked_client_id;
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const client = await createClient.mutateAsync(form);
+      const { linked_client_id, ...rest } = form;
+      const client = await createClient.mutateAsync({
+        ...rest,
+        linked_client_id: linked_client_id || null,
+      });
+      // If linking, update the other client to point back
+      if (linked_client_id) {
+        await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
+      }
       toast({ title: "Client created" });
       navigate(`/clients/${client.id}`);
     } catch (err: any) {
@@ -53,11 +71,36 @@ export default function ClientNew() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="company_name">Company name *</Label>
+                <Label htmlFor="client_type">Client type</Label>
+                <Select value={form.client_type} onValueChange={(v) => { update("client_type", v); update("linked_client_id", ""); }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="business">Business</SelectItem>
+                    <SelectItem value="physical_person">Physical Person (Freelancer / Sole-trader)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="linked_client_id">Link to {form.client_type === "business" ? "physical person" : "business"}</Label>
+                <Select value={form.linked_client_id || "none"} onValueChange={(v) => update("linked_client_id", v === "none" ? "" : v)}>
+                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {linkableClients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="company_name">{form.client_type === "physical_person" ? "Full name" : "Company name"} *</Label>
                 <Input id="company_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="vat_number">VAT number</Label>
+                <Label htmlFor="vat_number">{form.client_type === "physical_person" ? "National register / VAT" : "VAT number"}</Label>
                 <Input id="vat_number" placeholder="BE0123.456.789" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} />
               </div>
               <div className="space-y-2">

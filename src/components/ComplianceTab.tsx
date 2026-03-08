@@ -131,6 +131,37 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
 
   return (
     <div className="space-y-6">
+      {/* Generate Compliance Reminders */}
+      <Card>
+        <CardContent className="flex items-center justify-between p-4">
+          <div>
+            <p className="text-sm font-medium">Compliance Reminders</p>
+            <p className="text-xs text-muted-foreground">
+              Scan for expiring KYC documents, overdue AML reviews, and GDPR retention deadlines. Creates deadline entries automatically. Also runs daily at 7:00 AM.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            className="gap-2 shrink-0"
+            disabled={generateReminders.isPending}
+            onClick={async () => {
+              try {
+                const result = await generateReminders.mutateAsync();
+                toast({
+                  title: "Compliance scan complete",
+                  description: `${result.created} new reminder(s) created, ${result.skipped} already exist.`,
+                });
+              } catch {
+                toast({ title: "Error scanning compliance", variant: "destructive" });
+              }
+            }}
+          >
+            <Bell className="h-4 w-4" />
+            {generateReminders.isPending ? "Scanning…" : "Generate Reminders"}
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Client Acceptance */}
       <Card>
         <CardHeader>

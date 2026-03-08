@@ -13,18 +13,18 @@ import { useToast } from "@/hooks/use-toast";
 import { Copy, Mail, FileText, Languages, Loader2 } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
-  vat_return: "VAT Return",
-  documents_request: "Documents Request",
-  payment_reminder: "Payment Reminder",
-  annual_accounts: "Annual Accounts",
-  corporate_tax: "Corporate Tax",
-  income_tax: "Income Tax",
-  general: "General",
+  vat_return: "Déclaration TVA",
+  documents_request: "Demande de documents",
+  payment_reminder: "Rappel de paiement",
+  annual_accounts: "Comptes annuels",
+  corporate_tax: "Impôt des sociétés",
+  income_tax: "IPP",
+  general: "Général",
 };
 
 const languageOptions = [
-  { value: "nl", label: "🇧🇪 Nederlands" },
   { value: "fr", label: "🇫🇷 Français" },
+  { value: "nl", label: "🇧🇪 Nederlands" },
   { value: "en", label: "🇬🇧 English" },
 ];
 

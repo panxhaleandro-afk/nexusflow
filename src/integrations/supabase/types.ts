@@ -474,8 +474,59 @@ export type Database = {
           },
         ]
       }
+      contact_persons: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          email: string | null
+          full_name: string
+          id: string
+          is_primary: boolean
+          notes: string | null
+          phone: string | null
+          role: Database["public"]["Enums"]["contact_role"]
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          email?: string | null
+          full_name: string
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          phone?: string | null
+          role?: Database["public"]["Enums"]["contact_role"]
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          phone?: string | null
+          role?: Database["public"]["Enums"]["contact_role"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_persons_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deadlines: {
         Row: {
+          assigned_to: string | null
           category: Database["public"]["Enums"]["deadline_category"]
           client_id: string | null
           completed_at: string | null
@@ -487,6 +538,7 @@ export type Database = {
           filing_date: string | null
           filing_reference: string | null
           id: string
+          obligation_type_id: string | null
           priority: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval: string | null
           recurring: boolean | null
@@ -495,6 +547,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          assigned_to?: string | null
           category?: Database["public"]["Enums"]["deadline_category"]
           client_id?: string | null
           completed_at?: string | null
@@ -506,6 +559,7 @@ export type Database = {
           filing_date?: string | null
           filing_reference?: string | null
           id?: string
+          obligation_type_id?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
           recurring?: boolean | null
@@ -514,6 +568,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_to?: string | null
           category?: Database["public"]["Enums"]["deadline_category"]
           client_id?: string | null
           completed_at?: string | null
@@ -525,6 +580,7 @@ export type Database = {
           filing_date?: string | null
           filing_reference?: string | null
           id?: string
+          obligation_type_id?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
           recurring?: boolean | null
@@ -538,6 +594,67 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deadlines_obligation_type_id_fkey"
+            columns: ["obligation_type_id"]
+            isOneToOne: false
+            referencedRelation: "obligation_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          deadline_id: string | null
+          document_type: string
+          file_name: string
+          file_path: string
+          id: string
+          notes: string | null
+          tags: string[] | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          deadline_id?: string | null
+          document_type?: string
+          file_name: string
+          file_path: string
+          id?: string
+          notes?: string | null
+          tags?: string[] | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          deadline_id?: string | null
+          document_type?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          notes?: string | null
+          tags?: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
             referencedColumns: ["id"]
           },
         ]
@@ -628,6 +745,116 @@ export type Database = {
           },
         ]
       }
+      invoice_lines: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          invoice_id: string
+          line_total: number
+          quantity: number
+          time_entry_id: string | null
+          unit_price: number
+          vat_rate: number
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          invoice_id: string
+          line_total?: number
+          quantity?: number
+          time_entry_id?: string | null
+          unit_price?: number
+          vat_rate?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          invoice_id?: string
+          line_total?: number
+          quantity?: number
+          time_entry_id?: string | null
+          unit_price?: number
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_time_entry_id_fkey"
+            columns: ["time_entry_id"]
+            isOneToOne: false
+            referencedRelation: "time_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          due_date: string | null
+          id: string
+          invoice_number: string
+          issue_date: string
+          notes: string | null
+          peppol_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          total: number
+          updated_at: string
+          vat_amount: number
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          due_date?: string | null
+          id?: string
+          invoice_number: string
+          issue_date?: string
+          notes?: string | null
+          peppol_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          vat_amount?: number
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          due_date?: string | null
+          id?: string
+          invoice_number?: string
+          issue_date?: string
+          notes?: string | null
+          peppol_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          vat_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kyc_documents: {
         Row: {
           client_id: string
@@ -677,6 +904,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      obligation_types: {
+        Row: {
+          applies_to: string
+          category: Database["public"]["Enums"]["deadline_category"]
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_day_offset: number
+          frequency: string
+          id: string
+          is_system: boolean
+          name: string
+        }
+        Insert: {
+          applies_to?: string
+          category?: Database["public"]["Enums"]["deadline_category"]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_day_offset?: number
+          frequency?: string
+          id?: string
+          is_system?: boolean
+          name: string
+        }
+        Update: {
+          applies_to?: string
+          category?: Database["public"]["Enums"]["deadline_category"]
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_day_offset?: number
+          frequency?: string
+          id?: string
+          is_system?: boolean
+          name?: string
+        }
+        Relationships: []
       }
       pdf_parse_jobs: {
         Row: {
@@ -769,6 +1035,66 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      tasks: {
+        Row: {
+          assigned_to: string | null
+          client_id: string | null
+          created_at: string
+          created_by: string
+          deadline_id: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          sort_order: number
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          client_id?: string | null
+          created_at?: string
+          created_by: string
+          deadline_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          client_id?: string | null
+          created_at?: string
+          created_by?: string
+          deadline_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       time_entries: {
         Row: {
@@ -923,6 +1249,7 @@ export type Database = {
     Enums: {
       aml_risk: "low" | "medium" | "high"
       app_role: "admin" | "user"
+      contact_role: "director" | "ubo" | "finance" | "admin" | "other"
       deadline_category:
         | "vat_return"
         | "income_tax"
@@ -943,6 +1270,7 @@ export type Database = {
         | "prepared"
         | "under_review"
         | "filed"
+      invoice_status: "draft" | "sent" | "paid" | "cancelled"
       kyc_status: "not_started" | "in_progress" | "verified" | "expired"
       mandate_status: "active" | "inactive" | "pending"
       mandate_type:
@@ -954,6 +1282,7 @@ export type Database = {
         | "bookkeeping"
         | "advisory"
         | "other"
+      task_status: "todo" | "in_progress" | "done" | "blocked"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1083,6 +1412,7 @@ export const Constants = {
     Enums: {
       aml_risk: ["low", "medium", "high"],
       app_role: ["admin", "user"],
+      contact_role: ["director", "ubo", "finance", "admin", "other"],
       deadline_category: [
         "vat_return",
         "income_tax",
@@ -1105,6 +1435,7 @@ export const Constants = {
         "under_review",
         "filed",
       ],
+      invoice_status: ["draft", "sent", "paid", "cancelled"],
       kyc_status: ["not_started", "in_progress", "verified", "expired"],
       mandate_status: ["active", "inactive", "pending"],
       mandate_type: [
@@ -1117,6 +1448,7 @@ export const Constants = {
         "advisory",
         "other",
       ],
+      task_status: ["todo", "in_progress", "done", "blocked"],
     },
   },
 } as const

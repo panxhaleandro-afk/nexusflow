@@ -38,6 +38,7 @@ import EmailComposer from "@/components/EmailComposer";
 import { useTaskCounts } from "@/hooks/useTasks";
 import TaskList from "@/components/TaskList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import IntervatExportDialog from "@/components/IntervatExportDialog";
 
 interface VatEmailSuggestion {
   case71: number;

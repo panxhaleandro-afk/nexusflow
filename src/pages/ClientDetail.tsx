@@ -400,53 +400,15 @@ export default function ClientDetail() {
         </TabsContent>
 
         <TabsContent value="compliance" className="space-y-4 mt-4">
-          {[
-            { label: client.company_name, type: clientType, comp: compliance, cId: id! },
-            ...(linkedClient ? [{ label: linkedClient.company_name, type: (linkedClient as any).client_type, comp: linkedCompliance, cId: linkedClientId }] : []),
-          ].map((entity) => (
-            <Card key={entity.cId}>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  {entity.type === "business" ? <Building2 className="h-4 w-4" /> : <User className="h-4 w-4" />}
-                  {entity.label} — AML / KYC / GDPR
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>AML Risk Classification</Label>
-                    <Select value={entity.comp?.aml_risk ?? "low"} onValueChange={(v) => handleComplianceUpdate(entity.cId, entity.comp, "aml_risk", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>KYC Verification</Label>
-                    <Select value={entity.comp?.kyc_status ?? "not_started"} onValueChange={(v) => handleComplianceUpdate(entity.cId, entity.comp, "kyc_status", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="not_started">Not Started</SelectItem>
-                        <SelectItem value="in_progress">In Progress</SelectItem>
-                        <SelectItem value="verified">Verified</SelectItem>
-                        <SelectItem value="expired">Expired</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    checked={entity.comp?.gdpr_consent ?? false}
-                    onCheckedChange={(checked) => handleComplianceUpdate(entity.cId, entity.comp, "gdpr_consent", !!checked)}
-                  />
-                  <Label className="cursor-pointer">GDPR consent obtained</Label>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          <ComplianceTab clientId={id!} clientName={client.company_name} compliance={compliance} />
+          {linkedClient && linkedClientId && (
+            <>
+              <div className="border-t pt-4">
+                <h3 className="text-sm font-medium text-muted-foreground mb-4">Linked: {linkedClient.company_name}</h3>
+                <ComplianceTab clientId={linkedClientId} clientName={linkedClient.company_name} compliance={linkedCompliance} />
+              </div>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-4 mt-4">

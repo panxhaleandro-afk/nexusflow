@@ -470,7 +470,7 @@ export default function Deadlines() {
 
   const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
   const overdueCount = deadlines.filter((d: any) => {
-    const dueDate = new Date(d.due_date);
+    const dueDate = parseLocalDate(d.due_date);
     return isBefore(dueDate, startOfDay(new Date())) && d.status !== "completed";
   }).length;
 

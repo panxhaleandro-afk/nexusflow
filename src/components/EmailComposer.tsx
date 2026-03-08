@@ -215,7 +215,7 @@ export default function EmailComposer({
 
             <div className="space-y-2">
               <Label className="flex items-center gap-1">
-                <Languages className="h-3.5 w-3.5" /> Language
+                <Languages className="h-3.5 w-3.5" /> Langue
               </Label>
               <Select value={currentLang} onValueChange={handleTranslate} disabled={translating}>
                 <SelectTrigger>

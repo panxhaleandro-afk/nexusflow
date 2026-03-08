@@ -353,7 +353,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                       input.accept = "application/pdf";
                       input.onchange = (e) => {
                         const file = (e.target as HTMLInputElement).files?.[0];
-                        if (file) handleFileUpload(d.id, file);
+                        if (file) handleFileUpload(d, file);
                       };
                       input.click();
                     }}

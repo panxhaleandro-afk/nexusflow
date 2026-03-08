@@ -14,6 +14,8 @@ import {
 } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useGenerateBelgianDeadlines } from "@/hooks/useBelgianDeadlines";
+import { useClientCorrespondence } from "@/hooks/useEmailTemplates";
+import EmailComposer from "@/components/EmailComposer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

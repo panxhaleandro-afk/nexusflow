@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";

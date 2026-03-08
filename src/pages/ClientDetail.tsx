@@ -490,6 +490,36 @@ export default function ClientDetail() {
           )}
         </TabsContent>
 
+        <TabsContent value="emails" className="space-y-4 mt-4">
+          <Button onClick={() => setEmailComposerOpen(true)} className="gap-2">
+            <Mail className="h-4 w-4" /> Compose email
+          </Button>
+
+          {correspondence.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No emails sent yet</p>
+          ) : (
+            <div className="space-y-2">
+              {correspondence.map((c: any) => (
+                <Card key={c.id}>
+                  <CardContent className="p-4">
+                    <p className="font-medium text-sm">{c.subject}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      To: {c.recipient_email || "—"} • {new Date(c.sent_at).toLocaleString()}
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-3">{c.body}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          <EmailComposer
+            open={emailComposerOpen}
+            onOpenChange={setEmailComposerOpen}
+            client={client}
+          />
+        </TabsContent>
+
         <TabsContent value="notes" className="space-y-4 mt-4">
           <Card>
             <CardContent className="pt-6">

@@ -1,7 +1,7 @@
-import { LayoutDashboard, Users, Settings, LogOut, Building2, CalendarClock, Timer } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
-import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import {
   Sidebar,
   SidebarContent,
@@ -34,10 +34,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <Building2 className="h-4 w-4 text-primary-foreground" />
-          </div>
-          {!collapsed && <span className="text-sm font-semibold">TaxPractice</span>}
+          <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded-lg object-contain" />
+          {!collapsed && <span className="text-sm font-semibold text-sidebar-foreground">NexusFlow</span>}
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -66,9 +64,9 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2">
         {!collapsed && user && (
-          <p className="mb-1 truncate px-2 text-xs text-muted-foreground">{user.email}</p>
+          <p className="mb-1 truncate px-2 text-xs text-sidebar-foreground/60">{user.email}</p>
         )}
-        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={signOut}>
+        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut}>
           <LogOut className="h-4 w-4" />
           {!collapsed && "Sign out"}
         </Button>

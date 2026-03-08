@@ -6,7 +6,7 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-async function processInBackground(
+async function processVatPdf(
   jobId: string,
   fileBase64: string,
   clientName: string,
@@ -145,6 +145,116 @@ Return the extracted data using the provided tool.`;
   }
 }
 
+async function processGeneralDocument(
+  jobId: string,
+  clientName: string,
+  clientEmail: string,
+  deadlineTitle: string,
+  category: string,
+) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
+
+  const categoryLabels: Record<string, string> = {
+    vat_return: "BTW-aangifte",
+    income_tax: "Personenbelasting",
+    corporate_tax: "Vennootschapsbelasting",
+    annual_accounts: "Jaarrekening",
+    payroll: "Loonadministratie",
+    social_contributions: "Sociale bijdragen",
+    advance_payment: "Voorafbetaling",
+    other: "Opdracht",
+  };
+
+  const categoryLabel = categoryLabels[category] || categoryLabels.other;
+
+  try {
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-lite",
+        messages: [
+          {
+            role: "system",
+            content: `You are a Belgian accountant's assistant. Generate short, professional emails in Dutch (Flemish style). Always use "Beste" as greeting and "Met vriendelijke groeten" as closing. Keep it concise — max 4-5 lines of body text.`,
+          },
+          {
+            role: "user",
+            content: `Generate a short email to client "${clientName}" informing them that the "${deadlineTitle}" (${categoryLabel}) is complete and the document is attached. Return the email subject and body using the provided tool.`,
+          },
+        ],
+        tools: [
+          {
+            type: "function",
+            function: {
+              name: "generate_email",
+              description: "Generate a professional email subject and body in Dutch",
+              parameters: {
+                type: "object",
+                properties: {
+                  emailSubject: {
+                    type: "string",
+                    description: "The email subject line in Dutch",
+                  },
+                  suggestedEmail: {
+                    type: "string",
+                    description: "The email body in Dutch. Use \\n for line breaks.",
+                  },
+                },
+                required: ["emailSubject", "suggestedEmail"],
+                additionalProperties: false,
+              },
+            },
+          },
+        ],
+        tool_choice: { type: "function", function: { name: "generate_email" } },
+      }),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`AI gateway error ${response.status}: ${text}`);
+    }
+
+    const aiResult = await response.json();
+    const toolCall = aiResult.choices?.[0]?.message?.tool_calls?.[0];
+
+    let emailSubject = `${categoryLabel} – ${deadlineTitle}`;
+    let suggestedEmail = `Beste,\n\nHierbij ontvangt u het document voor "${deadlineTitle}" (${categoryLabel}).\n\nHet document is bijgevoegd aan deze e-mail.\n\nMet vriendelijke groeten`;
+
+    if (toolCall?.function?.arguments) {
+      const parsed = JSON.parse(toolCall.function.arguments);
+      emailSubject = parsed.emailSubject || emailSubject;
+      suggestedEmail = parsed.suggestedEmail || suggestedEmail;
+    }
+
+    await supabase
+      .from("pdf_parse_jobs")
+      .update({
+        status: "complete",
+        result: { case71: 0, case72: 0, period: "", suggestedEmail, emailSubject, clientEmail },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
+  } catch (error) {
+    console.error(`General email job ${jobId} failed:`, error);
+    await supabase
+      .from("pdf_parse_jobs")
+      .update({
+        status: "failed",
+        error: error.message,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -184,6 +294,7 @@ Deno.serve(async (req) => {
     const clientEmail = formData.get("clientEmail") as string || "";
     const deadlineTitle = formData.get("deadlineTitle") as string || "";
     const deadlineId = formData.get("deadlineId") as string || "";
+    const category = formData.get("category") as string || "other";
 
     if (!file) {
       return new Response(JSON.stringify({ error: "No file provided" }), {
@@ -191,15 +302,6 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    // Convert file to base64
-    const arrayBuffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(arrayBuffer);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    const base64 = btoa(binary);
 
     // Create job record
     const serviceClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -215,12 +317,26 @@ Deno.serve(async (req) => {
 
     if (jobError) throw jobError;
 
-    // Start background processing
-    EdgeRuntime.waitUntil(
-      processInBackground(job.id, base64, clientName, clientEmail, deadlineTitle)
-    );
+    if (category === "vat_return") {
+      // Convert file to base64 for VAT PDF analysis
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const base64 = btoa(binary);
 
-    // Return immediately with job ID
+      EdgeRuntime.waitUntil(
+        processVatPdf(job.id, base64, clientName, clientEmail, deadlineTitle)
+      );
+    } else {
+      // General document — just generate an email, no need to read the PDF
+      EdgeRuntime.waitUntil(
+        processGeneralDocument(job.id, clientName, clientEmail, deadlineTitle, category)
+      );
+    }
+
     return new Response(
       JSON.stringify({ jobId: job.id, status: "processing" }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

@@ -55,6 +55,7 @@ export default function Invoices() {
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
   const { data: clients = [] } = useClients();
+  const { data: companyProfile } = useCompanyProfile();
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();

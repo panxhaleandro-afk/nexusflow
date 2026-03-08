@@ -667,6 +667,7 @@ export default function Deadlines() {
               onToggleComplete={handleToggleComplete}
               onDelete={handleDelete}
               onVatParsed={setVatSuggestion}
+              onCompose={setComposeDeadline}
             />
           )}
         </TabsContent>

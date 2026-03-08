@@ -34,6 +34,9 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import EmailComposer from "@/components/EmailComposer";
+import { useTaskCounts } from "@/hooks/useTasks";
+import TaskList from "@/components/TaskList";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface VatEmailSuggestion {
   case71: number;

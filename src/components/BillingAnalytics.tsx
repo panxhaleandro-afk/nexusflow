@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO } from "date-fns";
-import { AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format } from "date-fns";
+import { AlertTriangle, TrendingUp, TrendingDown, FileDown } from "lucide-react";
 
 interface BillingAnalyticsProps {
   invoices: any[];

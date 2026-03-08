@@ -125,6 +125,10 @@ export default function ClientNew() {
                 <Input id="company_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="company_number">Company number (KBO/BCE)</Label>
+                <Input id="company_number" placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="date_of_birth">Date of birth</Label>
                 <Input id="date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
               </div>

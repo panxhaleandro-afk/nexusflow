@@ -506,7 +506,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
               </Card>
             </Collapsible>
           );
-        }))
+        })
       )}
     </div>
   );

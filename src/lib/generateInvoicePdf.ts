@@ -63,7 +63,7 @@ function fmtCurrency(n: number): string {
   return `€ ${n.toFixed(2).replace(".", ",")}`;
 }
 
-export function generateInvoicePdf(invoice: InvoiceData) {
+export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;

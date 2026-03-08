@@ -30,6 +30,8 @@ import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPl
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
+import ContactPersonsTab from "@/components/ContactPersonsTab";
+import DocumentsTab from "@/components/DocumentsTab";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];

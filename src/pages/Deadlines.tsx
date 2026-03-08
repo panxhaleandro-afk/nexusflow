@@ -98,8 +98,10 @@ const statusLabels: Record<DeadlineStatus, string> = {
 function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const createDeadline = useCreateDeadline();
   const { data: clients = [] } = useClients();
+  const { data: obligationTypes = [] } = useObligationTypes();
   const { toast } = useToast();
   const [date, setDate] = useState<Date>();
+  const [selectedObligation, setSelectedObligation] = useState<string>("custom");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -108,9 +110,30 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     client_id: "" as string,
     recurring: false,
     recurrence_interval: "",
+    obligation_type_id: null as string | null,
   });
 
   const update = (field: string, value: any) => setForm((p) => ({ ...p, [field]: value }));
+
+  const handleObligationChange = (value: string) => {
+    setSelectedObligation(value);
+    if (value === "custom") {
+      update("obligation_type_id", null);
+      return;
+    }
+    const ob = obligationTypes.find((o) => o.id === value);
+    if (ob) {
+      setForm((p) => ({
+        ...p,
+        title: ob.name,
+        description: ob.description || "",
+        category: ob.category as DeadlineCategory,
+        obligation_type_id: ob.id,
+        recurring: ob.frequency !== "once",
+        recurrence_interval: ob.frequency === "once" ? "" : ob.frequency,
+      }));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,12 +150,21 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       });
       toast({ title: "Deadline created" });
       onOpenChange(false);
-      setForm({ title: "", description: "", category: "other", priority: "medium", client_id: "", recurring: false, recurrence_interval: "" });
+      setForm({ title: "", description: "", category: "other", priority: "medium", client_id: "", recurring: false, recurrence_interval: "", obligation_type_id: null });
+      setSelectedObligation("custom");
       setDate(undefined);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
   };
+
+  // Group obligation types by category for nicer display
+  const groupedObligations = obligationTypes.reduce((acc, ob) => {
+    const cat = categoryLabels[ob.category as DeadlineCategory] || ob.category;
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(ob);
+    return acc;
+  }, {} as Record<string, typeof obligationTypes>);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -141,6 +173,30 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <DialogTitle>New Deadline</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Obligation type selector */}
+          <div className="space-y-2">
+            <Label>Obligation Template</Label>
+            <Select value={selectedObligation} onValueChange={handleObligationChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a template or create custom…" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="custom">✏️ Custom deadline</SelectItem>
+                {Object.entries(groupedObligations).map(([cat, items]) => (
+                  <div key={cat}>
+                    <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{cat}</div>
+                    {items.map((ob) => (
+                      <SelectItem key={ob.id} value={ob.id}>
+                        {ob.name}
+                        <span className="text-muted-foreground ml-1 text-xs">({ob.frequency})</span>
+                      </SelectItem>
+                    ))}
+                  </div>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="space-y-2">
             <Label>Title *</Label>
             <Input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Q1 VAT Return" required />

@@ -29,6 +29,13 @@ function formatDate(d: Date): string {
   return d.toISOString().split("T")[0];
 }
 
+function nextBusinessDay(d: Date): Date {
+  const day = d.getDay();
+  if (day === 6) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2);
+  if (day === 0) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return d;
+}
+
 function generateVatDeadlines(
   clientId: string,
   createdBy: string,

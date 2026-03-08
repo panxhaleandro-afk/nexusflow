@@ -158,14 +158,14 @@ async function processGeneralDocument(
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
   const categoryLabels: Record<string, string> = {
-    vat_return: "BTW-aangifte",
-    income_tax: "Personenbelasting",
-    corporate_tax: "Vennootschapsbelasting",
-    annual_accounts: "Jaarrekening",
-    payroll: "Loonadministratie",
-    social_contributions: "Sociale bijdragen",
-    advance_payment: "Voorafbetaling",
-    other: "Opdracht",
+    vat_return: "Déclaration TVA",
+    income_tax: "Impôt des personnes physiques",
+    corporate_tax: "Impôt des sociétés",
+    annual_accounts: "Comptes annuels",
+    payroll: "Administration des salaires",
+    social_contributions: "Cotisations sociales",
+    advance_payment: "Versement anticipé",
+    other: "Mission",
   };
 
   const categoryLabel = categoryLabels[category] || categoryLabels.other;

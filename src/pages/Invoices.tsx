@@ -31,8 +31,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, FileText, Trash2, Send, Receipt, Euro, Download, PenLine } from "lucide-react";
+import { Plus, FileText, Trash2, Send, Receipt, Euro, Download, PenLine, FileCode } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
+import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
+import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 
 const statusColors: Record<string, string> = {

@@ -187,15 +187,15 @@ export default function EmailComposer({
           {/* Template picker + language */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2 space-y-2">
-              <Label>Template</Label>
+              <Label>Modèle</Label>
               <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a template…" />
+                  <SelectValue placeholder="Sélectionner un modèle…" />
                 </SelectTrigger>
                 <SelectContent>
                   {aiSuggestion && (
                     <SelectItem value="ai">
-                      ✨ AI-generated suggestion
+                      ✨ Suggestion générée par IA
                     </SelectItem>
                   )}
                   {sortedTemplates.map((t) => (

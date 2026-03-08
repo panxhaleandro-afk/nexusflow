@@ -177,6 +177,7 @@ export type Database = {
         Row: {
           address: string | null
           city: string | null
+          client_type: string
           company_name: string
           contact_person: string | null
           country: string | null
@@ -184,6 +185,7 @@ export type Database = {
           created_by: string
           email: string | null
           id: string
+          linked_client_id: string | null
           phone: string | null
           postal_code: string | null
           status: string
@@ -193,6 +195,7 @@ export type Database = {
         Insert: {
           address?: string | null
           city?: string | null
+          client_type?: string
           company_name: string
           contact_person?: string | null
           country?: string | null
@@ -200,6 +203,7 @@ export type Database = {
           created_by: string
           email?: string | null
           id?: string
+          linked_client_id?: string | null
           phone?: string | null
           postal_code?: string | null
           status?: string
@@ -209,6 +213,7 @@ export type Database = {
         Update: {
           address?: string | null
           city?: string | null
+          client_type?: string
           company_name?: string
           contact_person?: string | null
           country?: string | null
@@ -216,13 +221,22 @@ export type Database = {
           created_by?: string
           email?: string | null
           id?: string
+          linked_client_id?: string | null
           phone?: string | null
           postal_code?: string | null
           status?: string
           updated_at?: string
           vat_number?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clients_linked_client_id_fkey"
+            columns: ["linked_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       deadlines: {
         Row: {

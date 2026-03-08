@@ -86,7 +86,7 @@ export default function EmailComposer({
     setSelectedTemplateId("ai");
     setSubject("");
     setBody("");
-    setCurrentLang("nl");
+    setCurrentLang("fr");
   }
 
   function applyTemplate(template: EmailTemplate) {

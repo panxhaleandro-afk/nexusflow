@@ -246,21 +246,25 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
       return;
     }
 
-    // Parse the PDF for VAT data
+    // Parse the PDF for VAT data via background job
     setParsingId(deadline.id);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+
       const formData = new FormData();
       formData.append("file", file);
       formData.append("clientName", deadline.clients?.company_name || "");
       formData.append("clientEmail", deadline.clients?.email || "");
       formData.append("deadlineTitle", deadline.title || "");
+      formData.append("deadlineId", deadline.id);
 
       const resp = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-vat-pdf`,
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+            Authorization: `Bearer ${accessToken || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
           },
           body: formData,
         }
@@ -268,10 +272,31 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to parse PDF");
+        throw new Error(errData.error || "Failed to start PDF analysis");
       }
 
-      const result: VatEmailSuggestion = await resp.json();
+      const { jobId } = await resp.json();
+
+      // Poll for result
+      const pollResult = async (): Promise<VatEmailSuggestion> => {
+        const { data, error } = await supabase
+          .from("pdf_parse_jobs")
+          .select("status, result, error")
+          .eq("id", jobId)
+          .single();
+
+        if (error) throw new Error("Failed to check analysis status");
+        if (data.status === "complete" && data.result) {
+          return data.result as unknown as VatEmailSuggestion;
+        }
+        if (data.status === "failed") {
+          throw new Error(data.error || "PDF analysis failed");
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+        return pollResult();
+      };
+
+      const result = await pollResult();
       onVatParsed(result);
     } catch (err: any) {
       console.error("VAT parse error:", err);
@@ -340,6 +365,16 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                     onClick={() => handleDownload(d.file_path)}
                   >
                     <FileText className="h-4 w-4" />
+                  </Button>
+                ) : parsingId === d.id ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-primary"
+                    title="Analyzing PDF…"
+                    disabled
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   </Button>
                 ) : (
                   <Button

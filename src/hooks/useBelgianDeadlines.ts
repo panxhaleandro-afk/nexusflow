@@ -123,7 +123,7 @@ function generateTaxFilingDeadlines(
     // Via accountant – extended deadline typically October 15
     deadlines.push({
       title: `IPP via Accountant – Tax year ${year - 1}`,
-      due_date: formatDate(new Date(year, 9, 15)), // October 15
+      due_date: formatDate(nextBusinessDay(new Date(year, 9, 15))), // October 15
       category: "income_tax",
       client_id: clientId,
       created_by: createdBy,

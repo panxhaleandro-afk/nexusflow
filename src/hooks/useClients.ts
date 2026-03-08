@@ -146,7 +146,15 @@ export function useCreateClient() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "create_client", table_name: "clients",
+          record_id: data.id, details: { company_name: data.company_name },
+        }).then(() => {});
+      }
+    },
   });
 }
 

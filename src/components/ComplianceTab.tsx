@@ -26,6 +26,7 @@ interface ComplianceTabProps {
 export default function ComplianceTab({ clientId, clientName, compliance }: ComplianceTabProps) {
   const { toast } = useToast();
   const upsertCompliance = useUpsertCompliance();
+  const generateReminders = useGenerateComplianceReminders();
 
   // Data hooks
   const { data: kycDocs = [] } = useKycDocuments(clientId);

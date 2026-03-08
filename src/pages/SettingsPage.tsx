@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAuditLog } from "@/hooks/useAuditLog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ObligationTypesManager } from "@/components/ObligationTypesManager";
 
 export default function SettingsPage() {
   const { user } = useAuth();

@@ -580,6 +580,15 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           );
         })
       )}
+
+      {/* Intervat export dialog */}
+      <IntervatExportDialog
+        open={!!intervatDeadline}
+        onOpenChange={(open) => !open && setIntervatDeadline(null)}
+        deadline={intervatDeadline}
+        clientVatNumber={intervatDeadline?.clients?.company_name ? (intervatDeadline as any).clients?.vat_number : undefined}
+        clientName={intervatDeadline?.clients?.company_name}
+      />
     </div>
   );
 }

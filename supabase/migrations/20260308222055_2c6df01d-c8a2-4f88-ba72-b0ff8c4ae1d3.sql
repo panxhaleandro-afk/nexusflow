@@ -1,0 +1,1 @@
+ALTER TABLE email_templates ALTER COLUMN language SET DEFAULT 'fr';

@@ -70,3 +70,34 @@ export function useDeleteTimeEntry() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
   });
 }
+
+export function useMarkAsInvoiced() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error } = await supabase
+        .from("time_entries")
+        .update({ invoiced: true, invoiced_at: new Date().toISOString() } as any)
+        .in("id", ids);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
+  });
+}
+
+export function useToggleInvoiced() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, invoiced }: { id: string; invoiced: boolean }) => {
+      const { error } = await supabase
+        .from("time_entries")
+        .update({
+          invoiced,
+          invoiced_at: invoiced ? new Date().toISOString() : null,
+        } as any)
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
+  });
+}

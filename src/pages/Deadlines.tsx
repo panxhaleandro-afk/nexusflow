@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline } from "@/hooks/useDeadlines";
 import { useClients } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -27,12 +27,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload } from "lucide-react";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2 } from "lucide-react";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+
+interface VatEmailSuggestion {
+  case71: number;
+  case72: number;
+  period: string;
+  suggestedEmail: string;
+  emailSubject: string;
+  clientEmail: string;
+}
 
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
 type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];
@@ -203,23 +212,25 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
+function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }: {
   deadlines: any[];
   onToggleComplete: (d: any) => void;
   onDelete: (id: string) => void;
+  onVatParsed: (suggestion: VatEmailSuggestion) => void;
 }) {
   const today = startOfDay(new Date());
   const { user } = useAuth();
   const updateDeadline = useUpdateDeadline();
   const { toast } = useToast();
+  const [parsingId, setParsingId] = useState<string | null>(null);
 
-  const handleFileUpload = async (deadlineId: string, file: File) => {
+  const handleFileUpload = async (deadline: any, file: File) => {
     if (!user) return;
     if (file.type !== "application/pdf") {
       toast({ title: "Only PDF files are allowed", variant: "destructive" });
       return;
     }
-    const path = `${user.id}/${deadlineId}/${file.name}`;
+    const path = `${user.id}/${deadline.id}/${file.name}`;
     const { error: uploadError } = await supabase.storage
       .from("deadline-documents")
       .upload(path, file, { upsert: true });
@@ -228,10 +239,45 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
       return;
     }
     try {
-      await updateDeadline.mutateAsync({ id: deadlineId, file_path: path });
-      toast({ title: "PDF attached" });
+      await updateDeadline.mutateAsync({ id: deadline.id, file_path: path });
+      toast({ title: "PDF attached, analyzing…" });
     } catch {
       toast({ title: "Failed to save attachment", variant: "destructive" });
+      return;
+    }
+
+    // Parse the PDF for VAT data
+    setParsingId(deadline.id);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("clientName", deadline.clients?.company_name || "");
+      formData.append("clientEmail", deadline.clients?.email || "");
+      formData.append("deadlineTitle", deadline.title || "");
+
+      const resp = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-vat-pdf`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: formData,
+        }
+      );
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to parse PDF");
+      }
+
+      const result: VatEmailSuggestion = await resp.json();
+      onVatParsed(result);
+    } catch (err: any) {
+      console.error("VAT parse error:", err);
+      toast({ title: "Could not analyze PDF", description: err.message, variant: "destructive" });
+    } finally {
+      setParsingId(null);
     }
   };
 
@@ -307,7 +353,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
                       input.accept = "application/pdf";
                       input.onchange = (e) => {
                         const file = (e.target as HTMLInputElement).files?.[0];
-                        if (file) handleFileUpload(d.id, file);
+                        if (file) handleFileUpload(d, file);
                       };
                       input.click();
                     }}
@@ -437,6 +483,7 @@ export default function Deadlines() {
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
+  const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
 
   const filtered = deadlines.filter((d: any) => {
     if (statusFilter !== "all" && d.status !== statusFilter) return false;
@@ -465,6 +512,21 @@ export default function Deadlines() {
       toast({ title: "Deadline deleted" });
     } catch {
       toast({ title: "Error deleting deadline", variant: "destructive" });
+    }
+  };
+
+  const handleCopyEmail = () => {
+    if (vatSuggestion) {
+      navigator.clipboard.writeText(vatSuggestion.suggestedEmail);
+      toast({ title: "Email copied to clipboard" });
+    }
+  };
+
+  const handleMailto = () => {
+    if (vatSuggestion?.clientEmail) {
+      const subject = encodeURIComponent(vatSuggestion.emailSubject);
+      const body = encodeURIComponent(vatSuggestion.suggestedEmail);
+      window.open(`mailto:${vatSuggestion.clientEmail}?subject=${subject}&body=${body}`, "_blank");
     }
   };
 
@@ -531,7 +593,12 @@ export default function Deadlines() {
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
             </div>
           ) : (
-            <DeadlineListView deadlines={filtered} onToggleComplete={handleToggleComplete} onDelete={handleDelete} />
+            <DeadlineListView
+              deadlines={filtered}
+              onToggleComplete={handleToggleComplete}
+              onDelete={handleDelete}
+              onVatParsed={setVatSuggestion}
+            />
           )}
         </TabsContent>
 
@@ -541,6 +608,70 @@ export default function Deadlines() {
       </Tabs>
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+
+      {/* VAT Email Suggestion Dialog */}
+      <Dialog open={!!vatSuggestion} onOpenChange={(open) => !open && setVatSuggestion(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5" /> VAT Declaration Analysis
+            </DialogTitle>
+            <DialogDescription>
+              Extracted VAT data from the uploaded PDF
+            </DialogDescription>
+          </DialogHeader>
+
+          {vatSuggestion && (
+            <div className="space-y-4">
+              {/* VAT Summary */}
+              <div className="grid grid-cols-2 gap-3">
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
+                    <p className="text-xl font-bold text-destructive">
+                      €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
+                    <p className="text-xl font-bold text-primary">
+                      €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {vatSuggestion.period && (
+                <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
+              )}
+
+              {/* Suggested Email */}
+              <div className="space-y-2">
+                <Label>Suggested email</Label>
+                <Textarea
+                  value={vatSuggestion.suggestedEmail}
+                  onChange={(e) => setVatSuggestion({ ...vatSuggestion, suggestedEmail: e.target.value })}
+                  rows={8}
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={handleCopyEmail} className="gap-2">
+              <Copy className="h-4 w-4" /> Copy
+            </Button>
+            {vatSuggestion?.clientEmail && (
+              <Button onClick={handleMailto} className="gap-2">
+                <Mail className="h-4 w-4" /> Send email
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

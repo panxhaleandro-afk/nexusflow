@@ -241,6 +241,70 @@ export default function ClientDetail() {
         </TabsContent>
 
         <TabsContent value="deadlines" className="space-y-4 mt-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Generate Belgian Deadlines</CardTitle></CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-3">
+                Auto-generate Belgian VAT return deadlines ({(client as any).vat_frequency === "monthly" ? "monthly" : (client as any).vat_frequency === "none" ? "no VAT" : "quarterly"}) and {isBusiness ? "corporate tax (ISOC) + advance payments" : "personal income tax (IPP)"} deadlines for a given year.
+              </p>
+              <div className="flex items-end gap-3">
+                <div className="space-y-2">
+                  <Label>VAT frequency</Label>
+                  <Select
+                    value={(client as any).vat_frequency || "quarterly"}
+                    onValueChange={async (v) => {
+                      await updateClient.mutateAsync({ id: id!, vat_frequency: v });
+                      toast({ title: "VAT frequency updated" });
+                    }}
+                  >
+                    <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                      <SelectItem value="quarterly">Quarterly</SelectItem>
+                      <SelectItem value="none">None</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Year</Label>
+                  <Select defaultValue={String(new Date().getFullYear())} onValueChange={() => {}}>
+                    <SelectTrigger className="w-24" id="deadline-year"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[new Date().getFullYear(), new Date().getFullYear() + 1].map((y) => (
+                        <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  className="gap-2"
+                  disabled={generateBelgianDeadlines.isPending}
+                  onClick={async () => {
+                    const yearEl = document.getElementById("deadline-year") as HTMLButtonElement;
+                    const year = parseInt(yearEl?.textContent || String(new Date().getFullYear()));
+                    try {
+                      const result = await generateBelgianDeadlines.mutateAsync({
+                        clientId: id!,
+                        clientType: clientType as "business" | "physical_person",
+                        vatFrequency: ((client as any).vat_frequency || "quarterly") as "monthly" | "quarterly" | "none",
+                        year,
+                      });
+                      toast({
+                        title: "Deadlines generated",
+                        description: `${result.inserted} created, ${result.skipped} skipped (already exist).`,
+                      });
+                    } catch (err: any) {
+                      toast({ title: "Error", description: err.message, variant: "destructive" });
+                    }
+                  }}
+                >
+                  <CalendarPlus className="h-4 w-4" />
+                  {generateBelgianDeadlines.isPending ? "Generating…" : "Generate deadlines"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
           {clientDeadlines.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No deadlines for this client</p>
           ) : (

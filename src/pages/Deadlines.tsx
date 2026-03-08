@@ -27,10 +27,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle } from "lucide-react";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
 type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];

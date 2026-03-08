@@ -294,6 +294,13 @@ export default function ClientDetail() {
             </Card>
           )}
 
+          {/* Fiscal Portals */}
+          <FiscalPortalsCard
+            clientType={clientType}
+            intervatAccess={(client as any).intervat_access}
+            myminfinAccess={(client as any).myminfin_access}
+          />
+
           <div className="grid gap-4 md:grid-cols-3">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Mandates</CardTitle></CardHeader>

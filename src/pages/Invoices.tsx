@@ -298,6 +298,9 @@ export default function Invoices() {
       <Tabs defaultValue="invoices">
         <TabsList>
           <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="expenses" className="gap-1">
+            <Wallet className="h-4 w-4" /> Dépenses
+          </TabsTrigger>
           <TabsTrigger value="analytics" className="gap-1">
             <BarChart3 className="h-4 w-4" /> Analyse
           </TabsTrigger>

@@ -265,6 +265,41 @@ export default function BillingAnalytics({ invoices, timeEntries }: BillingAnaly
         </Card>
       </div>
 
+      {/* Monthly revenue trend */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-medium">Évolution du CA — 12 derniers mois</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthlyRevenueData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                <defs>
+                  <linearGradient id="gradFacture" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(170, 60%, 45%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(170, 60%, 45%)" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="gradEncaisse" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(210, 70%, 15%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(210, 70%, 15%)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                <Tooltip
+                  formatter={(value: number) => formatCurrency(value)}
+                  contentStyle={{ borderRadius: "var(--radius)", border: "1px solid hsl(var(--border))" }}
+                />
+                <Legend />
+                <Area type="monotone" dataKey="facturé" stroke="hsl(170, 60%, 45%)" fill="url(#gradFacture)" strokeWidth={2} name="Facturé" />
+                <Area type="monotone" dataKey="encaissé" stroke="hsl(210, 70%, 15%)" fill="url(#gradEncaisse)" strokeWidth={2} name="Encaissé" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Profitability chart */}
       {profitabilityData.length > 0 && (
         <Card>

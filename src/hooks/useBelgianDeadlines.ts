@@ -87,7 +87,7 @@ function generateVatDeadlines(
         recurring: true,
         recurrence_interval: "quarterly",
         priority: "high",
-        description: `Quarterly Belgian VAT declaration for ${q.label} ${year} (${q.periodMonths}). Due by the 20th of the month following the quarter.`,
+        description: `Quarterly Belgian VAT declaration for ${q.label} ${year} (${q.periodMonths}). Due by the 25th of the month following the quarter.`,
       });
     }
   }

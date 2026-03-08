@@ -692,6 +692,15 @@ export default function Deadlines() {
           clientEmail: vatSuggestion.clientEmail,
         } : null}
       />
+
+      {/* Template-based email composer (from compose button) */}
+      <EmailComposer
+        open={!!composeDeadline}
+        onOpenChange={(open) => !open && setComposeDeadline(null)}
+        client={composeDeadline?.clients}
+        deadline={composeDeadline}
+        defaultCategory={composeDeadline?.category}
+      />
     </div>
   );
 }

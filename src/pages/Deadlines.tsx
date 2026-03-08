@@ -1,0 +1,440 @@
+import { useState } from "react";
+import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline } from "@/hooks/useDeadlines";
+import { useClients } from "@/hooks/useClients";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Constants } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/supabase/types";
+
+type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
+type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];
+type DeadlineStatus = Database["public"]["Enums"]["deadline_status"];
+
+const categoryLabels: Record<DeadlineCategory, string> = {
+  vat_return: "VAT Return",
+  income_tax: "Income Tax",
+  corporate_tax: "Corporate Tax",
+  annual_accounts: "Annual Accounts",
+  payroll: "Payroll",
+  social_contributions: "Social Contributions",
+  advance_payment: "Advance Payment",
+  other: "Other",
+};
+
+const priorityColors: Record<DeadlinePriority, string> = {
+  low: "bg-muted text-muted-foreground",
+  medium: "bg-blue-100 text-blue-700",
+  high: "bg-orange-100 text-orange-700",
+  urgent: "bg-red-100 text-red-700",
+};
+
+const statusIcons: Record<DeadlineStatus, typeof Circle> = {
+  pending: Clock,
+  in_progress: Circle,
+  completed: CheckCircle2,
+  overdue: AlertTriangle,
+};
+
+function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const createDeadline = useCreateDeadline();
+  const { data: clients = [] } = useClients();
+  const { toast } = useToast();
+  const [date, setDate] = useState<Date>();
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    category: "other" as DeadlineCategory,
+    priority: "medium" as DeadlinePriority,
+    client_id: "" as string,
+    recurring: false,
+    recurrence_interval: "",
+  });
+
+  const update = (field: string, value: any) => setForm((p) => ({ ...p, [field]: value }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!date) {
+      toast({ title: "Please select a due date", variant: "destructive" });
+      return;
+    }
+    try {
+      await createDeadline.mutateAsync({
+        ...form,
+        client_id: form.client_id || null,
+        due_date: format(date, "yyyy-MM-dd"),
+        recurrence_interval: form.recurring ? form.recurrence_interval : null,
+      });
+      toast({ title: "Deadline created" });
+      onOpenChange(false);
+      setForm({ title: "", description: "", category: "other", priority: "medium", client_id: "", recurring: false, recurrence_interval: "" });
+      setDate(undefined);
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>New Deadline</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Title *</Label>
+            <Input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Q1 VAT Return" required />
+          </div>
+
+          <div className="grid gap-4 grid-cols-2">
+            <div className="space-y-2">
+              <Label>Category</Label>
+              <Select value={form.category} onValueChange={(v) => update("category", v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Constants.public.Enums.deadline_category.map((c) => (
+                    <SelectItem key={c} value={c}>{categoryLabels[c]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Priority</Label>
+              <Select value={form.priority} onValueChange={(v) => update("priority", v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Constants.public.Enums.deadline_priority.map((p) => (
+                    <SelectItem key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Due Date *</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date ? format(date, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus className={cn("p-3 pointer-events-auto")} />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Client (optional)</Label>
+            <Select value={form.client_id} onValueChange={(v) => update("client_id", v === "none" ? "" : v)}>
+              <SelectTrigger><SelectValue placeholder="No client" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No client</SelectItem>
+                {clients.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Description</Label>
+            <Textarea value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Additional details…" />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Checkbox checked={form.recurring} onCheckedChange={(v) => update("recurring", !!v)} />
+            <Label className="cursor-pointer">Recurring deadline</Label>
+          </div>
+
+          {form.recurring && (
+            <div className="space-y-2">
+              <Label>Recurrence</Label>
+              <Select value={form.recurrence_interval} onValueChange={(v) => update("recurrence_interval", v)}>
+                <SelectTrigger><SelectValue placeholder="Select interval" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="quarterly">Quarterly</SelectItem>
+                  <SelectItem value="yearly">Yearly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <Button type="submit" disabled={createDeadline.isPending}>
+              {createDeadline.isPending ? "Creating…" : "Create deadline"}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
+  deadlines: any[];
+  onToggleComplete: (d: any) => void;
+  onDelete: (id: string) => void;
+}) {
+  const today = startOfDay(new Date());
+
+  return (
+    <div className="space-y-2">
+      {deadlines.length === 0 ? (
+        <p className="text-center py-12 text-muted-foreground">No deadlines yet. Create one to get started.</p>
+      ) : (
+        deadlines.map((d) => {
+          const dueDate = new Date(d.due_date);
+          const isOverdue = isBefore(dueDate, today) && d.status !== "completed";
+          const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
+
+          return (
+            <Card key={d.id} className={cn(d.status === "completed" && "opacity-60")}>
+              <CardContent className="flex items-center gap-4 p-4">
+                <button
+                  onClick={() => onToggleComplete(d)}
+                  className="shrink-0"
+                >
+                  <StatusIcon className={cn(
+                    "h-5 w-5",
+                    d.status === "completed" ? "text-green-600" : isOverdue ? "text-destructive" : "text-muted-foreground"
+                  )} />
+                </button>
+                <div className="flex-1 min-w-0">
+                  <p className={cn("font-medium", d.status === "completed" && "line-through")}>{d.title}</p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
+                    <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
+                    <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
+                      {d.priority}
+                    </span>
+                    {d.clients?.company_name && (
+                      <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
+                    )}
+                    {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
+                  </div>
+                </div>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete deadline?</AlertDialogTitle>
+                      <AlertDialogDescription>This will permanently delete "{d.title}".</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => onDelete(d.id)}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onToggleComplete: (d: any) => void }) {
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+  const startDayOfWeek = getDay(monthStart); // 0 = Sunday
+  const today = startOfDay(new Date());
+
+  const getDeadlinesForDay = (day: Date) =>
+    deadlines.filter((d) => isSameDay(new Date(d.due_date), day));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>← Prev</Button>
+        <h3 className="text-lg font-semibold">{format(currentMonth, "MMMM yyyy")}</h3>
+        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>Next →</Button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+          <div key={day} className="bg-muted p-2 text-center text-xs font-medium text-muted-foreground">{day}</div>
+        ))}
+
+        {/* Empty cells for days before month start (adjust for Monday start) */}
+        {Array.from({ length: (startDayOfWeek + 6) % 7 }).map((_, i) => (
+          <div key={`empty-${i}`} className="bg-background p-2 min-h-[100px]" />
+        ))}
+
+        {days.map((day) => {
+          const dayDeadlines = getDeadlinesForDay(day);
+          return (
+            <div
+              key={day.toISOString()}
+              className={cn(
+                "bg-background p-2 min-h-[100px] transition-colors",
+                isToday(day) && "bg-primary/5 ring-1 ring-inset ring-primary/20"
+              )}
+            >
+              <p className={cn(
+                "text-sm font-medium mb-1",
+                isToday(day) && "text-primary"
+              )}>
+                {format(day, "d")}
+              </p>
+              <div className="space-y-1">
+                {dayDeadlines.map((d) => {
+                  const isOverdue = isBefore(new Date(d.due_date), today) && d.status !== "completed";
+                  return (
+                    <button
+                      key={d.id}
+                      onClick={() => onToggleComplete(d)}
+                      className={cn(
+                        "w-full text-left rounded px-1.5 py-0.5 text-xs truncate transition-colors",
+                        d.status === "completed"
+                          ? "bg-green-100 text-green-700 line-through"
+                          : isOverdue
+                          ? "bg-red-100 text-red-700"
+                          : "bg-primary/10 text-primary hover:bg-primary/20"
+                      )}
+                      title={`${d.title} (${categoryLabels[d.category as DeadlineCategory]})`}
+                    >
+                      {d.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function Deadlines() {
+  const { data: deadlines = [], isLoading } = useDeadlines();
+  const updateDeadline = useUpdateDeadline();
+  const deleteDeadline = useDeleteDeadline();
+  const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const filtered = statusFilter === "all"
+    ? deadlines
+    : deadlines.filter((d: any) => d.status === statusFilter);
+
+  const handleToggleComplete = async (d: any) => {
+    const newStatus = d.status === "completed" ? "pending" : "completed";
+    try {
+      await updateDeadline.mutateAsync({
+        id: d.id,
+        status: newStatus,
+        completed_at: newStatus === "completed" ? new Date().toISOString() : null,
+      });
+      toast({ title: newStatus === "completed" ? "Marked complete" : "Reopened" });
+    } catch {
+      toast({ title: "Error updating deadline", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteDeadline.mutateAsync(id);
+      toast({ title: "Deadline deleted" });
+    } catch {
+      toast({ title: "Error deleting deadline", variant: "destructive" });
+    }
+  };
+
+  const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
+  const overdueCount = deadlines.filter((d: any) => {
+    const dueDate = new Date(d.due_date);
+    return isBefore(dueDate, startOfDay(new Date())) && d.status !== "completed";
+  }).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Deadlines</h1>
+          <p className="text-sm text-muted-foreground">
+            {pendingCount} pending{overdueCount > 0 ? `, ${overdueCount} overdue` : ""}
+          </p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" /> Add deadline
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Tabs defaultValue="list">
+        <TabsList>
+          <TabsTrigger value="list" className="gap-2"><List className="h-4 w-4" /> List</TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-2"><CalendarIcon className="h-4 w-4" /> Calendar</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="list" className="mt-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+          ) : (
+            <DeadlineListView deadlines={filtered} onToggleComplete={handleToggleComplete} onDelete={handleDelete} />
+          )}
+        </TabsContent>
+
+        <TabsContent value="calendar" className="mt-4">
+          <CalendarView deadlines={deadlines} onToggleComplete={handleToggleComplete} />
+        </TabsContent>
+      </Tabs>
+
+      <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+    </div>
+  );
+}

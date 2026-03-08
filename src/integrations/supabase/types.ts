@@ -224,6 +224,65 @@ export type Database = {
         }
         Relationships: []
       }
+      deadlines: {
+        Row: {
+          category: Database["public"]["Enums"]["deadline_category"]
+          client_id: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          due_date: string
+          id: string
+          priority: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_interval: string | null
+          recurring: boolean | null
+          status: Database["public"]["Enums"]["deadline_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category?: Database["public"]["Enums"]["deadline_category"]
+          client_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          due_date: string
+          id?: string
+          priority?: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_interval?: string | null
+          recurring?: boolean | null
+          status?: Database["public"]["Enums"]["deadline_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["deadline_category"]
+          client_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          due_date?: string
+          id?: string
+          priority?: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_interval?: string | null
+          recurring?: boolean | null
+          status?: Database["public"]["Enums"]["deadline_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deadlines_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -309,6 +368,17 @@ export type Database = {
     Enums: {
       aml_risk: "low" | "medium" | "high"
       app_role: "admin" | "user"
+      deadline_category:
+        | "vat_return"
+        | "income_tax"
+        | "corporate_tax"
+        | "annual_accounts"
+        | "payroll"
+        | "social_contributions"
+        | "advance_payment"
+        | "other"
+      deadline_priority: "low" | "medium" | "high" | "urgent"
+      deadline_status: "pending" | "in_progress" | "completed" | "overdue"
       kyc_status: "not_started" | "in_progress" | "verified" | "expired"
       mandate_status: "active" | "inactive" | "pending"
       mandate_type:
@@ -449,6 +519,18 @@ export const Constants = {
     Enums: {
       aml_risk: ["low", "medium", "high"],
       app_role: ["admin", "user"],
+      deadline_category: [
+        "vat_return",
+        "income_tax",
+        "corporate_tax",
+        "annual_accounts",
+        "payroll",
+        "social_contributions",
+        "advance_payment",
+        "other",
+      ],
+      deadline_priority: ["low", "medium", "high", "urgent"],
+      deadline_status: ["pending", "in_progress", "completed", "overdue"],
       kyc_status: ["not_started", "in_progress", "verified", "expired"],
       mandate_status: ["active", "inactive", "pending"],
       mandate_type: [

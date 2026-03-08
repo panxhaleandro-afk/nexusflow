@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline } from "@/hooks/useDeadlines";
 import { useClients } from "@/hooks/useClients";
+import { useObligationTypes } from "@/hooks/useObligationTypes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

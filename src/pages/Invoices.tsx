@@ -74,7 +74,22 @@ export default function Invoices() {
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
-      generateInvoicePdf(data as any, companyProfile);
+
+      // Convert logo to base64 for PDF embedding
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip logo if fetch fails */ }
+      }
+
+      generateInvoicePdf(data as any, { ...companyProfile, logoBase64 });
     } catch (err: any) {
       toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
     }

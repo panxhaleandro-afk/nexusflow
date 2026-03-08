@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useEmailTemplates, renderTemplate, getTemplateVariables, useLogCorrespondence } from "@/hooks/useEmailTemplates";
 import type { EmailTemplate } from "@/hooks/useEmailTemplates";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, Mail, FileText } from "lucide-react";
+import { Copy, Mail, FileText, Languages, Loader2 } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
   vat_return: "VAT Return",
@@ -21,15 +22,19 @@ const categoryLabels: Record<string, string> = {
   general: "General",
 };
 
+const languageOptions = [
+  { value: "nl", label: "🇧🇪 Nederlands" },
+  { value: "fr", label: "🇫🇷 Français" },
+  { value: "en", label: "🇬🇧 English" },
+];
+
 interface EmailComposerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client?: any;
   deadline?: any;
   profile?: any;
-  /** Pre-selected category to filter templates */
   defaultCategory?: string;
-  /** Pre-filled AI suggestion (from PDF analysis) */
   aiSuggestion?: {
     subject: string;
     body: string;
@@ -54,6 +59,8 @@ export default function EmailComposer({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [initialized, setInitialized] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [currentLang, setCurrentLang] = useState("nl");
 
   // Initialize with AI suggestion or first matching template
   if (open && !initialized) {
@@ -79,6 +86,7 @@ export default function EmailComposer({
     setSelectedTemplateId("ai");
     setSubject("");
     setBody("");
+    setCurrentLang("nl");
   }
 
   function applyTemplate(template: EmailTemplate) {
@@ -98,6 +106,28 @@ export default function EmailComposer({
     }
   };
 
+  const handleTranslate = async (targetLang: string) => {
+    if (targetLang === currentLang || !subject || !body) {
+      setCurrentLang(targetLang);
+      return;
+    }
+    setTranslating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("translate-email", {
+        body: { subject, body, targetLanguage: targetLang },
+      });
+      if (error) throw error;
+      if (data.subject) setSubject(data.subject);
+      if (data.body) setBody(data.body);
+      setCurrentLang(targetLang);
+      toast({ title: `Translated to ${languageOptions.find((l) => l.value === targetLang)?.label}` });
+    } catch (err: any) {
+      toast({ title: "Translation failed", description: err.message, variant: "destructive" });
+    } finally {
+      setTranslating(false);
+    }
+  };
+
   const recipientEmail = client?.email || aiSuggestion?.clientEmail || "";
 
   const handleCopy = () => {
@@ -114,7 +144,6 @@ export default function EmailComposer({
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(mailtoUrl, "_blank");
 
-    // Log correspondence
     if (client?.id) {
       try {
         await logCorrespondence.mutateAsync({
@@ -126,14 +155,13 @@ export default function EmailComposer({
           deadline_id: deadline?.id || null,
         });
       } catch {
-        // Non-critical — don't block the user
+        // Non-critical
       }
     }
 
     onOpenChange(false);
   };
 
-  // Filter and sort templates: show matching category first
   const sortedTemplates = [...templates].sort((a, b) => {
     if (defaultCategory) {
       if (a.category === defaultCategory && b.category !== defaultCategory) return -1;
@@ -156,33 +184,57 @@ export default function EmailComposer({
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Template picker */}
-          <div className="space-y-2">
-            <Label>Template</Label>
-            <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a template…" />
-              </SelectTrigger>
-              <SelectContent>
-                {aiSuggestion && (
-                  <SelectItem value="ai">
-                    ✨ AI-generated suggestion
-                  </SelectItem>
-                )}
-                {sortedTemplates.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="flex items-center gap-2">
-                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                      {t.name}
-                      <Badge variant="outline" className="text-[10px] ml-1">
-                        {categoryLabels[t.category] || t.category}
-                      </Badge>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {/* Template picker + language */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2 space-y-2">
+              <Label>Template</Label>
+              <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a template…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {aiSuggestion && (
+                    <SelectItem value="ai">
+                      ✨ AI-generated suggestion
+                    </SelectItem>
+                  )}
+                  {sortedTemplates.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      <span className="flex items-center gap-2">
+                        <FileText className="h-3.5 w-3.5 shrink-0" />
+                        {t.name}
+                        <Badge variant="outline" className="text-[10px] ml-1">
+                          {categoryLabels[t.category] || t.category}
+                        </Badge>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1">
+                <Languages className="h-3.5 w-3.5" /> Language
+              </Label>
+              <Select value={currentLang} onValueChange={handleTranslate} disabled={translating}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {languageOptions.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+
+          {translating && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating…
+            </div>
+          )}
 
           {/* Recipient */}
           <div className="space-y-2">
@@ -193,22 +245,13 @@ export default function EmailComposer({
           {/* Subject */}
           <div className="space-y-2">
             <Label>Subject</Label>
-            <Input
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="text-sm"
-            />
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="text-sm" />
           </div>
 
           {/* Body */}
           <div className="space-y-2">
             <Label>Email body</Label>
-            <Textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={10}
-              className="font-mono text-sm"
-            />
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="font-mono text-sm" />
           </div>
         </div>
 

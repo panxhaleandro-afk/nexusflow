@@ -28,6 +28,7 @@ export default function ClientNew() {
     status: "active",
     client_type: "business",
     linked_client_id: "",
+    vat_frequency: "quarterly",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));

@@ -440,6 +440,19 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                   </SelectContent>
                 </Select>
 
+                {/* Compose email button */}
+                {d.clients?.email && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground"
+                    title="Compose email"
+                    onClick={() => onCompose(d)}
+                  >
+                    <Mail className="h-4 w-4" />
+                  </Button>
+                )}
+
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">

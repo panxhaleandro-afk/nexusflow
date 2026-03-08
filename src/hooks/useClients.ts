@@ -146,12 +146,21 @@ export function useCreateClient() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "create_client", table_name: "clients",
+          record_id: data.id, details: { company_name: data.company_name },
+        }).then(() => {});
+      }
+    },
   });
 }
 
 export function useUpdateClient() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async ({ id, ...updates }: { id: string } & Partial<TablesInsert<"clients">>) => {
       const { data, error } = await supabase
@@ -166,18 +175,33 @@ export function useUpdateClient() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       queryClient.invalidateQueries({ queryKey: ["clients", data.id] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "update_client", table_name: "clients",
+          record_id: data.id, details: { company_name: data.company_name },
+        }).then(() => {});
+      }
     },
   });
 }
 
 export function useDeleteClient() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
+      return id;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "delete_client", table_name: "clients", record_id: id,
+        }).then(() => {});
+      }
+    },
   });
 }
 

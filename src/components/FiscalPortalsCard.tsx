@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Globe } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ExternalLink, Globe, ShieldAlert } from "lucide-react";
 import { getFiscalPortalLinks } from "@/lib/myminfinLinks";
 
 interface FiscalPortalsCardProps {
@@ -22,6 +23,12 @@ export default function FiscalPortalsCard({ clientType, intervatAccess, myminfin
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        <Alert className="border-muted">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            NexusFlow never stores eID PINs or itsme credentials. Portal links open official authentication flows in a new tab.
+          </AlertDescription>
+        </Alert>
         {links.map((link) => (
           <div key={link.label} className="flex items-start justify-between gap-3">
             <div className="min-w-0">

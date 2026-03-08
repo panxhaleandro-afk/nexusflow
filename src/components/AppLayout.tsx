@@ -2,8 +2,12 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Outlet } from "react-router-dom";
 import { NotificationCenter } from "@/components/NotificationCenter";
+import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
+import { InactivityWarning } from "@/components/InactivityWarning";
 
 export function AppLayout() {
+  const { showWarning, dismissWarning } = useInactivityTimeout();
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
@@ -18,6 +22,7 @@ export function AppLayout() {
           </main>
         </div>
       </div>
+      <InactivityWarning open={showWarning} onDismiss={dismissWarning} />
     </SidebarProvider>
   );
 }

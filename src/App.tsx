@@ -18,6 +18,7 @@ import Deadlines from "./pages/Deadlines";
 import TimeTracking from "./pages/TimeTracking";
 import Invoices from "./pages/Invoices";
 import SettingsPage from "./pages/SettingsPage";
+import AdminPage from "./pages/AdminPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -43,6 +44,7 @@ const App = () => (
               <Route path="/time" element={<TimeTracking />} />
               <Route path="/invoices" element={<Invoices />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/admin" element={<AdminPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

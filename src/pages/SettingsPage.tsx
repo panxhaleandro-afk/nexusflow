@@ -5,6 +5,7 @@ import { useAuditLog } from "@/hooks/useAuditLog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ObligationTypesManager } from "@/components/ObligationTypesManager";
 import { CompanyProfileSettings } from "@/components/CompanyProfileSettings";
+import { MfaEnroll } from "@/components/MfaEnroll";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -33,6 +34,8 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <MfaEnroll />
 
       <CompanyProfileSettings />
 

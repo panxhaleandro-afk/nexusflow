@@ -250,7 +250,7 @@ export default function EmailComposer({
 
           {/* Body */}
           <div className="space-y-2">
-            <Label>Email body</Label>
+            <Label>Corps du message</Label>
             <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="font-mono text-sm" />
           </div>
         </div>

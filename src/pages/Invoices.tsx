@@ -72,7 +72,7 @@ export default function Invoices() {
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
-      generateInvoicePdf(data as any);
+      generateInvoicePdf(data as any, companyProfile);
     } catch (err: any) {
       toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
     }

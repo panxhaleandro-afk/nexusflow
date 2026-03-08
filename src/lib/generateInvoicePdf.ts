@@ -211,18 +211,27 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.text("Total TTC", totX, totY);
   doc.text(fmtCurrency(invoice.total), rightCol, totY, { align: "right" });
 
-  // --- Structured communication ---
+  // --- Payment info & Structured communication ---
   totY += 12;
   const structComm = generateStructuredCommunication(invoice.invoice_number);
+  const boxH = (s.iban ? 22 : 16);
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setFillColor(245, 247, 250);
-  doc.roundedRect(margin, totY - 5, rightCol - margin * 2 + 20, 16, 2, 2, "F");
+  doc.roundedRect(margin, totY - 5, rightCol - margin * 2 + 20, boxH, 2, 2, "F");
 
   doc.setFont("helvetica", "bold");
   doc.text("Communication structurée :", margin + 4, totY + 1);
   doc.setFontSize(11);
   doc.text(structComm, margin + 4, totY + 7);
+
+  if (s.iban) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text("IBAN :", margin + 100, totY + 1);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${s.iban}${s.bic ? `  (BIC: ${s.bic})` : ""}`, margin + 112, totY + 1);
+  }
 
   // --- EN 16931 reference & notes ---
   totY += 22;

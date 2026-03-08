@@ -111,17 +111,17 @@ Return the extracted data using the provided tool.`;
     let emailBody = "";
 
     if (case71 > 0 && case72 === 0) {
-      emailSubject = `BTW-aangifte ${periodStr} – te betalen`;
-      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nHet te betalen bedrag (vak 71) bedraagt: €${case71.toFixed(2).replace(".", ",")}\n\nGelieve dit bedrag tijdig over te maken aan de FOD Financiën.\n\nMet vriendelijke groeten`;
+      emailSubject = `Déclaration TVA ${periodStr} – à payer`;
+      emailBody = `Bonjour,\n\nVeuillez trouver ci-joint la déclaration TVA pour ${periodStr}.\n\nLe montant à payer (case 71) s'élève à : €${case71.toFixed(2).replace(".", ",")}\n\nNous vous prions de bien vouloir effectuer le paiement au SPF Finances dans les délais impartis.\n\nCordialement`;
     } else if (case72 > 0 && case71 === 0) {
-      emailSubject = `BTW-aangifte ${periodStr} – terug te vorderen`;
-      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nHet terug te vorderen bedrag (vak 72) bedraagt: €${case72.toFixed(2).replace(".", ",")}\n\nDit bedrag zal door de FOD Financiën worden teruggestort.\n\nMet vriendelijke groeten`;
+      emailSubject = `Déclaration TVA ${periodStr} – à récupérer`;
+      emailBody = `Bonjour,\n\nVeuillez trouver ci-joint la déclaration TVA pour ${periodStr}.\n\nLe montant à récupérer (case 72) s'élève à : €${case72.toFixed(2).replace(".", ",")}\n\nCe montant sera remboursé par le SPF Finances.\n\nCordialement`;
     } else if (case71 > 0 && case72 > 0) {
-      emailSubject = `BTW-aangifte ${periodStr}`;
-      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nTe betalen BTW (vak 71): €${case71.toFixed(2).replace(".", ",")}\nTerug te vorderen BTW (vak 72): €${case72.toFixed(2).replace(".", ",")}\n\nGelieve het verschuldigde bedrag tijdig over te maken.\n\nMet vriendelijke groeten`;
+      emailSubject = `Déclaration TVA ${periodStr}`;
+      emailBody = `Bonjour,\n\nVeuillez trouver ci-joint la déclaration TVA pour ${periodStr}.\n\nTVA à payer (case 71) : €${case71.toFixed(2).replace(".", ",")}\nTVA à récupérer (case 72) : €${case72.toFixed(2).replace(".", ",")}\n\nNous vous prions de bien vouloir effectuer le paiement dans les délais impartis.\n\nCordialement`;
     } else {
-      emailSubject = `BTW-aangifte ${periodStr}`;
-      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nEr is geen BTW te betalen of terug te vorderen voor deze periode.\n\nMet vriendelijke groeten`;
+      emailSubject = `Déclaration TVA ${periodStr}`;
+      emailBody = `Bonjour,\n\nVeuillez trouver ci-joint la déclaration TVA pour ${periodStr}.\n\nAucune TVA n'est à payer ou à récupérer pour cette période.\n\nCordialement`;
     }
 
     await supabase

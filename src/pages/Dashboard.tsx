@@ -37,7 +37,7 @@ export default function Dashboard() {
   const activeClients = clients.filter((c) => c.status === "active").length;
   const today = startOfDay(new Date());
   const upcoming = deadlines
-    .filter((d: any) => d.status !== "completed" && !isBefore(new Date(d.due_date), today))
+    .filter((d: any) => d.status !== "completed" && !isBefore(parseLocalDate(d.due_date), today))
     .slice(0, 5);
   const overdueCount = deadlines.filter((d: any) =>
     isBefore(new Date(d.due_date), today) && d.status !== "completed"

@@ -10,7 +10,7 @@ export default function SettingsPage() {
   const { data: auditEntries = [], isLoading } = useAuditLog(100);
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">Manage your account and review activity</p>

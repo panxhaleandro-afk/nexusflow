@@ -69,6 +69,7 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;
   const rightCol = pageW - margin;
+  const s = seller || {};
 
   // --- Logo ---
   let headerY = 18;
@@ -97,7 +98,6 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.setFont("helvetica", "normal");
   doc.setTextColor(80, 80, 80);
   let sellerY = 23;
-  const s = seller || {};
   doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
   sellerY += 4;
   if (s.address) { doc.text(s.address, rightCol, sellerY, { align: "right" }); sellerY += 4; }

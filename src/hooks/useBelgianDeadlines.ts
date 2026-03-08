@@ -26,7 +26,10 @@ interface DeadlineToCreate {
 }
 
 function formatDate(d: Date): string {
-  return d.toISOString().split("T")[0];
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function nextBusinessDay(d: Date): Date {
@@ -107,7 +110,7 @@ function generateTaxFilingDeadlines(
     // Personal income tax (IPP) – Tax-on-Web deadline typically June 30
     deadlines.push({
       title: `Personal Income Tax (IPP) – Tax year ${year - 1}`,
-      due_date: formatDate(new Date(year, 5, 30)), // June 30
+      due_date: formatDate(nextBusinessDay(new Date(year, 5, 30))), // June 30
       category: "income_tax",
       client_id: clientId,
       created_by: createdBy,
@@ -120,7 +123,7 @@ function generateTaxFilingDeadlines(
     // Via accountant – extended deadline typically October 15
     deadlines.push({
       title: `IPP via Accountant – Tax year ${year - 1}`,
-      due_date: formatDate(new Date(year, 9, 15)), // October 15
+      due_date: formatDate(nextBusinessDay(new Date(year, 9, 15))), // October 15
       category: "income_tax",
       client_id: clientId,
       created_by: createdBy,
@@ -134,7 +137,7 @@ function generateTaxFilingDeadlines(
     // Filing deadline: typically September 30
     deadlines.push({
       title: `Corporate Tax (ISOC) – FY ${year - 1}`,
-      due_date: formatDate(new Date(year, 8, 30)), // September 30
+      due_date: formatDate(nextBusinessDay(new Date(year, 8, 30))), // September 30
       category: "corporate_tax",
       client_id: clientId,
       created_by: createdBy,
@@ -155,7 +158,7 @@ function generateTaxFilingDeadlines(
     for (const va of advancePayments) {
       deadlines.push({
         title: `Advance Payment ${va.label} – ${year}`,
-        due_date: formatDate(new Date(year, va.dueMonth, va.dueDay)),
+        due_date: formatDate(nextBusinessDay(new Date(year, va.dueMonth, va.dueDay))),
         category: "advance_payment",
         client_id: clientId,
         created_by: createdBy,

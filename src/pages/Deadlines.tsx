@@ -28,7 +28,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
 import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -252,7 +252,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
         <p className="text-center py-12 text-muted-foreground">No deadlines yet. Create one to get started.</p>
       ) : (
         deadlines.map((d) => {
-          const dueDate = new Date(d.due_date);
+          const dueDate = parseLocalDate(d.due_date);
           const isOverdue = isBefore(dueDate, today) && d.status !== "completed";
           const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
 
@@ -362,7 +362,7 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
   const today = startOfDay(new Date());
 
   const getDeadlinesForDay = (day: Date) =>
-    deadlines.filter((d) => isSameDay(new Date(d.due_date), day));
+    deadlines.filter((d) => isSameDay(parseLocalDate(d.due_date), day));
 
   return (
     <div className="space-y-4">
@@ -400,7 +400,7 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
               </p>
               <div className="space-y-1">
                 {dayDeadlines.map((d) => {
-                  const isOverdue = isBefore(new Date(d.due_date), today) && d.status !== "completed";
+                  const isOverdue = isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed";
                   return (
                     <button
                       key={d.id}
@@ -470,7 +470,7 @@ export default function Deadlines() {
 
   const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
   const overdueCount = deadlines.filter((d: any) => {
-    const dueDate = new Date(d.due_date);
+    const dueDate = parseLocalDate(d.due_date);
     return isBefore(dueDate, startOfDay(new Date())) && d.status !== "completed";
   }).length;
 

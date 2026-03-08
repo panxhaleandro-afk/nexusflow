@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear, getMonth, getDate } from "date-fns";
+import { parseLocalDate } from "@/lib/utils";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());
@@ -36,10 +37,10 @@ export default function Dashboard() {
   const activeClients = clients.filter((c) => c.status === "active").length;
   const today = startOfDay(new Date());
   const upcoming = deadlines
-    .filter((d: any) => d.status !== "completed" && !isBefore(new Date(d.due_date), today))
+    .filter((d: any) => d.status !== "completed" && !isBefore(parseLocalDate(d.due_date), today))
     .slice(0, 5);
   const overdueCount = deadlines.filter((d: any) =>
-    isBefore(new Date(d.due_date), today) && d.status !== "completed"
+    isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed"
   ).length;
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);
@@ -146,7 +147,7 @@ export default function Dashboard() {
                     <p className="font-medium">{d.title}</p>
                     <p className="text-sm text-muted-foreground">
                       {d.clients?.company_name && `${d.clients.company_name} • `}
-                      Due {format(new Date(d.due_date), "dd MMM yyyy")}
+                      Due {format(parseLocalDate(d.due_date), "dd MMM yyyy")}
                     </p>
                   </div>
                   <Badge variant="outline">{d.category.replace("_", " ")}</Badge>

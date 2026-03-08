@@ -68,8 +68,25 @@ const priorityColors: Record<DeadlinePriority, string> = {
 const statusIcons: Record<DeadlineStatus, typeof Circle> = {
   pending: Clock,
   in_progress: Circle,
+  documents_requested: Mail,
+  documents_received: FileText,
+  prepared: CheckCircle2,
+  under_review: Clock,
+  filed: CheckCircle2,
   completed: CheckCircle2,
   overdue: AlertTriangle,
+};
+
+const statusLabels: Record<DeadlineStatus, string> = {
+  pending: "Pending",
+  in_progress: "In Progress",
+  documents_requested: "Docs Requested",
+  documents_received: "Docs Received",
+  prepared: "Prepared",
+  under_review: "Under Review",
+  filed: "Filed",
+  completed: "Completed",
+  overdue: "Overdue",
 };
 
 function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {

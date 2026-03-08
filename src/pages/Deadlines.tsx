@@ -400,7 +400,7 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
               </p>
               <div className="space-y-1">
                 {dayDeadlines.map((d) => {
-                  const isOverdue = isBefore(new Date(d.due_date), today) && d.status !== "completed";
+                  const isOverdue = isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed";
                   return (
                     <button
                       key={d.id}

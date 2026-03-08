@@ -1,1 +1,7 @@
 project_id = "fkkvnjsgiendzuwpimol"
+
+[functions.compliance-reminders]
+verify_jwt = false
+
+[functions.parse-vat-pdf]
+verify_jwt = false

@@ -30,6 +30,11 @@ export default function ClientNew() {
     linked_client_id: "",
     vat_frequency: "quarterly",
     date_of_birth: "",
+    company_number: "",
+    nace_codes: "",
+    tax_regime: "",
+    intervat_access: "",
+    myminfin_access: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));

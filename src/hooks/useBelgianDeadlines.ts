@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { Database } from "@/integrations/supabase/types";
+
+type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
+type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];
 
 interface GenerateDeadlinesParams {
   clientId: string;

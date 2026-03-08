@@ -581,20 +581,8 @@ export default function Deadlines() {
     }
   };
 
-  const handleCopyEmail = () => {
-    if (vatSuggestion) {
-      navigator.clipboard.writeText(vatSuggestion.suggestedEmail);
-      toast({ title: "Email copied to clipboard" });
-    }
-  };
-
-  const handleMailto = () => {
-    if (vatSuggestion?.clientEmail) {
-      const subject = encodeURIComponent(vatSuggestion.emailSubject);
-      const body = encodeURIComponent(vatSuggestion.suggestedEmail);
-      window.open(`mailto:${vatSuggestion.clientEmail}?subject=${subject}&body=${body}`, "_blank");
-    }
-  };
+  const handleCopyEmail = () => {};
+  const handleMailto = () => {};
 
   const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
   const overdueCount = deadlines.filter((d: any) => {

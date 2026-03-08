@@ -564,6 +564,7 @@ export default function Deadlines() {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
   const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
+  const [composeDeadline, setComposeDeadline] = useState<any>(null);
 
   const filtered = deadlines.filter((d: any) => {
     if (statusFilter !== "all" && d.status !== statusFilter) return false;

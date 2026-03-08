@@ -221,6 +221,64 @@ export type Database = {
           },
         ]
       }
+      client_correspondence: {
+        Row: {
+          body: string
+          client_id: string
+          created_by: string
+          deadline_id: string | null
+          id: string
+          recipient_email: string | null
+          sent_at: string
+          subject: string
+          template_id: string | null
+        }
+        Insert: {
+          body: string
+          client_id: string
+          created_by: string
+          deadline_id?: string | null
+          id?: string
+          recipient_email?: string | null
+          sent_at?: string
+          subject: string
+          template_id?: string | null
+        }
+        Update: {
+          body?: string
+          client_id?: string
+          created_by?: string
+          deadline_id?: string | null
+          id?: string
+          recipient_email?: string | null
+          sent_at?: string
+          subject?: string
+          template_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_correspondence_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_correspondence_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_correspondence_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "email_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_mandates: {
         Row: {
           client_id: string
@@ -483,6 +541,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_templates: {
+        Row: {
+          body_template: string
+          category: string
+          created_at: string
+          created_by: string
+          id: string
+          is_system: boolean
+          language: string
+          name: string
+          subject_template: string
+          updated_at: string
+        }
+        Insert: {
+          body_template: string
+          category?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          is_system?: boolean
+          language?: string
+          name: string
+          subject_template: string
+          updated_at?: string
+        }
+        Update: {
+          body_template?: string
+          category?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          is_system?: boolean
+          language?: string
+          name?: string
+          subject_template?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       gdpr_data_requests: {
         Row: {

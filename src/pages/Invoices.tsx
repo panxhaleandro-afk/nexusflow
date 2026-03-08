@@ -101,7 +101,7 @@ export default function Invoices() {
         } catch { /* skip logo if fetch fails */ }
       }
 
-      generateInvoicePdf(data as any, { ...companyProfile, logoBase64 });
+      await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 });
     } catch (err: any) {
       toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
     }

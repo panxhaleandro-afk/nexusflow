@@ -257,10 +257,10 @@ export default function EmailComposer({
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={handleCopy} className="gap-2">
-            <Copy className="h-4 w-4" /> Copy
+            <Copy className="h-4 w-4" /> Copier
           </Button>
           <Button onClick={handleSendViaMailto} className="gap-2" disabled={!recipientEmail}>
-            <Mail className="h-4 w-4" /> Open in email client
+            <Mail className="h-4 w-4" /> Ouvrir dans le client mail
           </Button>
         </DialogFooter>
       </DialogContent>

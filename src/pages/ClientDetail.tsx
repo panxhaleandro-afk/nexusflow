@@ -570,6 +570,13 @@ export default function ClientDetail() {
             </div>
           )}
         </TabsContent>
+        <TabsContent value="contacts" className="mt-4">
+          <ContactPersonsTab clientId={id!} />
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-4">
+          <DocumentsTab clientId={id!} />
+        </TabsContent>
       </Tabs>
     </div>
   );

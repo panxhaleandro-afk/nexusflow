@@ -22,6 +22,7 @@ const navItems = [
   { title: "Clients", url: "/clients", icon: Users },
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock },
   { title: "Time Tracking", url: "/time", icon: Timer },
+  { title: "Invoices", url: "/invoices", icon: Receipt },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

@@ -124,7 +124,14 @@ export default function Clients() {
                         {isBusiness ? "Business" : "Person"}
                       </Badge>
                     </TableCell>
-                    <TableCell>{client.vat_number || "—"}</TableCell>
+                    <TableCell>
+                      <div className="text-sm">
+                        <span className="font-mono">{client.vat_number || "—"}</span>
+                        {(client as any).company_number && (
+                          <span className="block text-xs text-muted-foreground font-mono">KBO: {(client as any).company_number}</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{client.contact_person || "—"}</TableCell>
                     <TableCell>
                       <span className={`text-xs rounded-full px-2 py-0.5 ${client.status === "active" ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>

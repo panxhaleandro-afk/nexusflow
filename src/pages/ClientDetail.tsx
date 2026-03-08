@@ -373,22 +373,32 @@ export default function ClientDetail() {
             <p className="text-sm text-muted-foreground text-center py-8">No deadlines for this client</p>
           ) : (
             <div className="space-y-2">
-              {clientDeadlines.map((d: any) => (
-                <Card key={d.id}>
-                  <CardContent className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-3">
-                      <EntityBadge clientId={d.client_id} />
-                      <div>
-                        <p className="font-medium">{d.title}</p>
-                        <p className="text-sm text-muted-foreground">Due: {new Date(d.due_date + "T00:00:00").toLocaleDateString()}</p>
+              {clientDeadlines.map((d: any) => {
+                const statusLabel: Record<string, string> = {
+                  pending: "Pending", in_progress: "In Progress", documents_requested: "Docs Requested",
+                  documents_received: "Docs Received", prepared: "Prepared", under_review: "Under Review",
+                  filed: "Filed", completed: "Completed", overdue: "Overdue",
+                };
+                return (
+                  <Card key={d.id}>
+                    <CardContent className="flex items-center justify-between p-4">
+                      <div className="flex items-center gap-3">
+                        <EntityBadge clientId={d.client_id} />
+                        <div>
+                          <p className="font-medium">{d.title}</p>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <span>Due: {new Date(d.due_date + "T00:00:00").toLocaleDateString()}</span>
+                            {d.filing_reference && <span>• Ref: {d.filing_reference}</span>}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <Badge variant={d.status === "completed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
-                      {d.status}
-                    </Badge>
-                  </CardContent>
-                </Card>
-              ))}
+                      <Badge variant={d.status === "completed" || d.status === "filed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
+                        {statusLabel[d.status] || d.status}
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </TabsContent>

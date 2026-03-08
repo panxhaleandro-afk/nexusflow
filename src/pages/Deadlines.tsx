@@ -419,16 +419,22 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   </Button>
                 )}
 
-                {/* Mark done button */}
-                <Button
-                  variant={d.status === "completed" ? "secondary" : "outline"}
-                  size="sm"
-                  className="shrink-0 text-xs gap-1"
-                  onClick={() => onToggleComplete(d)}
+                {/* Status dropdown */}
+                <Select
+                  value={d.status}
+                  onValueChange={(newStatus) => {
+                    onToggleComplete({ ...d, _newStatus: newStatus });
+                  }}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {d.status === "completed" ? "Reopen" : "Done"}
-                </Button>
+                  <SelectTrigger className="w-[140px] h-8 text-xs shrink-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Constants.public.Enums.deadline_status.map((s) => (
+                      <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
                 <AlertDialog>
                   <AlertDialogTrigger asChild>

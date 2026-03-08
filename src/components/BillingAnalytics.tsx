@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO } from "date-fns";
-import { AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format } from "date-fns";
+import { AlertTriangle, TrendingUp, TrendingDown, FileDown } from "lucide-react";
 
 interface BillingAnalyticsProps {
   invoices: any[];
@@ -134,22 +135,66 @@ export default function BillingAnalytics({ invoices, timeEntries }: BillingAnaly
   const totalCost = profitabilityData.reduce((s, c) => s + c.cost, 0);
   const totalMargin = totalRevenue - totalCost;
 
+  const exportCsv = useCallback(() => {
+    const BOM = "\uFEFF";
+    const sep = ";";
+    const lines: string[] = [];
+
+    // Profitability sheet
+    lines.push("=== Rentabilité par client ===");
+    lines.push(["Client", "Revenus (€)", "Coût temps (€)", "Marge (€)", "Marge (%)"].join(sep));
+    for (const c of profitabilityData) {
+      lines.push([c.name, c.revenue.toFixed(2), c.cost.toFixed(2), c.margin.toFixed(2), c.marginPct.toFixed(1)].join(sep));
+    }
+    lines.push(["TOTAL", totalRevenue.toFixed(2), totalCost.toFixed(2), totalMargin.toFixed(2), totalRevenue > 0 ? ((totalMargin / totalRevenue) * 100).toFixed(1) : "0"].join(sep));
+    lines.push("");
+
+    // Revenue by service
+    lines.push("=== Revenus par type de mandat ===");
+    lines.push(["Type de mandat", "Montant (€)"].join(sep));
+    for (const s of serviceData) {
+      lines.push([s.name, s.value.toFixed(2)].join(sep));
+    }
+    lines.push("");
+
+    // Write-offs
+    lines.push("=== Write-offs / Non facturé ===");
+    lines.push(["Client", "Facturable (€)", "Facturé (€)", "Write-off (€)", "Write-off (%)"].join(sep));
+    for (const c of writeOffData) {
+      lines.push([c.name, c.billableValue.toFixed(2), c.invoicedTotal.toFixed(2), c.writeOff.toFixed(2), c.writeOffPct.toFixed(1)].join(sep));
+    }
+
+    const csv = BOM + lines.join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `analyse-facturation-${format(new Date(), "yyyy-MM-dd")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [profitabilityData, serviceData, writeOffData, totalRevenue, totalCost, totalMargin]);
+
   return (
     <div className="space-y-6">
       {/* Period selector */}
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-foreground">Analyse facturation</h2>
-        <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-          <SelectTrigger className="w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="month">Ce mois</SelectItem>
-            <SelectItem value="quarter">Ce trimestre</SelectItem>
-            <SelectItem value="year">Cette année</SelectItem>
-            <SelectItem value="all">Tout</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={exportCsv}>
+            <FileDown className="h-4 w-4" /> Export CSV
+          </Button>
+          <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="month">Ce mois</SelectItem>
+              <SelectItem value="quarter">Ce trimestre</SelectItem>
+              <SelectItem value="year">Cette année</SelectItem>
+              <SelectItem value="all">Tout</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Summary KPIs */}

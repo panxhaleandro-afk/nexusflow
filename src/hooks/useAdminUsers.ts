@@ -29,7 +29,7 @@ export function useAssignRole() {
     mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
       const { error } = await supabase.rpc("assign_role", {
         _target: userId,
-        _role: role,
+        _role: role as any,
       });
       if (error) throw error;
     },

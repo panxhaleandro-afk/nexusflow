@@ -317,7 +317,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
       };
 
       const result = await pollResult();
-      onVatParsed(result);
+      onVatParsed({ ...result, sourceDeadline: deadline });
     } catch (err: any) {
       console.error("VAT parse error:", err);
       toast({ title: "Could not analyze PDF", description: err.message, variant: "destructive" });

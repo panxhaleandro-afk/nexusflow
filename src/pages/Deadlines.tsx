@@ -556,14 +556,14 @@ export default function Deadlines() {
   });
 
   const handleToggleComplete = async (d: any) => {
-    const newStatus = d.status === "completed" ? "pending" : "completed";
+    const newStatus = d._newStatus || (d.status === "completed" ? "pending" : "completed");
     try {
       await updateDeadline.mutateAsync({
         id: d.id,
         status: newStatus,
         completed_at: newStatus === "completed" ? new Date().toISOString() : null,
       });
-      toast({ title: newStatus === "completed" ? "Marked complete" : "Reopened" });
+      toast({ title: `Status: ${statusLabels[newStatus as DeadlineStatus] || newStatus}` });
     } catch {
       toast({ title: "Error updating deadline", variant: "destructive" });
     }

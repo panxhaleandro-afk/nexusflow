@@ -160,6 +160,7 @@ export function useCreateClient() {
 
 export function useUpdateClient() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async ({ id, ...updates }: { id: string } & Partial<TablesInsert<"clients">>) => {
       const { data, error } = await supabase
@@ -174,6 +175,12 @@ export function useUpdateClient() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       queryClient.invalidateQueries({ queryKey: ["clients", data.id] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "update_client", table_name: "clients",
+          record_id: data.id, details: { company_name: data.company_name },
+        }).then(() => {});
+      }
     },
   });
 }

@@ -1,6 +1,7 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Outlet } from "react-router-dom";
+import { NotificationCenter } from "@/components/NotificationCenter";
 
 export function AppLayout() {
   return (
@@ -8,8 +9,9 @@ export function AppLayout() {
       <div className="min-h-screen flex w-full">
         <AppSidebar />
         <div className="flex-1 flex flex-col">
-          <header className="h-14 flex items-center border-b bg-background px-4">
+          <header className="h-14 flex items-center justify-between border-b bg-background px-4">
             <SidebarTrigger />
+            <NotificationCenter />
           </header>
           <main className="flex-1 overflow-auto bg-muted/30 p-6">
             <Outlet />

@@ -132,7 +132,7 @@ export default function EmailComposer({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(body);
-    toast({ title: "Email copied to clipboard" });
+    toast({ title: "Email copié dans le presse-papiers" });
   };
 
   const handleSendViaMailto = async () => {

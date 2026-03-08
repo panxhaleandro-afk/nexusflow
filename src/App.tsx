@@ -15,6 +15,7 @@ import Clients from "./pages/Clients";
 import ClientNew from "./pages/ClientNew";
 import ClientDetail from "./pages/ClientDetail";
 import Deadlines from "./pages/Deadlines";
+import TimeTracking from "./pages/TimeTracking";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 

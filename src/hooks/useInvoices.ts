@@ -76,9 +76,15 @@ export function useCreateInvoice() {
 
       return inv;
     },
-    onSuccess: () => {
+    onSuccess: (inv) => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["time_entries"] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "create_invoice", table_name: "invoices",
+          record_id: (inv as any).id, details: { invoice_number: (inv as any).invoice_number },
+        }).then(() => {});
+      }
     },
   });
 }

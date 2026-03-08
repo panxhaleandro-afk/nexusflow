@@ -187,12 +187,21 @@ export function useUpdateClient() {
 
 export function useDeleteClient() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
+      return id;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "delete_client", table_name: "clients", record_id: id,
+        }).then(() => {});
+      }
+    },
   });
 }
 

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useInvoices, useInvoice, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, FileText, Trash2, Send, Receipt, Euro } from "lucide-react";
+import { Plus, FileText, Trash2, Send, Receipt, Euro, Download } from "lucide-react";
+import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",

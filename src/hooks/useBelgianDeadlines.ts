@@ -29,6 +29,13 @@ function formatDate(d: Date): string {
   return d.toISOString().split("T")[0];
 }
 
+function nextBusinessDay(d: Date): Date {
+  const day = d.getDay();
+  if (day === 6) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2);
+  if (day === 0) return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return d;
+}
+
 function generateVatDeadlines(
   clientId: string,
   createdBy: string,
@@ -43,7 +50,7 @@ function generateVatDeadlines(
       const periodMonth = month; // Jan=0 … Dec=11
       const dueMonth = (periodMonth + 1) % 12;
       const dueYear = periodMonth === 11 ? year + 1 : year;
-      const dueDate = new Date(dueYear, dueMonth, 20);
+      const dueDate = nextBusinessDay(new Date(dueYear, dueMonth, 20));
       const periodName = new Date(year, periodMonth, 1).toLocaleString("en", { month: "long" });
 
       deadlines.push({
@@ -61,15 +68,15 @@ function generateVatDeadlines(
   } else {
     // Quarterly VAT: due by the 20th of the month following quarter end
     const quarters = [
-      { label: "Q1", periodMonths: "Jan–Mar", dueMonth: 3, dueDay: 20 },
-      { label: "Q2", periodMonths: "Apr–Jun", dueMonth: 6, dueDay: 20 },
-      { label: "Q3", periodMonths: "Jul–Sep", dueMonth: 9, dueDay: 20 },
-      { label: "Q4", periodMonths: "Oct–Dec", dueMonth: 0, dueYear: 1 },
+      { label: "Q1", periodMonths: "Jan–Mar", dueMonth: 3 },
+      { label: "Q2", periodMonths: "Apr–Jun", dueMonth: 6 },
+      { label: "Q3", periodMonths: "Jul–Sep", dueMonth: 9 },
+      { label: "Q4", periodMonths: "Oct–Dec", dueMonth: 0 },
     ];
 
     for (const q of quarters) {
       const dueYear = q.label === "Q4" ? year + 1 : year;
-      const dueDate = new Date(dueYear, q.label === "Q4" ? 0 : q.dueMonth, 20);
+      const dueDate = nextBusinessDay(new Date(dueYear, q.label === "Q4" ? 0 : q.dueMonth, 25));
 
       deadlines.push({
         title: `VAT Return – ${q.label} ${year} (${q.periodMonths})`,
@@ -80,7 +87,7 @@ function generateVatDeadlines(
         recurring: true,
         recurrence_interval: "quarterly",
         priority: "high",
-        description: `Quarterly Belgian VAT declaration for ${q.label} ${year} (${q.periodMonths}). Due by the 20th of the month following the quarter.`,
+        description: `Quarterly Belgian VAT declaration for ${q.label} ${year} (${q.periodMonths}). Due by the 25th of the month following the quarter.`,
       });
     }
   }

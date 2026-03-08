@@ -4,8 +4,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format } from "date-fns";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, LineChart, Line, Area, AreaChart } from "recharts";
+import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format, subMonths, endOfMonth, isBefore } from "date-fns";
+import { fr } from "date-fns/locale";
 import { AlertTriangle, TrendingUp, TrendingDown, FileDown } from "lucide-react";
 
 interface BillingAnalyticsProps {
@@ -131,6 +132,38 @@ export default function BillingAnalytics({ invoices, timeEntries }: BillingAnaly
       .sort((a, b) => b.writeOffPct - a.writeOffPct);
   }, [filteredInvoices, filteredEntries]);
 
+  // --- Monthly revenue (last 12 months) ---
+  const monthlyRevenueData = useMemo(() => {
+    const now = new Date();
+    const months: { label: string; start: Date; end: Date }[] = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = subMonths(now, i);
+      months.push({
+        label: format(d, "MMM yy", { locale: fr }),
+        start: startOfMonth(d),
+        end: endOfMonth(d),
+      });
+    }
+
+    return months.map((m) => {
+      const invoiced = invoices
+        .filter((inv: any) => {
+          const d = parseISO(inv.issue_date);
+          return !isBefore(d, m.start) && !isAfter(d, m.end) && inv.status !== "cancelled";
+        })
+        .reduce((s: number, inv: any) => s + Number(inv.total), 0);
+
+      const paid = invoices
+        .filter((inv: any) => {
+          const d = parseISO(inv.issue_date);
+          return !isBefore(d, m.start) && !isAfter(d, m.end) && inv.status === "paid";
+        })
+        .reduce((s: number, inv: any) => s + Number(inv.total), 0);
+
+      return { name: m.label, facturé: Math.round(invoiced * 100) / 100, encaissé: Math.round(paid * 100) / 100 };
+    });
+  }, [invoices]);
+
   const totalRevenue = profitabilityData.reduce((s, c) => s + c.revenue, 0);
   const totalCost = profitabilityData.reduce((s, c) => s + c.cost, 0);
   const totalMargin = totalRevenue - totalCost;
@@ -231,6 +264,41 @@ export default function BillingAnalytics({ invoices, timeEntries }: BillingAnaly
           </CardContent>
         </Card>
       </div>
+
+      {/* Monthly revenue trend */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-medium">Évolution du CA — 12 derniers mois</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthlyRevenueData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                <defs>
+                  <linearGradient id="gradFacture" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(170, 60%, 45%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(170, 60%, 45%)" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="gradEncaisse" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(210, 70%, 15%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(210, 70%, 15%)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                <Tooltip
+                  formatter={(value: number) => formatCurrency(value)}
+                  contentStyle={{ borderRadius: "var(--radius)", border: "1px solid hsl(var(--border))" }}
+                />
+                <Legend />
+                <Area type="monotone" dataKey="facturé" stroke="hsl(170, 60%, 45%)" fill="url(#gradFacture)" strokeWidth={2} name="Facturé" />
+                <Area type="monotone" dataKey="encaissé" stroke="hsl(210, 70%, 15%)" fill="url(#gradEncaisse)" strokeWidth={2} name="Encaissé" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Profitability chart */}
       {profitabilityData.length > 0 && (

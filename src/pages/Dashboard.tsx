@@ -136,6 +136,9 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* Charts */}
+      <DeadlineCharts deadlines={deadlines} />
+
       {/* Deadlines grouped by obligation type */}
       {groupedByObligation.length > 0 && (
         <Card>

@@ -163,11 +163,19 @@ export default function ClientDetail() {
               Linked: {linkedClient.company_name}
             </p>
           )}
-          <p className="text-sm text-muted-foreground">{client.vat_number || "No VAT number"}</p>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            {client.vat_number && (
+              <Badge variant="outline" className="text-xs font-mono">{client.vat_number}</Badge>
+            )}
+            {(client as any).company_number && (
+              <Badge variant="outline" className="text-xs font-mono">KBO: {(client as any).company_number}</Badge>
+            )}
             <Badge variant="outline" className="text-xs">
               VAT: {(client as any).vat_frequency === "monthly" ? "Monthly" : (client as any).vat_frequency === "none" ? "None" : "Quarterly"}
             </Badge>
+            {(client as any).tax_regime && (
+              <Badge variant="outline" className="text-xs">{(client as any).tax_regime}</Badge>
+            )}
           </div>
         </div>
         <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>

@@ -482,6 +482,7 @@ export type Database = {
           email: string | null
           full_name: string
           id: string
+          id_document_path: string | null
           is_primary: boolean
           notes: string | null
           phone: string | null
@@ -495,6 +496,7 @@ export type Database = {
           email?: string | null
           full_name: string
           id?: string
+          id_document_path?: string | null
           is_primary?: boolean
           notes?: string | null
           phone?: string | null
@@ -508,6 +510,7 @@ export type Database = {
           email?: string | null
           full_name?: string
           id?: string
+          id_document_path?: string | null
           is_primary?: boolean
           notes?: string | null
           phone?: string | null

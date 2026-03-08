@@ -24,7 +24,16 @@ export function useCreateContactPerson() {
   const qc = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: async (cp: { client_id: string; full_name: string; email?: string; phone?: string; role?: string; is_primary?: boolean; notes?: string }) => {
+    mutationFn: async (cp: {
+      client_id: string;
+      full_name: string;
+      email?: string;
+      phone?: string;
+      role?: string;
+      is_primary?: boolean;
+      notes?: string;
+      id_document_path?: string;
+    }) => {
       const { data, error } = await supabase
         .from("contact_persons")
         .insert({ ...cp, created_by: user!.id } as any)
@@ -63,4 +72,17 @@ export function useDeleteContactPerson() {
     },
     onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ["contact_persons", v.client_id] }),
   });
+}
+
+export function getIdDocumentUrl(path: string) {
+  const { data } = supabase.storage.from("client-documents").getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function getIdDocumentSignedUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from("client-documents")
+    .createSignedUrl(path, 3600);
+  if (error) throw error;
+  return data.signedUrl;
 }

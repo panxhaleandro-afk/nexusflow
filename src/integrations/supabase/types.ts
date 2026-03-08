@@ -479,6 +479,7 @@ export type Database = {
       }
       company_profiles: {
         Row: {
+          accent_color: string | null
           address: string | null
           bic: string | null
           city: string | null
@@ -491,11 +492,13 @@ export type Database = {
           logo_url: string | null
           phone: string | null
           postal_code: string | null
+          secondary_color: string | null
           updated_at: string
           user_id: string
           vat_number: string | null
         }
         Insert: {
+          accent_color?: string | null
           address?: string | null
           bic?: string | null
           city?: string | null
@@ -508,11 +511,13 @@ export type Database = {
           logo_url?: string | null
           phone?: string | null
           postal_code?: string | null
+          secondary_color?: string | null
           updated_at?: string
           user_id: string
           vat_number?: string | null
         }
         Update: {
+          accent_color?: string | null
           address?: string | null
           bic?: string | null
           city?: string | null
@@ -525,6 +530,7 @@ export type Database = {
           logo_url?: string | null
           phone?: string | null
           postal_code?: string | null
+          secondary_color?: string | null
           updated_at?: string
           user_id?: string
           vat_number?: string | null

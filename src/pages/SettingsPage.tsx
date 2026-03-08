@@ -33,6 +33,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <ObligationTypesManager />
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">GDPR & Audit Log</CardTitle>

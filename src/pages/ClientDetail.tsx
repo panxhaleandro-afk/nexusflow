@@ -321,7 +321,7 @@ export default function ClientDetail() {
                       <EntityBadge clientId={d.client_id} />
                       <div>
                         <p className="font-medium">{d.title}</p>
-                        <p className="text-sm text-muted-foreground">Due: {new Date(d.due_date).toLocaleDateString()}</p>
+                        <p className="text-sm text-muted-foreground">Due: {new Date(d.due_date + "T00:00:00").toLocaleDateString()}</p>
                       </div>
                     </div>
                     <Badge variant={d.status === "completed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>

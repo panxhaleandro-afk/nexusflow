@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe } from "lucide-react";
+import FiscalPortalsCard from "@/components/FiscalPortalsCard";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";

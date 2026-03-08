@@ -39,6 +39,7 @@ const App = () => (
               <Route path="/clients/new" element={<ClientNew />} />
               <Route path="/clients/:id" element={<ClientDetail />} />
               <Route path="/deadlines" element={<Deadlines />} />
+              <Route path="/time" element={<TimeTracking />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />

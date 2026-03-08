@@ -9,6 +9,18 @@ interface InvoiceLine {
   line_total: number;
 }
 
+interface SellerInfo {
+  company_name?: string | null;
+  vat_number?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  iban?: string | null;
+  bic?: string | null;
+}
+
 interface InvoiceData {
   invoice_number: string;
   issue_date: string;

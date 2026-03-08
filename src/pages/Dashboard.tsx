@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear, getMonth, getDate } from "date-fns";
+import { parseLocalDate } from "@/lib/utils";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());

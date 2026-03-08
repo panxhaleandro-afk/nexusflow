@@ -366,6 +366,16 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   >
                     <FileText className="h-4 w-4" />
                   </Button>
+                ) : parsingId === d.id ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-primary"
+                    title="Analyzing PDF…"
+                    disabled
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  </Button>
                 ) : (
                   <Button
                     variant="ghost"

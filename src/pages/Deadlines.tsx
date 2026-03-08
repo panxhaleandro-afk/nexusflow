@@ -258,6 +258,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
       formData.append("clientEmail", deadline.clients?.email || "");
       formData.append("deadlineTitle", deadline.title || "");
       formData.append("deadlineId", deadline.id);
+      formData.append("category", deadline.category || "other");
 
       const resp = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/parse-vat-pdf`,

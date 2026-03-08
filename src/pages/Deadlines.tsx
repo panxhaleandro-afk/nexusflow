@@ -405,18 +405,35 @@ export default function Deadlines() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3 flex-wrap">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="in_progress">In Progress</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
           </SelectContent>
         </Select>
+
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {Constants.public.Enums.deadline_category.map((c) => (
+              <SelectItem key={c} value={c}>{categoryLabels[c]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-2 ml-2">
+          <Switch checked={activeClientsOnly} onCheckedChange={setActiveClientsOnly} id="active-only" />
+          <Label htmlFor="active-only" className="text-sm cursor-pointer">Active clients only</Label>
+        </div>
       </div>
 
       <Tabs defaultValue="list">

@@ -137,7 +137,7 @@ export default function EmailComposer({
 
   const handleSendViaMailto = async () => {
     if (!recipientEmail) {
-      toast({ title: "No recipient email", variant: "destructive" });
+      toast({ title: "Aucun destinataire", variant: "destructive" });
       return;
     }
 

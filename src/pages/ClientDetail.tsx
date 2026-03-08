@@ -72,10 +72,12 @@ export default function ClientDetail() {
   const upsertCompliance = useUpsertCompliance();
   const updateClient = useUpdateClient();
   const generateBelgianDeadlines = useGenerateBelgianDeadlines();
+  const { data: correspondence = [] } = useClientCorrespondence(id);
 
   const [noteText, setNoteText] = useState("");
   const [noteTarget, setNoteTarget] = useState<string>("primary");
   const [mandateTarget, setMandateTarget] = useState<string>("primary");
+  const [emailComposerOpen, setEmailComposerOpen] = useState(false);
   const [newMandate, setNewMandate] = useState<{ mandate_type: MandateType; status: MandateStatus }>({
     mandate_type: "vat_returns",
     status: "active",

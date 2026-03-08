@@ -163,6 +163,11 @@ export default function ClientDetail() {
             </p>
           )}
           <p className="text-sm text-muted-foreground">{client.vat_number || "No VAT number"}</p>
+          <div className="flex items-center gap-2 mt-1">
+            <Badge variant="outline" className="text-xs">
+              VAT: {(client as any).vat_frequency === "monthly" ? "Monthly" : (client as any).vat_frequency === "none" ? "None" : "Quarterly"}
+            </Badge>
+          </div>
         </div>
         <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
       </div>

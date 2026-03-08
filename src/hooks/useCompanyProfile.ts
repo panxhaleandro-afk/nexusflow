@@ -16,6 +16,8 @@ export interface CompanyProfile {
   iban: string | null;
   bic: string | null;
   logo_url: string | null;
+  accent_color: string | null;
+  secondary_color: string | null;
 }
 
 export function useCompanyProfile() {

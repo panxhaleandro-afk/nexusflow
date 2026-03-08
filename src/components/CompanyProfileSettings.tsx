@@ -172,6 +172,20 @@ export function CompanyProfileSettings() {
             <Label htmlFor="cp_bic">BIC / SWIFT</Label>
             <Input id="cp_bic" value={form.bic} onChange={(e) => update("bic", e.target.value)} placeholder="BBRUBEBB" maxLength={11} />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_accent">Couleur accent (facture)</Label>
+            <div className="flex items-center gap-2">
+              <input type="color" id="cp_accent" value={form.accent_color} onChange={(e) => update("accent_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+              <span className="text-sm text-muted-foreground">{form.accent_color}</span>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_secondary">Couleur principale (facture)</Label>
+            <div className="flex items-center gap-2">
+              <input type="color" id="cp_secondary" value={form.secondary_color} onChange={(e) => update("secondary_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+              <span className="text-sm text-muted-foreground">{form.secondary_color}</span>
+            </div>
+          </div>
         </div>
         <div className="mt-4 flex justify-end">
           <Button onClick={handleSave} disabled={upsert.isPending} className="gap-2">

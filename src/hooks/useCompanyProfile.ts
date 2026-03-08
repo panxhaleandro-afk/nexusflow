@@ -28,7 +28,7 @@ export function useCompanyProfile() {
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
-      return data as CompanyProfile | null;
+      return (data as unknown) as CompanyProfile | null;
     },
     enabled: !!user,
   });

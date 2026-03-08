@@ -232,11 +232,12 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }: {
+function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, onCompose }: {
   deadlines: any[];
   onToggleComplete: (d: any) => void;
   onDelete: (id: string) => void;
   onVatParsed: (suggestion: VatEmailSuggestion) => void;
+  onCompose: (deadline: any) => void;
 }) {
   const today = startOfDay(new Date());
   const { user } = useAuth();

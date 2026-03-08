@@ -62,6 +62,17 @@ export default function Dashboard() {
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);
 
+  // Financial KPIs
+  const financialKpis = useMemo(() => {
+    const paidInvoices = (invoices as any[]).filter((i) => i.status === "paid");
+    const allNonCancelled = (invoices as any[]).filter((i) => i.status !== "cancelled");
+    const totalRevenue = paidInvoices.reduce((s: number, i: any) => s + Number(i.total), 0);
+    const totalInvoiced = allNonCancelled.reduce((s: number, i: any) => s + Number(i.total), 0);
+    const totalExpenses = (expenses as any[]).reduce((s: number, e: any) => s + Number(e.amount), 0);
+    const recoveryRate = totalInvoiced > 0 ? (totalRevenue / totalInvoiced) * 100 : 0;
+    return { totalRevenue, totalExpenses, netResult: totalRevenue - totalExpenses, recoveryRate };
+  }, [invoices, expenses]);
+
   // Group upcoming (non-completed) deadlines by obligation type name
   const groupedByObligation = useMemo(() => {
     const pending = deadlines.filter(

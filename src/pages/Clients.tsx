@@ -53,7 +53,8 @@ export default function Clients() {
   const filtered = displayClients.filter((c: any) =>
     c.company_name.toLowerCase().includes(search.toLowerCase()) ||
     c.vat_number?.toLowerCase().includes(search.toLowerCase()) ||
-    c.contact_person?.toLowerCase().includes(search.toLowerCase())
+    c.contact_person?.toLowerCase().includes(search.toLowerCase()) ||
+    c.company_number?.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleDelete = async (id: string) => {

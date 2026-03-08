@@ -9,6 +9,18 @@ interface InvoiceLine {
   line_total: number;
 }
 
+interface SellerInfo {
+  company_name?: string | null;
+  vat_number?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  iban?: string | null;
+  bic?: string | null;
+}
+
 interface InvoiceData {
   invoice_number: string;
   issue_date: string;
@@ -51,7 +63,7 @@ function fmtCurrency(n: number): string {
   return `€ ${n.toFixed(2).replace(".", ",")}`;
 }
 
-export function generateInvoicePdf(invoice: InvoiceData) {
+export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 20;
@@ -68,15 +80,24 @@ export function generateInvoicePdf(invoice: InvoiceData) {
   doc.text(`N° ${invoice.invoice_number}`, margin, 32);
   doc.setTextColor(0, 0, 0);
 
-  // --- Seller info (top-right placeholder — user can customize) ---
+  // --- Seller info (top-right) ---
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
   doc.text("Émetteur", rightCol, 18, { align: "right" });
   doc.setFont("helvetica", "normal");
   doc.setTextColor(80, 80, 80);
-  doc.text("[Votre société]", rightCol, 23, { align: "right" });
-  doc.text("[Adresse]", rightCol, 27, { align: "right" });
-  doc.text("[N° TVA]", rightCol, 31, { align: "right" });
+  let sellerY = 23;
+  const s = seller || {};
+  doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
+  sellerY += 4;
+  if (s.address) { doc.text(s.address, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.postal_code || s.city) {
+    doc.text(`${s.postal_code || ""} ${s.city || ""}`.trim(), rightCol, sellerY, { align: "right" });
+    sellerY += 4;
+  }
+  if (s.vat_number) { doc.text(`TVA : ${s.vat_number}`, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
   doc.setTextColor(0, 0, 0);
 
   // --- Divider ---
@@ -190,18 +211,27 @@ export function generateInvoicePdf(invoice: InvoiceData) {
   doc.text("Total TTC", totX, totY);
   doc.text(fmtCurrency(invoice.total), rightCol, totY, { align: "right" });
 
-  // --- Structured communication ---
+  // --- Payment info & Structured communication ---
   totY += 12;
   const structComm = generateStructuredCommunication(invoice.invoice_number);
+  const boxH = (s.iban ? 22 : 16);
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setFillColor(245, 247, 250);
-  doc.roundedRect(margin, totY - 5, rightCol - margin * 2 + 20, 16, 2, 2, "F");
+  doc.roundedRect(margin, totY - 5, rightCol - margin * 2 + 20, boxH, 2, 2, "F");
 
   doc.setFont("helvetica", "bold");
   doc.text("Communication structurée :", margin + 4, totY + 1);
   doc.setFontSize(11);
   doc.text(structComm, margin + 4, totY + 7);
+
+  if (s.iban) {
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.text("IBAN :", margin + 100, totY + 1);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${s.iban}${s.bic ? `  (BIC: ${s.bic})` : ""}`, margin + 112, totY + 1);
+  }
 
   // --- EN 16931 reference & notes ---
   totY += 22;

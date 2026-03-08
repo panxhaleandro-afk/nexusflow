@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useInvoices, useInvoice, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export default function Invoices() {
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
   const { data: clients = [] } = useClients();
+  const { data: companyProfile } = useCompanyProfile();
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
@@ -70,7 +72,7 @@ export default function Invoices() {
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
-      generateInvoicePdf(data as any);
+      generateInvoicePdf(data as any, companyProfile);
     } catch (err: any) {
       toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
     }

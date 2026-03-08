@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAuditLog } from "@/hooks/useAuditLog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ObligationTypesManager } from "@/components/ObligationTypesManager";
+import { CompanyProfileSettings } from "@/components/CompanyProfileSettings";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -32,6 +33,8 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CompanyProfileSettings />
 
       <ObligationTypesManager />
 

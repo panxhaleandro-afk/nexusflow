@@ -132,6 +132,38 @@ export default function BillingAnalytics({ invoices, timeEntries }: BillingAnaly
       .sort((a, b) => b.writeOffPct - a.writeOffPct);
   }, [filteredInvoices, filteredEntries]);
 
+  // --- Monthly revenue (last 12 months) ---
+  const monthlyRevenueData = useMemo(() => {
+    const now = new Date();
+    const months: { label: string; start: Date; end: Date }[] = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = subMonths(now, i);
+      months.push({
+        label: format(d, "MMM yy", { locale: fr }),
+        start: startOfMonth(d),
+        end: endOfMonth(d),
+      });
+    }
+
+    return months.map((m) => {
+      const invoiced = invoices
+        .filter((inv: any) => {
+          const d = parseISO(inv.issue_date);
+          return !isBefore(d, m.start) && !isAfter(d, m.end) && inv.status !== "cancelled";
+        })
+        .reduce((s: number, inv: any) => s + Number(inv.total), 0);
+
+      const paid = invoices
+        .filter((inv: any) => {
+          const d = parseISO(inv.issue_date);
+          return !isBefore(d, m.start) && !isAfter(d, m.end) && inv.status === "paid";
+        })
+        .reduce((s: number, inv: any) => s + Number(inv.total), 0);
+
+      return { name: m.label, facturé: Math.round(invoiced * 100) / 100, encaissé: Math.round(paid * 100) / 100 };
+    });
+  }, [invoices]);
+
   const totalRevenue = profitabilityData.reduce((s, c) => s + c.revenue, 0);
   const totalCost = profitabilityData.reduce((s, c) => s + c.cost, 0);
   const totalMargin = totalRevenue - totalCost;

@@ -3,9 +3,29 @@ import { useDeadlines } from "@/hooks/useDeadlines";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, FileText, CalendarClock, Plus, AlertTriangle } from "lucide-react";
+import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { format, isBefore, startOfDay, addDays } from "date-fns";
+import { format, isBefore, startOfDay, addDays, differenceInYears, setYear, getMonth, getDate } from "date-fns";
+
+function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
+  const today = startOfDay(new Date());
+  const end = addDays(today, daysAhead);
+  const currentYear = today.getFullYear();
+
+  return clients
+    .filter((c) => c.date_of_birth && c.status === "active")
+    .map((c) => {
+      const dob = new Date(c.date_of_birth);
+      let nextBirthday = setYear(dob, currentYear);
+      if (isBefore(nextBirthday, today)) {
+        nextBirthday = setYear(dob, currentYear + 1);
+      }
+      const turningAge = differenceInYears(nextBirthday, dob);
+      return { ...c, nextBirthday, turningAge };
+    })
+    .filter((c) => !isBefore(end, c.nextBirthday) && !isBefore(c.nextBirthday, today))
+    .sort((a, b) => a.nextBirthday.getTime() - b.nextBirthday.getTime());
+}
 
 export default function Dashboard() {
   const { data: clients = [], isLoading } = useClients();
@@ -21,6 +41,8 @@ export default function Dashboard() {
   const overdueCount = deadlines.filter((d: any) =>
     isBefore(new Date(d.due_date), today) && d.status !== "completed"
   ).length;
+
+  const upcomingBirthdays = getUpcomingBirthdays(clients);
 
   return (
     <div className="space-y-6">
@@ -77,6 +99,35 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {upcomingBirthdays.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Cake className="h-4 w-4" /> Upcoming Birthdays
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {upcomingBirthdays.map((c: any) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-md border p-3 cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => navigate(`/clients/${c.id}`)}
+                >
+                  <div>
+                    <p className="font-medium">{c.company_name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {format(c.nextBirthday, "dd MMM")} — turning {c.turningAge}
+                    </p>
+                  </div>
+                  <Badge variant="outline">🎂</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {upcoming.length > 0 && (
         <Card>

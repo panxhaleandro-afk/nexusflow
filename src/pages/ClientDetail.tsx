@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus } from "lucide-react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake } from "lucide-react";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
@@ -194,13 +194,17 @@ export default function ClientDetail() {
                 <Mail className="h-4 w-4 text-muted-foreground" />
                 <span>{client.email || "—"}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm">
+               <div className="flex items-center gap-2 text-sm">
                 <Phone className="h-4 w-4 text-muted-foreground" />
                 <span>{client.phone || "—"}</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <MapPin className="h-4 w-4 text-muted-foreground" />
                 <span>{[client.address, client.postal_code, client.city, client.country].filter(Boolean).join(", ") || "—"}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <Cake className="h-4 w-4 text-muted-foreground" />
+                <span>{(client as any).date_of_birth ? new Date((client as any).date_of_birth).toLocaleDateString() : "—"}</span>
               </div>
             </CardContent>
           </Card>

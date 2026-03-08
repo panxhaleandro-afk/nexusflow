@@ -29,6 +29,7 @@ export default function ClientNew() {
     client_type: "business",
     linked_client_id: "",
     vat_frequency: "quarterly",
+    date_of_birth: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -42,10 +43,11 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, ...rest } = form;
+      const { linked_client_id, date_of_birth, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
+        date_of_birth: date_of_birth || null,
       });
       // If linking, update the other client to point back
       if (linked_client_id) {
@@ -111,6 +113,10 @@ export default function ClientNew() {
               <div className="space-y-2">
                 <Label htmlFor="company_name">{form.client_type === "physical_person" ? "Full name" : "Company name"} *</Label>
                 <Input id="company_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="date_of_birth">Date of birth</Label>
+                <Input id="date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="vat_number">{form.client_type === "physical_person" ? "National register / VAT" : "VAT number"}</Label>

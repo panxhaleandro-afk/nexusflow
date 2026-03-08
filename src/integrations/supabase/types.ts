@@ -340,6 +340,7 @@ export type Database = {
           country: string | null
           created_at: string
           created_by: string
+          date_of_birth: string | null
           email: string | null
           id: string
           linked_client_id: string | null
@@ -359,6 +360,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           created_by: string
+          date_of_birth?: string | null
           email?: string | null
           id?: string
           linked_client_id?: string | null
@@ -378,6 +380,7 @@ export type Database = {
           country?: string | null
           created_at?: string
           created_by?: string
+          date_of_birth?: string | null
           email?: string | null
           id?: string
           linked_client_id?: string | null

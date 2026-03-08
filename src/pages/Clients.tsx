@@ -88,7 +88,7 @@ export default function Clients() {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>VAT Number</TableHead>
+              <TableHead>VAT / KBO</TableHead>
               <TableHead>Contact</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-24">Actions</TableHead>

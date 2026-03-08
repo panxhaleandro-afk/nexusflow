@@ -1,0 +1,123 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
+import { Building2, Save } from "lucide-react";
+
+export function CompanyProfileSettings() {
+  const { data: profile, isLoading } = useCompanyProfile();
+  const upsert = useUpsertCompanyProfile();
+  const { toast } = useToast();
+
+  const [form, setForm] = useState({
+    company_name: "",
+    vat_number: "",
+    address: "",
+    postal_code: "",
+    city: "",
+    country: "Belgium",
+    phone: "",
+    email: "",
+    iban: "",
+    bic: "",
+  });
+
+  useEffect(() => {
+    if (profile) {
+      setForm({
+        company_name: profile.company_name || "",
+        vat_number: profile.vat_number || "",
+        address: profile.address || "",
+        postal_code: profile.postal_code || "",
+        city: profile.city || "",
+        country: profile.country || "Belgium",
+        phone: profile.phone || "",
+        email: profile.email || "",
+        iban: profile.iban || "",
+        bic: profile.bic || "",
+      });
+    }
+  }, [profile]);
+
+  const handleSave = async () => {
+    try {
+      await upsert.mutateAsync(form);
+      toast({ title: "Company profile saved" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const update = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="py-8 flex justify-center">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Building2 className="h-4 w-4" /> Company Profile
+        </CardTitle>
+        <CardDescription>
+          Your company details appear on generated invoices (seller block)
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="cp_name">Company Name</Label>
+            <Input id="cp_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} placeholder="My Company BVBA" maxLength={200} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_vat">VAT Number</Label>
+            <Input id="cp_vat" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} placeholder="BE0123.456.789" maxLength={20} />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="cp_address">Address</Label>
+            <Input id="cp_address" value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Rue Example 42" maxLength={300} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_postal">Postal Code</Label>
+            <Input id="cp_postal" value={form.postal_code} onChange={(e) => update("postal_code", e.target.value)} placeholder="1000" maxLength={10} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_city">City</Label>
+            <Input id="cp_city" value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="Brussels" maxLength={100} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_phone">Phone</Label>
+            <Input id="cp_phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+32 2 123 45 67" maxLength={20} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_email">Email</Label>
+            <Input id="cp_email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="info@company.be" maxLength={255} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_iban">IBAN</Label>
+            <Input id="cp_iban" value={form.iban} onChange={(e) => update("iban", e.target.value)} placeholder="BE68 5390 0754 7034" maxLength={34} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_bic">BIC / SWIFT</Label>
+            <Input id="cp_bic" value={form.bic} onChange={(e) => update("bic", e.target.value)} placeholder="BBRUBEBB" maxLength={11} />
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button onClick={handleSave} disabled={upsert.isPending} className="gap-2">
+            <Save className="h-4 w-4" /> {upsert.isPending ? "Saving…" : "Save Profile"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

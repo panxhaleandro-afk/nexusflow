@@ -6,32 +6,19 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+async function processInBackground(
+  jobId: string,
+  fileBase64: string,
+  clientName: string,
+  clientEmail: string,
+  deadlineTitle: string,
+) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
 
   try {
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
-
-    const formData = await req.formData();
-    const file = formData.get("file") as File | null;
-    const clientName = formData.get("clientName") as string || "the client";
-    const clientEmail = formData.get("clientEmail") as string || "";
-    const deadlineTitle = formData.get("deadlineTitle") as string || "VAT Return";
-
-    if (!file) {
-      return new Response(JSON.stringify({ error: "No file provided" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Convert file to base64
-    const arrayBuffer = await file.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-
     const systemPrompt = `You are a Belgian VAT return document parser. You will receive a PDF of a Belgian VAT declaration (BTW/TVA aangifte).
 
 Your task:
@@ -61,7 +48,7 @@ Return the extracted data using the provided tool.`;
               {
                 type: "image_url",
                 image_url: {
-                  url: `data:application/pdf;base64,${base64}`,
+                  url: `data:application/pdf;base64,${fileBase64}`,
                 },
               },
             ],
@@ -100,21 +87,8 @@ Return the extracted data using the provided tool.`;
     });
 
     if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded, please try again later." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted. Please add credits in Settings." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
       const text = await response.text();
-      console.error("AI gateway error:", response.status, text);
-      throw new Error(`AI gateway error: ${response.status}`);
+      throw new Error(`AI gateway error ${response.status}: ${text}`);
     }
 
     const aiResult = await response.json();
@@ -137,61 +111,113 @@ Return the extracted data using the provided tool.`;
     let emailBody = "";
 
     if (case71 > 0 && case72 === 0) {
-      // VAT to pay
       emailSubject = `BTW-aangifte ${periodStr} – te betalen`;
-      emailBody = `Beste,
-
-Hierbij de BTW-aangifte voor ${periodStr}.
-
-Het te betalen bedrag (vak 71) bedraagt: €${case71.toFixed(2).replace(".", ",")}
-
-Gelieve dit bedrag tijdig over te maken aan de FOD Financiën.
-
-Met vriendelijke groeten`;
+      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nHet te betalen bedrag (vak 71) bedraagt: €${case71.toFixed(2).replace(".", ",")}\n\nGelieve dit bedrag tijdig over te maken aan de FOD Financiën.\n\nMet vriendelijke groeten`;
     } else if (case72 > 0 && case71 === 0) {
-      // VAT to recuperate
       emailSubject = `BTW-aangifte ${periodStr} – terug te vorderen`;
-      emailBody = `Beste,
-
-Hierbij de BTW-aangifte voor ${periodStr}.
-
-Het terug te vorderen bedrag (vak 72) bedraagt: €${case72.toFixed(2).replace(".", ",")}
-
-Dit bedrag zal door de FOD Financiën worden teruggestort.
-
-Met vriendelijke groeten`;
+      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nHet terug te vorderen bedrag (vak 72) bedraagt: €${case72.toFixed(2).replace(".", ",")}\n\nDit bedrag zal door de FOD Financiën worden teruggestort.\n\nMet vriendelijke groeten`;
     } else if (case71 > 0 && case72 > 0) {
       emailSubject = `BTW-aangifte ${periodStr}`;
-      emailBody = `Beste,
-
-Hierbij de BTW-aangifte voor ${periodStr}.
-
-Te betalen BTW (vak 71): €${case71.toFixed(2).replace(".", ",")}
-Terug te vorderen BTW (vak 72): €${case72.toFixed(2).replace(".", ",")}
-
-Gelieve het verschuldigde bedrag tijdig over te maken.
-
-Met vriendelijke groeten`;
+      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nTe betalen BTW (vak 71): €${case71.toFixed(2).replace(".", ",")}\nTerug te vorderen BTW (vak 72): €${case72.toFixed(2).replace(".", ",")}\n\nGelieve het verschuldigde bedrag tijdig over te maken.\n\nMet vriendelijke groeten`;
     } else {
       emailSubject = `BTW-aangifte ${periodStr}`;
-      emailBody = `Beste,
-
-Hierbij de BTW-aangifte voor ${periodStr}.
-
-Er is geen BTW te betalen of terug te vorderen voor deze periode.
-
-Met vriendelijke groeten`;
+      emailBody = `Beste,\n\nHierbij de BTW-aangifte voor ${periodStr}.\n\nEr is geen BTW te betalen of terug te vorderen voor deze periode.\n\nMet vriendelijke groeten`;
     }
 
+    await supabase
+      .from("pdf_parse_jobs")
+      .update({
+        status: "complete",
+        result: { case71, case72, period, suggestedEmail: emailBody, emailSubject, clientEmail },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
+  } catch (error) {
+    console.error(`PDF parse job ${jobId} failed:`, error);
+    await supabase
+      .from("pdf_parse_jobs")
+      .update({
+        status: "failed",
+        error: error.message,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+
+    // Authenticate user
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const token = authHeader.replace("Bearer ", "");
+    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
+    if (claimsError || !claimsData?.claims) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = claimsData.claims.sub as string;
+
+    const formData = await req.formData();
+    const file = formData.get("file") as File | null;
+    const clientName = formData.get("clientName") as string || "";
+    const clientEmail = formData.get("clientEmail") as string || "";
+    const deadlineTitle = formData.get("deadlineTitle") as string || "";
+    const deadlineId = formData.get("deadlineId") as string || "";
+
+    if (!file) {
+      return new Response(JSON.stringify({ error: "No file provided" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Convert file to base64
+    const arrayBuffer = await file.arrayBuffer();
+    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+
+    // Create job record
+    const serviceClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: job, error: jobError } = await serviceClient
+      .from("pdf_parse_jobs")
+      .insert({
+        deadline_id: deadlineId,
+        created_by: userId,
+        status: "processing",
+      })
+      .select()
+      .single();
+
+    if (jobError) throw jobError;
+
+    // Start background processing
+    EdgeRuntime.waitUntil(
+      processInBackground(job.id, base64, clientName, clientEmail, deadlineTitle)
+    );
+
+    // Return immediately with job ID
     return new Response(
-      JSON.stringify({
-        case71,
-        case72,
-        period,
-        suggestedEmail: emailBody,
-        emailSubject,
-        clientEmail,
-      }),
+      JSON.stringify({ jobId: job.id, status: "processing" }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {

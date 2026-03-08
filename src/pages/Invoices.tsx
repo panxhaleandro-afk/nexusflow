@@ -31,8 +31,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, FileText, Trash2, Send, Receipt, Euro, Download } from "lucide-react";
+import { Plus, FileText, Trash2, Send, Receipt, Euro, Download, PenLine } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
+import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -61,6 +62,7 @@ export default function Invoices() {
   const deleteInvoice = useDeleteInvoice();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
 
   const handleExportPdf = async (invoiceId: string) => {
@@ -151,12 +153,17 @@ export default function Invoices() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
-          <p className="text-sm text-muted-foreground">Manage invoices from tracked time</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
+          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="gap-2" disabled={Object.keys(uninvoicedByClient).length === 0}>
-          <Plus className="h-4 w-4" /> Create Invoice
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setManualDialogOpen(true)} className="gap-2">
+            <PenLine className="h-4 w-4" /> Facture manuelle
+          </Button>
+          <Button onClick={() => setDialogOpen(true)} className="gap-2" disabled={Object.keys(uninvoicedByClient).length === 0}>
+            <Plus className="h-4 w-4" /> Depuis prestations
+          </Button>
+        </div>
       </div>
 
       {/* Summary cards */}
@@ -291,6 +298,8 @@ export default function Invoices() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ManualInvoiceDialog open={manualDialogOpen} onOpenChange={setManualDialogOpen} />
     </div>
   );
 }

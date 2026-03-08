@@ -158,7 +158,7 @@ function generateTaxFilingDeadlines(
     for (const va of advancePayments) {
       deadlines.push({
         title: `Advance Payment ${va.label} – ${year}`,
-        due_date: formatDate(new Date(year, va.dueMonth, va.dueDay)),
+        due_date: formatDate(nextBusinessDay(new Date(year, va.dueMonth, va.dueDay))),
         category: "advance_payment",
         client_id: clientId,
         created_by: createdBy,

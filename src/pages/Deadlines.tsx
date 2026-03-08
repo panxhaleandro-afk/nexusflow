@@ -351,11 +351,16 @@ export default function Deadlines() {
   const deleteDeadline = useDeleteDeadline();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [activeClientsOnly, setActiveClientsOnly] = useState(true);
 
-  const filtered = statusFilter === "all"
-    ? deadlines
-    : deadlines.filter((d: any) => d.status === statusFilter);
+  const filtered = deadlines.filter((d: any) => {
+    if (statusFilter !== "all" && d.status !== statusFilter) return false;
+    if (categoryFilter !== "all" && d.category !== categoryFilter) return false;
+    if (activeClientsOnly && d.client_id && d.clients?.status && d.clients.status !== "active") return false;
+    return true;
+  });
 
   const handleToggleComplete = async (d: any) => {
     const newStatus = d.status === "completed" ? "pending" : "completed";

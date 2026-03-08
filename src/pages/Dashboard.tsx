@@ -46,6 +46,8 @@ const categoryLabels: Record<string, string> = {
 export default function Dashboard() {
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
+  const { data: invoices = [] } = useInvoices();
+  const { data: expenses = [] } = useExpenses();
   const navigate = useNavigate();
 
   const totalClients = clients.length;

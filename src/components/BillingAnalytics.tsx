@@ -4,8 +4,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format } from "date-fns";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, LineChart, Line, Area, AreaChart } from "recharts";
+import { startOfMonth, startOfQuarter, startOfYear, isAfter, parseISO, format, subMonths, endOfMonth, isBefore } from "date-fns";
+import { fr } from "date-fns/locale";
 import { AlertTriangle, TrendingUp, TrendingDown, FileDown } from "lucide-react";
 
 interface BillingAnalyticsProps {

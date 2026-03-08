@@ -189,8 +189,17 @@ export default function ClientNew() {
                 <Input id="country" value={form.country} onChange={(e) => update("country", e.target.value)} />
               </div>
             </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="intervat_access">Intervat access details</Label>
+                <Input id="intervat_access" placeholder="e.g. Mandate via Isabel, token" value={form.intervat_access} onChange={(e) => update("intervat_access", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="myminfin_access">MyMinfin access details</Label>
+                <Input id="myminfin_access" placeholder="e.g. eID mandate" value={form.myminfin_access} onChange={(e) => update("myminfin_access", e.target.value)} />
+              </div>
+            </div>
 
-            <div className="flex gap-2 pt-4">
               <Button type="submit" disabled={createClient.isPending}>
                 {createClient.isPending ? "Creating…" : "Create client"}
               </Button>

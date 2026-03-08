@@ -80,15 +80,24 @@ export function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | n
   doc.text(`N° ${invoice.invoice_number}`, margin, 32);
   doc.setTextColor(0, 0, 0);
 
-  // --- Seller info (top-right placeholder — user can customize) ---
+  // --- Seller info (top-right) ---
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
   doc.text("Émetteur", rightCol, 18, { align: "right" });
   doc.setFont("helvetica", "normal");
   doc.setTextColor(80, 80, 80);
-  doc.text("[Votre société]", rightCol, 23, { align: "right" });
-  doc.text("[Adresse]", rightCol, 27, { align: "right" });
-  doc.text("[N° TVA]", rightCol, 31, { align: "right" });
+  let sellerY = 23;
+  const s = seller || {};
+  doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
+  sellerY += 4;
+  if (s.address) { doc.text(s.address, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.postal_code || s.city) {
+    doc.text(`${s.postal_code || ""} ${s.city || ""}`.trim(), rightCol, sellerY, { align: "right" });
+    sellerY += 4;
+  }
+  if (s.vat_number) { doc.text(`TVA : ${s.vat_number}`, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
   doc.setTextColor(0, 0, 0);
 
   // --- Divider ---

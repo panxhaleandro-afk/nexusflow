@@ -34,6 +34,8 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      <CompanyProfileSettings />
+
       <ObligationTypesManager />
 
       <Card>

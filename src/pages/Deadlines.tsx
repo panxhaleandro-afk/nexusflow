@@ -483,6 +483,7 @@ export default function Deadlines() {
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
+  const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
 
   const filtered = deadlines.filter((d: any) => {
     if (statusFilter !== "all" && d.status !== statusFilter) return false;
@@ -511,6 +512,21 @@ export default function Deadlines() {
       toast({ title: "Deadline deleted" });
     } catch {
       toast({ title: "Error deleting deadline", variant: "destructive" });
+    }
+  };
+
+  const handleCopyEmail = () => {
+    if (vatSuggestion) {
+      navigator.clipboard.writeText(vatSuggestion.suggestedEmail);
+      toast({ title: "Email copied to clipboard" });
+    }
+  };
+
+  const handleMailto = () => {
+    if (vatSuggestion?.clientEmail) {
+      const subject = encodeURIComponent(vatSuggestion.emailSubject);
+      const body = encodeURIComponent(vatSuggestion.suggestedEmail);
+      window.open(`mailto:${vatSuggestion.clientEmail}?subject=${subject}&body=${body}`, "_blank");
     }
   };
 
@@ -577,7 +593,12 @@ export default function Deadlines() {
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
             </div>
           ) : (
-            <DeadlineListView deadlines={filtered} onToggleComplete={handleToggleComplete} onDelete={handleDelete} />
+            <DeadlineListView
+              deadlines={filtered}
+              onToggleComplete={handleToggleComplete}
+              onDelete={handleDelete}
+              onVatParsed={setVatSuggestion}
+            />
           )}
         </TabsContent>
 
@@ -587,6 +608,70 @@ export default function Deadlines() {
       </Tabs>
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+
+      {/* VAT Email Suggestion Dialog */}
+      <Dialog open={!!vatSuggestion} onOpenChange={(open) => !open && setVatSuggestion(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5" /> VAT Declaration Analysis
+            </DialogTitle>
+            <DialogDescription>
+              Extracted VAT data from the uploaded PDF
+            </DialogDescription>
+          </DialogHeader>
+
+          {vatSuggestion && (
+            <div className="space-y-4">
+              {/* VAT Summary */}
+              <div className="grid grid-cols-2 gap-3">
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
+                    <p className="text-xl font-bold text-destructive">
+                      €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
+                    <p className="text-xl font-bold text-primary">
+                      €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {vatSuggestion.period && (
+                <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
+              )}
+
+              {/* Suggested Email */}
+              <div className="space-y-2">
+                <Label>Suggested email</Label>
+                <Textarea
+                  value={vatSuggestion.suggestedEmail}
+                  onChange={(e) => setVatSuggestion({ ...vatSuggestion, suggestedEmail: e.target.value })}
+                  rows={8}
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={handleCopyEmail} className="gap-2">
+              <Copy className="h-4 w-4" /> Copy
+            </Button>
+            {vatSuggestion?.clientEmail && (
+              <Button onClick={handleMailto} className="gap-2">
+                <Mail className="h-4 w-4" /> Send email
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

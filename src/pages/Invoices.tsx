@@ -296,6 +296,9 @@ export default function Invoices() {
                       <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
                         <Download className="h-4 w-4" />
                       </Button>
+                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="Télécharger UBL XML (EN 16931)">
+                        <FileCode className="h-4 w-4" />
+                      </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>

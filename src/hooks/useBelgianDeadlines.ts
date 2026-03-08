@@ -50,7 +50,7 @@ function generateVatDeadlines(
       const periodMonth = month; // Jan=0 … Dec=11
       const dueMonth = (periodMonth + 1) % 12;
       const dueYear = periodMonth === 11 ? year + 1 : year;
-      const dueDate = new Date(dueYear, dueMonth, 20);
+      const dueDate = nextBusinessDay(new Date(dueYear, dueMonth, 20));
       const periodName = new Date(year, periodMonth, 1).toLocaleString("en", { month: "long" });
 
       deadlines.push({

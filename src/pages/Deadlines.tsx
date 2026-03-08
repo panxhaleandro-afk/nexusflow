@@ -33,6 +33,7 @@ import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import EmailComposer from "@/components/EmailComposer";
 
 interface VatEmailSuggestion {
   case71: number;

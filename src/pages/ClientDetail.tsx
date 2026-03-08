@@ -14,6 +14,8 @@ import {
 } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useGenerateBelgianDeadlines } from "@/hooks/useBelgianDeadlines";
+import { useClientCorrespondence } from "@/hooks/useEmailTemplates";
+import EmailComposer from "@/components/EmailComposer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,10 +72,12 @@ export default function ClientDetail() {
   const upsertCompliance = useUpsertCompliance();
   const updateClient = useUpdateClient();
   const generateBelgianDeadlines = useGenerateBelgianDeadlines();
+  const { data: correspondence = [] } = useClientCorrespondence(id);
 
   const [noteText, setNoteText] = useState("");
   const [noteTarget, setNoteTarget] = useState<string>("primary");
   const [mandateTarget, setMandateTarget] = useState<string>("primary");
+  const [emailComposerOpen, setEmailComposerOpen] = useState(false);
   const [newMandate, setNewMandate] = useState<{ mandate_type: MandateType; status: MandateStatus }>({
     mandate_type: "vat_returns",
     status: "active",
@@ -187,6 +191,7 @@ export default function ClientDetail() {
           <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
+          <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
         </TabsList>
 
@@ -483,6 +488,36 @@ export default function ClientDetail() {
               </div>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="emails" className="space-y-4 mt-4">
+          <Button onClick={() => setEmailComposerOpen(true)} className="gap-2">
+            <Mail className="h-4 w-4" /> Compose email
+          </Button>
+
+          {correspondence.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No emails sent yet</p>
+          ) : (
+            <div className="space-y-2">
+              {correspondence.map((c: any) => (
+                <Card key={c.id}>
+                  <CardContent className="p-4">
+                    <p className="font-medium text-sm">{c.subject}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      To: {c.recipient_email || "—"} • {new Date(c.sent_at).toLocaleString()}
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-3">{c.body}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          <EmailComposer
+            open={emailComposerOpen}
+            onOpenChange={setEmailComposerOpen}
+            client={client}
+          />
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-4 mt-4">

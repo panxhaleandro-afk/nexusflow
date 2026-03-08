@@ -33,6 +33,7 @@ import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import EmailComposer from "@/components/EmailComposer";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -41,6 +42,8 @@ interface VatEmailSuggestion {
   suggestedEmail: string;
   emailSubject: string;
   clientEmail: string;
+  /** The deadline that triggered this suggestion */
+  sourceDeadline?: any;
 }
 
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
@@ -229,11 +232,12 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }: {
+function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, onCompose }: {
   deadlines: any[];
   onToggleComplete: (d: any) => void;
   onDelete: (id: string) => void;
   onVatParsed: (suggestion: VatEmailSuggestion) => void;
+  onCompose: (deadline: any) => void;
 }) {
   const today = startOfDay(new Date());
   const { user } = useAuth();
@@ -315,7 +319,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
       };
 
       const result = await pollResult();
-      onVatParsed(result);
+      onVatParsed({ ...result, sourceDeadline: deadline });
     } catch (err: any) {
       console.error("VAT parse error:", err);
       toast({ title: "Could not analyze PDF", description: err.message, variant: "destructive" });
@@ -436,6 +440,19 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   </SelectContent>
                 </Select>
 
+                {/* Compose email button */}
+                {d.clients?.email && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground"
+                    title="Compose email"
+                    onClick={() => onCompose(d)}
+                  >
+                    <Mail className="h-4 w-4" />
+                  </Button>
+                )}
+
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">
@@ -547,6 +564,7 @@ export default function Deadlines() {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
   const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
+  const [composeDeadline, setComposeDeadline] = useState<any>(null);
 
   const filtered = deadlines.filter((d: any) => {
     if (statusFilter !== "all" && d.status !== statusFilter) return false;
@@ -578,20 +596,8 @@ export default function Deadlines() {
     }
   };
 
-  const handleCopyEmail = () => {
-    if (vatSuggestion) {
-      navigator.clipboard.writeText(vatSuggestion.suggestedEmail);
-      toast({ title: "Email copied to clipboard" });
-    }
-  };
-
-  const handleMailto = () => {
-    if (vatSuggestion?.clientEmail) {
-      const subject = encodeURIComponent(vatSuggestion.emailSubject);
-      const body = encodeURIComponent(vatSuggestion.suggestedEmail);
-      window.open(`mailto:${vatSuggestion.clientEmail}?subject=${subject}&body=${body}`, "_blank");
-    }
-  };
+  const handleCopyEmail = () => {};
+  const handleMailto = () => {};
 
   const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
   const overdueCount = deadlines.filter((d: any) => {
@@ -661,6 +667,7 @@ export default function Deadlines() {
               onToggleComplete={handleToggleComplete}
               onDelete={handleDelete}
               onVatParsed={setVatSuggestion}
+              onCompose={setComposeDeadline}
             />
           )}
         </TabsContent>
@@ -672,78 +679,28 @@ export default function Deadlines() {
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
 
-      {/* Email Suggestion Dialog */}
-      <Dialog open={!!vatSuggestion} onOpenChange={(open) => !open && setVatSuggestion(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" />
-              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
-                ? "VAT Declaration Analysis"
-                : "Suggested Email"}
-            </DialogTitle>
-            <DialogDescription>
-              {vatSuggestion && (vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0)
-                ? "Extracted VAT data from the uploaded PDF"
-                : "AI-generated email for your client"}
-            </DialogDescription>
-          </DialogHeader>
+      {/* Email Composer — replaces old VAT email dialog */}
+      <EmailComposer
+        open={!!vatSuggestion}
+        onOpenChange={(open) => !open && setVatSuggestion(null)}
+        client={vatSuggestion?.sourceDeadline?.clients}
+        deadline={vatSuggestion?.sourceDeadline}
+        defaultCategory={vatSuggestion?.sourceDeadline?.category}
+        aiSuggestion={vatSuggestion ? {
+          subject: vatSuggestion.emailSubject,
+          body: vatSuggestion.suggestedEmail,
+          clientEmail: vatSuggestion.clientEmail,
+        } : null}
+      />
 
-          {vatSuggestion && (
-            <div className="space-y-4">
-              {/* VAT Summary — only show when there are VAT amounts */}
-              {(vatSuggestion.case71 > 0 || vatSuggestion.case72 > 0) && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Card>
-                      <CardContent className="p-4 text-center">
-                        <p className="text-xs text-muted-foreground mb-1">Case 71 — Te betalen</p>
-                        <p className="text-xl font-bold text-destructive">
-                          €{vatSuggestion.case71.toFixed(2).replace(".", ",")}
-                        </p>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="p-4 text-center">
-                        <p className="text-xs text-muted-foreground mb-1">Case 72 — Terug te vorderen</p>
-                        <p className="text-xl font-bold text-primary">
-                          €{vatSuggestion.case72.toFixed(2).replace(".", ",")}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </div>
-
-                  {vatSuggestion.period && (
-                    <p className="text-sm text-muted-foreground">Period: {vatSuggestion.period}</p>
-                  )}
-                </>
-              )}
-
-              {/* Suggested Email */}
-              <div className="space-y-2">
-                <Label>Suggested email</Label>
-                <Textarea
-                  value={vatSuggestion.suggestedEmail}
-                  onChange={(e) => setVatSuggestion({ ...vatSuggestion, suggestedEmail: e.target.value })}
-                  rows={8}
-                  className="font-mono text-sm"
-                />
-              </div>
-            </div>
-          )}
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={handleCopyEmail} className="gap-2">
-              <Copy className="h-4 w-4" /> Copy
-            </Button>
-            {vatSuggestion?.clientEmail && (
-              <Button onClick={handleMailto} className="gap-2">
-                <Mail className="h-4 w-4" /> Send email
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Template-based email composer (from compose button) */}
+      <EmailComposer
+        open={!!composeDeadline}
+        onOpenChange={(open) => !open && setComposeDeadline(null)}
+        client={composeDeadline?.clients}
+        deadline={composeDeadline}
+        defaultCategory={composeDeadline?.category}
+      />
     </div>
   );
 }

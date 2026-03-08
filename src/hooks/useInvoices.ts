@@ -1,0 +1,112 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
+export function useInvoices() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["invoices"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("*, clients(company_name)")
+        .order("issue_date", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user,
+  });
+}
+
+export function useInvoice(id?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["invoices", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
+        .eq("id", id!)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user && !!id,
+  });
+}
+
+export function useCreateInvoice() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (invoice: {
+      client_id: string;
+      invoice_number: string;
+      issue_date?: string;
+      due_date?: string;
+      subtotal: number;
+      vat_amount: number;
+      total: number;
+      notes?: string;
+      lines: { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
+    }) => {
+      const { lines, ...invoiceData } = invoice;
+      const { data: inv, error } = await supabase
+        .from("invoices")
+        .insert({ ...invoiceData, created_by: user!.id } as any)
+        .select()
+        .single();
+      if (error) throw error;
+
+      if (lines.length > 0) {
+        const { error: lineErr } = await supabase
+          .from("invoice_lines")
+          .insert(lines.map((l) => ({ ...l, invoice_id: (inv as any).id })) as any);
+        if (lineErr) throw lineErr;
+      }
+
+      // Mark time entries as invoiced
+      const timeEntryIds = lines.map((l) => l.time_entry_id).filter(Boolean) as string[];
+      if (timeEntryIds.length > 0) {
+        await supabase
+          .from("time_entries")
+          .update({ invoiced: true, invoiced_at: new Date().toISOString() } as any)
+          .in("id", timeEntryIds);
+      }
+
+      return inv;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["time_entries"] });
+    },
+  });
+}
+
+export function useUpdateInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string; [key: string]: any }) => {
+      const { data, error } = await supabase
+        .from("invoices")
+        .update(updates as any)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
+  });
+}
+
+export function useDeleteInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("invoices").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
+  });
+}

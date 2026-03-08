@@ -1,0 +1,273 @@
+import { useState, useMemo } from "react";
+import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useTimeEntries } from "@/hooks/useTimeEntries";
+import { useClients } from "@/hooks/useClients";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import { Plus, FileText, Trash2, Send, Receipt, Euro } from "lucide-react";
+
+const statusColors: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  sent: "bg-blue-100 text-blue-700",
+  paid: "bg-green-100 text-green-700",
+  cancelled: "bg-red-100 text-red-700",
+};
+
+function formatCurrency(amount: number) {
+  return `€${amount.toFixed(2)}`;
+}
+
+function generateInvoiceNumber() {
+  const year = new Date().getFullYear();
+  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
+  return `INV-${year}-${rand}`;
+}
+
+export default function Invoices() {
+  const { data: invoices = [], isLoading } = useInvoices();
+  const { data: entries = [] } = useTimeEntries();
+  const { data: clients = [] } = useClients();
+  const createInvoice = useCreateInvoice();
+  const updateInvoice = useUpdateInvoice();
+  const deleteInvoice = useDeleteInvoice();
+  const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedClientId, setSelectedClientId] = useState("");
+
+  // Uninvoiced billable entries grouped by client
+  const uninvoicedByClient = useMemo(() => {
+    const uninvoiced = (entries as any[]).filter((e) => e.billable && !e.invoiced && e.client_id);
+    const grouped: Record<string, { name: string; entries: any[]; total: number }> = {};
+    for (const e of uninvoiced) {
+      const cid = e.client_id;
+      if (!grouped[cid]) grouped[cid] = { name: e.clients?.company_name || "Unknown", entries: [], total: 0 };
+      grouped[cid].entries.push(e);
+      const amount = e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0;
+      grouped[cid].total += amount;
+    }
+    return grouped;
+  }, [entries]);
+
+  const selectedEntries = selectedClientId ? uninvoicedByClient[selectedClientId]?.entries || [] : [];
+  const subtotal = selectedEntries.reduce((s: number, e: any) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
+  const vatAmount = subtotal * 0.21;
+  const total = subtotal + vatAmount;
+
+  const handleCreateInvoice = async () => {
+    if (!selectedClientId || selectedEntries.length === 0) return;
+    try {
+      const lines = selectedEntries.map((e: any) => ({
+        time_entry_id: e.id,
+        description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
+        quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
+        unit_price: e.hourly_rate || 0,
+        vat_rate: 21,
+        line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
+      }));
+
+      await createInvoice.mutateAsync({
+        client_id: selectedClientId,
+        invoice_number: generateInvoiceNumber(),
+        subtotal,
+        vat_amount: vatAmount,
+        total,
+        lines,
+      });
+      toast({ title: "Invoice created" });
+      setDialogOpen(false);
+      setSelectedClientId("");
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleStatusChange = async (id: string, status: string) => {
+    try {
+      await updateInvoice.mutateAsync({ id, status });
+      toast({ title: `Invoice marked as ${status}` });
+    } catch {
+      toast({ title: "Error updating invoice", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteInvoice.mutateAsync(id);
+      toast({ title: "Invoice deleted" });
+    } catch {
+      toast({ title: "Error deleting invoice", variant: "destructive" });
+    }
+  };
+
+  const totalDraft = invoices.filter((i: any) => i.status === "draft").reduce((s: number, i: any) => s + Number(i.total), 0);
+  const totalSent = invoices.filter((i: any) => i.status === "sent").reduce((s: number, i: any) => s + Number(i.total), 0);
+  const totalPaid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total), 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Invoices</h1>
+          <p className="text-sm text-muted-foreground">Manage invoices from tracked time</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)} className="gap-2" disabled={Object.keys(uninvoicedByClient).length === 0}>
+          <Plus className="h-4 w-4" /> Create Invoice
+        </Button>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Draft</CardTitle></CardHeader>
+          <CardContent><p className="text-2xl font-bold">{formatCurrency(totalDraft)}</p></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Sent / Awaiting</CardTitle></CardHeader>
+          <CardContent><p className="text-2xl font-bold">{formatCurrency(totalSent)}</p></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Paid</CardTitle></CardHeader>
+          <CardContent><p className="text-2xl font-bold text-green-600">{formatCurrency(totalPaid)}</p></CardContent>
+        </Card>
+      </div>
+
+      {/* Invoices table */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+      ) : invoices.length === 0 ? (
+        <Card><CardContent className="py-12 text-center text-muted-foreground">No invoices yet. Create one from uninvoiced time entries.</CardContent></Card>
+      ) : (
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Invoice #</TableHead>
+                <TableHead>Client</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="w-[100px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {invoices.map((inv: any) => (
+                <TableRow key={inv.id}>
+                  <TableCell className="font-mono text-sm">{inv.invoice_number}</TableCell>
+                  <TableCell>{inv.clients?.company_name || "—"}</TableCell>
+                  <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
+                  <TableCell>
+                    <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
+                      <SelectTrigger className="w-28 h-7 text-xs">
+                        <Badge variant="outline" className={`${statusColors[inv.status]} text-xs`}>{inv.status}</Badge>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {["draft", "sent", "paid", "cancelled"].map((s) => (
+                          <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
+                  <TableCell>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete invoice?</AlertDialogTitle>
+                          <AlertDialogDescription>This will permanently delete {inv.invoice_number}.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleDelete(inv.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+
+      {/* Create invoice dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Create Invoice from Time Entries</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Client</Label>
+              <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                <SelectTrigger><SelectValue placeholder="Select client with uninvoiced time" /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(uninvoicedByClient).map(([cid, c]) => (
+                    <SelectItem key={cid} value={cid}>
+                      {c.name} — {formatCurrency(c.total)} ({c.entries.length} entries)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedClientId && selectedEntries.length > 0 && (
+              <>
+                <div className="border rounded-md divide-y max-h-48 overflow-auto">
+                  {selectedEntries.map((e: any) => (
+                    <div key={e.id} className="flex items-center justify-between p-2 text-sm">
+                      <div className="flex-1 min-w-0">
+                        <span className="truncate">{e.description || "Time entry"}</span>
+                        <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
+                      </div>
+                      <span className="shrink-0 ml-2 font-mono text-xs">
+                        {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{formatCurrency(subtotal)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">VAT (21%)</span><span>{formatCurrency(vatAmount)}</span></div>
+                  <div className="flex justify-between font-bold border-t pt-1"><span>Total</span><span>{formatCurrency(total)}</span></div>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <Button onClick={handleCreateInvoice} disabled={createInvoice.isPending} className="gap-2">
+                    <Receipt className="h-4 w-4" /> {createInvoice.isPending ? "Creating…" : "Create invoice"}
+                  </Button>
+                  <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

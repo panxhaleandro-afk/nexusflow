@@ -30,6 +30,8 @@ import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPl
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
+import ContactPersonsTab from "@/components/ContactPersonsTab";
+import DocumentsTab from "@/components/DocumentsTab";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
@@ -190,6 +192,8 @@ export default function ClientDetail() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
+          <TabsTrigger value="contacts">Contacts</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
           <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
@@ -565,6 +569,13 @@ export default function ClientDetail() {
               ))}
             </div>
           )}
+        </TabsContent>
+        <TabsContent value="contacts" className="mt-4">
+          <ContactPersonsTab clientId={id!} />
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-4">
+          <DocumentsTab clientId={id!} />
         </TabsContent>
       </Tabs>
     </div>

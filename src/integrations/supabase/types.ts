@@ -190,6 +190,7 @@ export type Database = {
           postal_code: string | null
           status: string
           updated_at: string
+          vat_frequency: string | null
           vat_number: string | null
         }
         Insert: {
@@ -208,6 +209,7 @@ export type Database = {
           postal_code?: string | null
           status?: string
           updated_at?: string
+          vat_frequency?: string | null
           vat_number?: string | null
         }
         Update: {
@@ -226,6 +228,7 @@ export type Database = {
           postal_code?: string | null
           status?: string
           updated_at?: string
+          vat_frequency?: string | null
           vat_number?: string | null
         }
         Relationships: [

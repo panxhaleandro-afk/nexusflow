@@ -28,6 +28,7 @@ export default function ClientNew() {
     status: "active",
     client_type: "business",
     linked_client_id: "",
+    vat_frequency: "quarterly",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -92,6 +93,18 @@ export default function ClientNew() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div className="space-y-2 max-w-xs">
+              <Label htmlFor="vat_frequency">VAT declaration frequency</Label>
+              <Select value={form.vat_frequency} onValueChange={(v) => update("vat_frequency", v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="quarterly">Quarterly</SelectItem>
+                  <SelectItem value="none">None (no VAT)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">

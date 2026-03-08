@@ -1,0 +1,1 @@
+ALTER TABLE clients ADD COLUMN vat_frequency text DEFAULT 'quarterly';

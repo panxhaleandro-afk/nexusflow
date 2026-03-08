@@ -209,6 +209,32 @@ export default function ClientDetail() {
             </CardContent>
           </Card>
 
+          <Card>
+            <CardHeader><CardTitle className="text-base">Business & Tax Details</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              <div className="text-sm">
+                <span className="text-muted-foreground">Company number (KBO):</span>{" "}
+                <span>{(client as any).company_number || "—"}</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">NACE codes:</span>{" "}
+                <span>{(client as any).nace_codes?.length ? (client as any).nace_codes.join(", ") : "—"}</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Tax regime:</span>{" "}
+                <span>{(client as any).tax_regime || "—"}</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Intervat access:</span>{" "}
+                <span>{(client as any).intervat_access || "—"}</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">MyMinfin access:</span>{" "}
+                <span>{(client as any).myminfin_access || "—"}</span>
+              </div>
+            </CardContent>
+          </Card>
+
           {linkedClient && (
             <Card>
               <CardHeader><CardTitle className="text-base">Linked {(linkedClient as any).client_type === "business" ? "Business" : "Person"}: {linkedClient.company_name}</CardTitle></CardHeader>

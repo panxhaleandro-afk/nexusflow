@@ -30,6 +30,11 @@ export default function ClientNew() {
     linked_client_id: "",
     vat_frequency: "quarterly",
     date_of_birth: "",
+    company_number: "",
+    nace_codes: "",
+    tax_regime: "",
+    intervat_access: "",
+    myminfin_access: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -43,11 +48,16 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
         date_of_birth: date_of_birth || null,
+        nace_codes: nace_codes ? nace_codes.split(",").map((s) => s.trim()).filter(Boolean) : null,
+        company_number: rest.company_number || null,
+        tax_regime: rest.tax_regime || null,
+        intervat_access: rest.intervat_access || null,
+        myminfin_access: rest.myminfin_access || null,
       });
       // If linking, update the other client to point back
       if (linked_client_id) {
@@ -115,6 +125,10 @@ export default function ClientNew() {
                 <Input id="company_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="company_number">Company number (KBO/BCE)</Label>
+                <Input id="company_number" placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="date_of_birth">Date of birth</Label>
                 <Input id="date_of_birth" type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
               </div>
@@ -147,6 +161,17 @@ export default function ClientNew() {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="nace_codes">NACE codes (comma separated)</Label>
+              <Input id="nace_codes" placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="tax_regime">Tax regime</Label>
+                <Input id="tax_regime" placeholder="e.g. Normal, Forfait, Micro" value={form.tax_regime} onChange={(e) => update("tax_regime", e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="address">Address</Label>
               <Input id="address" value={form.address} onChange={(e) => update("address", e.target.value)} />
             </div>
@@ -162,6 +187,16 @@ export default function ClientNew() {
               <div className="space-y-2">
                 <Label htmlFor="country">Country</Label>
                 <Input id="country" value={form.country} onChange={(e) => update("country", e.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="intervat_access">Intervat access details</Label>
+                <Input id="intervat_access" placeholder="e.g. Mandate via Isabel, token" value={form.intervat_access} onChange={(e) => update("intervat_access", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="myminfin_access">MyMinfin access details</Label>
+                <Input id="myminfin_access" placeholder="e.g. eID mandate" value={form.myminfin_access} onChange={(e) => update("myminfin_access", e.target.value)} />
               </div>
             </div>
 

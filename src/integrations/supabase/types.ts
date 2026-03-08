@@ -336,6 +336,7 @@ export type Database = {
           city: string | null
           client_type: string
           company_name: string
+          company_number: string | null
           contact_person: string | null
           country: string | null
           created_at: string
@@ -343,10 +344,14 @@ export type Database = {
           date_of_birth: string | null
           email: string | null
           id: string
+          intervat_access: string | null
           linked_client_id: string | null
+          myminfin_access: string | null
+          nace_codes: string[] | null
           phone: string | null
           postal_code: string | null
           status: string
+          tax_regime: string | null
           updated_at: string
           vat_frequency: string | null
           vat_number: string | null
@@ -356,6 +361,7 @@ export type Database = {
           city?: string | null
           client_type?: string
           company_name: string
+          company_number?: string | null
           contact_person?: string | null
           country?: string | null
           created_at?: string
@@ -363,10 +369,14 @@ export type Database = {
           date_of_birth?: string | null
           email?: string | null
           id?: string
+          intervat_access?: string | null
           linked_client_id?: string | null
+          myminfin_access?: string | null
+          nace_codes?: string[] | null
           phone?: string | null
           postal_code?: string | null
           status?: string
+          tax_regime?: string | null
           updated_at?: string
           vat_frequency?: string | null
           vat_number?: string | null
@@ -376,6 +386,7 @@ export type Database = {
           city?: string | null
           client_type?: string
           company_name?: string
+          company_number?: string | null
           contact_person?: string | null
           country?: string | null
           created_at?: string
@@ -383,10 +394,14 @@ export type Database = {
           date_of_birth?: string | null
           email?: string | null
           id?: string
+          intervat_access?: string | null
           linked_client_id?: string | null
+          myminfin_access?: string | null
+          nace_codes?: string[] | null
           phone?: string | null
           postal_code?: string | null
           status?: string
+          tax_regime?: string | null
           updated_at?: string
           vat_frequency?: string | null
           vat_number?: string | null
@@ -411,6 +426,8 @@ export type Database = {
           description: string | null
           due_date: string
           file_path: string | null
+          filing_date: string | null
+          filing_reference: string | null
           id: string
           priority: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval: string | null
@@ -428,6 +445,8 @@ export type Database = {
           description?: string | null
           due_date: string
           file_path?: string | null
+          filing_date?: string | null
+          filing_reference?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
@@ -445,6 +464,8 @@ export type Database = {
           description?: string | null
           due_date?: string
           file_path?: string | null
+          filing_date?: string | null
+          filing_reference?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
@@ -809,7 +830,16 @@ export type Database = {
         | "advance_payment"
         | "other"
       deadline_priority: "low" | "medium" | "high" | "urgent"
-      deadline_status: "pending" | "in_progress" | "completed" | "overdue"
+      deadline_status:
+        | "pending"
+        | "in_progress"
+        | "completed"
+        | "overdue"
+        | "documents_requested"
+        | "documents_received"
+        | "prepared"
+        | "under_review"
+        | "filed"
       kyc_status: "not_started" | "in_progress" | "verified" | "expired"
       mandate_status: "active" | "inactive" | "pending"
       mandate_type:
@@ -961,7 +991,17 @@ export const Constants = {
         "other",
       ],
       deadline_priority: ["low", "medium", "high", "urgent"],
-      deadline_status: ["pending", "in_progress", "completed", "overdue"],
+      deadline_status: [
+        "pending",
+        "in_progress",
+        "completed",
+        "overdue",
+        "documents_requested",
+        "documents_received",
+        "prepared",
+        "under_review",
+        "filed",
+      ],
       kyc_status: ["not_started", "in_progress", "verified", "expired"],
       mandate_status: ["active", "inactive", "pending"],
       mandate_type: [

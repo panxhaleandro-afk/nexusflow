@@ -68,8 +68,25 @@ const priorityColors: Record<DeadlinePriority, string> = {
 const statusIcons: Record<DeadlineStatus, typeof Circle> = {
   pending: Clock,
   in_progress: Circle,
+  documents_requested: Mail,
+  documents_received: FileText,
+  prepared: CheckCircle2,
+  under_review: Clock,
+  filed: CheckCircle2,
   completed: CheckCircle2,
   overdue: AlertTriangle,
+};
+
+const statusLabels: Record<DeadlineStatus, string> = {
+  pending: "Pending",
+  in_progress: "In Progress",
+  documents_requested: "Docs Requested",
+  documents_received: "Docs Received",
+  prepared: "Prepared",
+  under_review: "Under Review",
+  filed: "Filed",
+  completed: "Completed",
+  overdue: "Overdue",
 };
 
 function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -346,11 +363,15 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
                     <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
+                    <Badge variant="outline" className="text-xs">{statusLabels[d.status as DeadlineStatus]}</Badge>
                     <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
                       {d.priority}
                     </span>
                     {d.clients?.company_name && (
                       <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
+                    )}
+                    {(d as any).filing_reference && (
+                      <span className="text-xs text-muted-foreground">• Ref: {(d as any).filing_reference}</span>
                     )}
                     {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                   </div>
@@ -398,16 +419,22 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   </Button>
                 )}
 
-                {/* Mark done button */}
-                <Button
-                  variant={d.status === "completed" ? "secondary" : "outline"}
-                  size="sm"
-                  className="shrink-0 text-xs gap-1"
-                  onClick={() => onToggleComplete(d)}
+                {/* Status dropdown */}
+                <Select
+                  value={d.status}
+                  onValueChange={(newStatus) => {
+                    onToggleComplete({ ...d, _newStatus: newStatus });
+                  }}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {d.status === "completed" ? "Reopen" : "Done"}
-                </Button>
+                  <SelectTrigger className="w-[140px] h-8 text-xs shrink-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Constants.public.Enums.deadline_status.map((s) => (
+                      <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -529,14 +556,14 @@ export default function Deadlines() {
   });
 
   const handleToggleComplete = async (d: any) => {
-    const newStatus = d.status === "completed" ? "pending" : "completed";
+    const newStatus = d._newStatus || (d.status === "completed" ? "pending" : "completed");
     try {
       await updateDeadline.mutateAsync({
         id: d.id,
         status: newStatus,
         completed_at: newStatus === "completed" ? new Date().toISOString() : null,
       });
-      toast({ title: newStatus === "completed" ? "Marked complete" : "Reopened" });
+      toast({ title: `Status: ${statusLabels[newStatus as DeadlineStatus] || newStatus}` });
     } catch {
       toast({ title: "Error updating deadline", variant: "destructive" });
     }
@@ -593,9 +620,9 @@ export default function Deadlines() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="in_progress">In Progress</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
+            {Constants.public.Enums.deadline_status.map((s) => (
+              <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
 

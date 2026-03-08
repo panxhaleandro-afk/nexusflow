@@ -1,0 +1,677 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  useTimeEntries,
+  useCreateTimeEntry,
+  useDeleteTimeEntry,
+} from "@/hooks/useTimeEntries";
+import { useClients } from "@/hooks/useClients";
+import { useClientMandates } from "@/hooks/useClients";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import {
+  format,
+  startOfWeek,
+  endOfWeek,
+  startOfMonth,
+  endOfMonth,
+  parseISO,
+} from "date-fns";
+import {
+  Plus,
+  Play,
+  Square,
+  CalendarIcon,
+  Clock,
+  Trash2,
+  Timer,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Database } from "@/integrations/supabase/types";
+
+type MandateType = Database["public"]["Enums"]["mandate_type"];
+
+const mandateTypeLabels: Record<MandateType, string> = {
+  vat_returns: "VAT Returns",
+  income_tax: "Income Tax",
+  corporate_tax: "Corporate Tax",
+  annual_accounts: "Annual Accounts",
+  payroll: "Payroll",
+  bookkeeping: "Bookkeeping",
+  advisory: "Advisory",
+  other: "Other",
+};
+
+function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h}h ${m.toString().padStart(2, "0")}m`;
+}
+
+function formatTimerDisplay(seconds: number) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
+// Live timer component
+function LiveTimer({
+  onStop,
+  clientId,
+  clients,
+}: {
+  onStop: (seconds: number, clientId: string, description: string) => void;
+  clientId: string;
+  clients: any[];
+}) {
+  const [seconds, setSeconds] = useState(0);
+  const [running, setRunning] = useState(true);
+  const [description, setDescription] = useState("");
+  const [selectedClient, setSelectedClient] = useState(clientId);
+  const intervalRef = useRef<ReturnType<typeof setInterval>>();
+
+  useEffect(() => {
+    if (running) {
+      intervalRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    }
+    return () => clearInterval(intervalRef.current);
+  }, [running]);
+
+  const handleStop = () => {
+    setRunning(false);
+    clearInterval(intervalRef.current);
+    onStop(seconds, selectedClient, description);
+  };
+
+  return (
+    <Card className="border-primary/30 bg-primary/5">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-4">
+          <div className="flex-1 flex items-center gap-3">
+            <Timer className="h-5 w-5 text-primary animate-pulse" />
+            <span className="text-2xl font-mono font-bold tabular-nums">
+              {formatTimerDisplay(seconds)}
+            </span>
+          </div>
+          <Input
+            placeholder="What are you working on?"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="flex-1"
+          />
+          <Select
+            value={selectedClient}
+            onValueChange={setSelectedClient}
+          >
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder="Select client" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No client</SelectItem>
+              {clients.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.company_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="destructive"
+            size="icon"
+            onClick={handleStop}
+          >
+            <Square className="h-4 w-4" />
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Manual entry dialog
+function ManualEntryDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const createEntry = useCreateTimeEntry();
+  const { data: clients = [] } = useClients();
+  const { toast } = useToast();
+  const [date, setDate] = useState<Date>(new Date());
+  const [selectedClient, setSelectedClient] = useState("");
+  const [hours, setHours] = useState("0");
+  const [minutes, setMinutes] = useState("30");
+  const [description, setDescription] = useState("");
+  const [billable, setBillable] = useState(true);
+  const [hourlyRate, setHourlyRate] = useState("");
+
+  const { data: mandates = [] } = useClientMandates(
+    selectedClient || undefined
+  );
+  const [selectedMandate, setSelectedMandate] = useState("");
+
+  // Reset mandate when client changes
+  useEffect(() => {
+    setSelectedMandate("");
+  }, [selectedClient]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const totalMinutes = parseInt(hours) * 60 + parseInt(minutes);
+    if (totalMinutes <= 0) {
+      toast({
+        title: "Duration must be greater than 0",
+        variant: "destructive",
+      });
+      return;
+    }
+    try {
+      await createEntry.mutateAsync({
+        date: format(date, "yyyy-MM-dd"),
+        duration_minutes: totalMinutes,
+        description: description || null,
+        client_id: selectedClient || null,
+        mandate_id: selectedMandate || null,
+        billable,
+        hourly_rate: hourlyRate ? parseFloat(hourlyRate) : null,
+      });
+      toast({ title: "Time entry added" });
+      onOpenChange(false);
+      setDescription("");
+      setHours("0");
+      setMinutes("30");
+      setSelectedClient("");
+      setSelectedMandate("");
+      setHourlyRate("");
+    } catch (err: any) {
+      toast({
+        title: "Error",
+        description: err.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Log Time</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Date</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn("w-full justify-start text-left font-normal")}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {format(date, "PPP")}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={date}
+                  onSelect={(d) => d && setDate(d)}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <div className="grid gap-4 grid-cols-2">
+            <div className="space-y-2">
+              <Label>Hours</Label>
+              <Input
+                type="number"
+                min="0"
+                max="24"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Minutes</Label>
+              <Input
+                type="number"
+                min="0"
+                max="59"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Client</Label>
+            <Select
+              value={selectedClient}
+              onValueChange={(v) =>
+                setSelectedClient(v === "none" ? "" : v)
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select client" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No client</SelectItem>
+                {clients.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.company_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedClient && mandates.length > 0 && (
+            <div className="space-y-2">
+              <Label>Mandate</Label>
+              <Select
+                value={selectedMandate}
+                onValueChange={(v) =>
+                  setSelectedMandate(v === "none" ? "" : v)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select mandate" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No mandate</SelectItem>
+                  {mandates.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {
+                        mandateTypeLabels[
+                          m.mandate_type as MandateType
+                        ]
+                      }
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label>Description</Label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What did you work on?"
+            />
+          </div>
+
+          <div className="grid gap-4 grid-cols-2">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                checked={billable}
+                onCheckedChange={(v) => setBillable(!!v)}
+              />
+              <Label className="cursor-pointer">Billable</Label>
+            </div>
+            <div className="space-y-2">
+              <Label>Hourly rate (€)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={hourlyRate}
+                onChange={(e) => setHourlyRate(e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <Button type="submit" disabled={createEntry.isPending}>
+              {createEntry.isPending ? "Saving…" : "Save entry"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function TimeTracking() {
+  const { toast } = useToast();
+  const { data: clients = [] } = useClients();
+  const createEntry = useCreateTimeEntry();
+  const deleteEntry = useDeleteTimeEntry();
+
+  const [timerActive, setTimerActive] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [viewRange, setViewRange] = useState<"week" | "month">("week");
+
+  const now = new Date();
+  const dateRange =
+    viewRange === "week"
+      ? {
+          from: format(startOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+          to: format(endOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd"),
+        }
+      : {
+          from: format(startOfMonth(now), "yyyy-MM-dd"),
+          to: format(endOfMonth(now), "yyyy-MM-dd"),
+        };
+
+  const { data: entries = [], isLoading } = useTimeEntries(dateRange);
+
+  const totalMinutes = entries.reduce(
+    (sum: number, e: any) => sum + (e.duration_minutes || 0),
+    0
+  );
+  const billableMinutes = entries
+    .filter((e: any) => e.billable)
+    .reduce((sum: number, e: any) => sum + (e.duration_minutes || 0), 0);
+  const totalRevenue = entries
+    .filter((e: any) => e.billable && e.hourly_rate)
+    .reduce(
+      (sum: number, e: any) =>
+        sum + ((e.duration_minutes || 0) / 60) * (e.hourly_rate || 0),
+      0
+    );
+
+  const handleTimerStop = async (
+    seconds: number,
+    clientId: string,
+    description: string
+  ) => {
+    setTimerActive(false);
+    const durationMinutes = Math.max(1, Math.round(seconds / 60));
+    try {
+      await createEntry.mutateAsync({
+        date: format(new Date(), "yyyy-MM-dd"),
+        duration_minutes: durationMinutes,
+        description: description || null,
+        client_id: clientId && clientId !== "none" ? clientId : null,
+        billable: true,
+      });
+      toast({ title: `Logged ${formatDuration(durationMinutes)}` });
+    } catch {
+      toast({ title: "Error saving time entry", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteEntry.mutateAsync(id);
+      toast({ title: "Entry deleted" });
+    } catch {
+      toast({ title: "Error deleting entry", variant: "destructive" });
+    }
+  };
+
+  // Group entries by date
+  const grouped = entries.reduce((acc: Record<string, any[]>, entry: any) => {
+    const date = entry.date;
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(entry);
+    return acc;
+  }, {});
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Time Tracking
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Track time spent on client work
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {!timerActive && (
+            <Button
+              variant="outline"
+              onClick={() => setTimerActive(true)}
+              className="gap-2"
+            >
+              <Play className="h-4 w-4" /> Start timer
+            </Button>
+          )}
+          <Button onClick={() => setDialogOpen(true)} className="gap-2">
+            <Plus className="h-4 w-4" /> Log time
+          </Button>
+        </div>
+      </div>
+
+      {timerActive && (
+        <LiveTimer
+          onStop={handleTimerStop}
+          clientId=""
+          clients={clients}
+        />
+      )}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Time
+            </CardTitle>
+            <Clock className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">
+              {formatDuration(totalMinutes)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Billable Time
+            </CardTitle>
+            <Clock className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">
+              {formatDuration(billableMinutes)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Revenue
+            </CardTitle>
+            <span className="text-sm text-muted-foreground">€</span>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">
+              €{totalRevenue.toFixed(2)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Select
+          value={viewRange}
+          onValueChange={(v) => setViewRange(v as "week" | "month")}
+        >
+          <SelectTrigger className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="week">This week</SelectItem>
+            <SelectItem value="month">This month</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        </div>
+      ) : Object.keys(grouped).length === 0 ? (
+        <p className="text-center py-12 text-muted-foreground">
+          No time entries yet. Start the timer or log time manually.
+        </p>
+      ) : (
+        <div className="space-y-6">
+          {Object.entries(grouped)
+            .sort(([a], [b]) => b.localeCompare(a))
+            .map(([date, dayEntries]) => {
+              const dayTotal = (dayEntries as any[]).reduce(
+                (sum, e) => sum + (e.duration_minutes || 0),
+                0
+              );
+              return (
+                <div key={date}>
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-medium">
+                      {format(parseISO(date), "EEEE, dd MMM yyyy")}
+                    </h3>
+                    <span className="text-sm text-muted-foreground">
+                      {formatDuration(dayTotal)}
+                    </span>
+                  </div>
+                  <div className="rounded-lg border bg-card">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Description</TableHead>
+                          <TableHead>Client</TableHead>
+                          <TableHead>Mandate</TableHead>
+                          <TableHead className="text-right">
+                            Duration
+                          </TableHead>
+                          <TableHead className="text-right">
+                            Billable
+                          </TableHead>
+                          <TableHead className="w-12" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(dayEntries as any[]).map((entry) => (
+                          <TableRow key={entry.id}>
+                            <TableCell>
+                              {entry.description || (
+                                <span className="text-muted-foreground italic">
+                                  No description
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {entry.clients?.company_name || "—"}
+                            </TableCell>
+                            <TableCell>
+                              {entry.client_mandates
+                                ? mandateTypeLabels[
+                                    entry.client_mandates
+                                      .mandate_type as MandateType
+                                  ]
+                                : "—"}
+                            </TableCell>
+                            <TableCell className="text-right font-mono">
+                              {formatDuration(entry.duration_minutes)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {entry.billable ? (
+                                <Badge variant="default" className="text-xs">
+                                  Billable
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="secondary"
+                                  className="text-xs"
+                                >
+                                  Non-billable
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-destructive hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>
+                                      Delete time entry?
+                                    </AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete this
+                                      time entry.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>
+                                      Cancel
+                                    </AlertDialogCancel>
+                                    <AlertDialogAction
+                                      onClick={() =>
+                                        handleDelete(entry.id)
+                                      }
+                                    >
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
+
+      <ManualEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+    </div>
+  );
+}

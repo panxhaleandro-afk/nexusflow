@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Mail, Phone, Star, IdCard, Upload, FileText, Image } from "lucide-react";
+import { Plus, Trash2, Mail, Phone, Star, IdCard, Upload, FileText, Image, Pencil, X, Check } from "lucide-react";
 
 const roleLabels: Record<string, string> = {
   director: "Director",
@@ -34,6 +34,15 @@ const roleColors: Record<string, string> = {
 
 const isImageFile = (name: string) => /\.(jpg|jpeg|png|gif|webp)$/i.test(name);
 
+interface EditForm {
+  full_name: string;
+  email: string;
+  phone: string;
+  role: string;
+  is_primary: boolean;
+  notes: string;
+}
+
 export default function ContactPersonsTab({ clientId }: { clientId: string }) {
   const { data: contacts = [], isLoading } = useContactPersons(clientId);
   const createContact = useCreateContactPerson();
@@ -44,8 +53,11 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", role: "other", is_primary: false, notes: "" });
   const [idFile, setIdFile] = useState<File | null>(null);
   const [uploadingFor, setUploadingFor] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<EditForm>({ full_name: "", email: "", phone: "", role: "other", is_primary: false, notes: "" });
+  const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const uploadFile = async (file: File, contactId: string) => {
     const ext = file.name.split(".").pop();
@@ -69,6 +81,48 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
       setIdFile(null);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const startEdit = (c: any) => {
+    setEditingId(c.id);
+    setEditForm({
+      full_name: c.full_name || "",
+      email: c.email || "",
+      phone: c.phone || "",
+      role: c.role || "other",
+      is_primary: c.is_primary || false,
+      notes: c.notes || "",
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+  };
+
+  const saveEdit = async (contactId: string) => {
+    if (!editForm.full_name.trim()) {
+      toast({ title: "Name is required", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateContact.mutateAsync({
+        id: contactId,
+        client_id: clientId,
+        full_name: editForm.full_name.trim(),
+        email: editForm.email.trim() || null,
+        phone: editForm.phone.trim() || null,
+        role: editForm.role,
+        is_primary: editForm.is_primary,
+        notes: editForm.notes.trim() || null,
+      });
+      toast({ title: "Contact updated" });
+      setEditingId(null);
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -118,72 +172,180 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
         <p className="text-center py-8 text-muted-foreground">No contact persons yet.</p>
       ) : (
         <div className="space-y-2">
-          {contacts.map((c: any) => (
-            <Card key={c.id}>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{c.full_name}</span>
-                    {c.is_primary && <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500" />}
-                    <Badge variant="outline" className={`text-xs ${roleColors[c.role] || ""}`}>
-                      {roleLabels[c.role] || c.role}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
-                    {c.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{c.email}</span>}
-                    {c.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{c.phone}</span>}
-                  </div>
-                  {c.notes && <p className="text-xs text-muted-foreground mt-1">{c.notes}</p>}
+          {contacts.map((c: any) => {
+            const isEditing = editingId === c.id;
 
-                  {/* ID Document display */}
-                  <div className="flex items-center gap-2 mt-2">
-                    {c.id_document_path ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5 text-xs h-7"
-                        onClick={() => handleViewIdDoc(c.id_document_path)}
-                      >
-                        {isImageFile(c.id_document_path) ? <Image className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
-                        View ID
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <IdCard className="h-3 w-3" /> No ID document
-                      </span>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1 text-xs h-7"
-                      disabled={uploadingFor === c.id}
-                      onClick={() => {
-                        setUploadingFor(c.id);
-                        replaceInputRef.current?.click();
-                      }}
-                    >
-                      <Upload className="h-3 w-3" />
-                      {c.id_document_path ? "Replace" : "Upload"}
-                    </Button>
-                    <input
-                      ref={replaceInputRef}
-                      type="file"
-                      accept="image/*,.pdf"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file && uploadingFor) handleReplaceIdDoc(uploadingFor, file);
-                        e.target.value = "";
-                      }}
-                    />
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(c.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+            return (
+              <Card key={c.id}>
+                <CardContent className="p-4">
+                  {isEditing ? (
+                    /* ---- EDIT MODE ---- */
+                    <div className="space-y-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Full Name *</Label>
+                        <Input
+                          value={editForm.full_name}
+                          onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+                      <div className="grid gap-3 grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Email</Label>
+                          <Input
+                            type="email"
+                            value={editForm.email}
+                            onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                            className="h-8 text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Phone</Label>
+                          <Input
+                            value={editForm.phone}
+                            onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                            className="h-8 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid gap-3 grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Role</Label>
+                          <Select value={editForm.role} onValueChange={(v) => setEditForm((f) => ({ ...f, role: v }))}>
+                            <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {Object.entries(roleLabels).map(([k, v]) => (
+                                <SelectItem key={k} value={k}>{v}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex items-end pb-1">
+                          <label className="flex items-center gap-2 text-xs cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editForm.is_primary}
+                              onChange={(e) => setEditForm((f) => ({ ...f, is_primary: e.target.checked }))}
+                              className="rounded"
+                            />
+                            Primary contact
+                          </label>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Notes</Label>
+                        <Input
+                          value={editForm.notes}
+                          onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+                          className="h-8 text-sm"
+                        />
+                      </div>
+
+                      {/* ID Document in edit mode */}
+                      <div className="flex items-center gap-2">
+                        {c.id_document_path ? (
+                          <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7" onClick={() => handleViewIdDoc(c.id_document_path)}>
+                            {isImageFile(c.id_document_path) ? <Image className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
+                            View ID
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <IdCard className="h-3 w-3" /> No ID document
+                          </span>
+                        )}
+                        <Button
+                          variant="ghost" size="sm" className="gap-1 text-xs h-7"
+                          disabled={uploadingFor === c.id}
+                          onClick={() => replaceInputRefs.current[c.id]?.click()}
+                        >
+                          <Upload className="h-3 w-3" />
+                          {c.id_document_path ? "Replace" : "Upload"}
+                        </Button>
+                        <input
+                          ref={(el) => { replaceInputRefs.current[c.id] = el; }}
+                          type="file"
+                          accept="image/*,.pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleReplaceIdDoc(c.id, file);
+                            e.target.value = "";
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex gap-2 pt-1">
+                        <Button size="sm" className="gap-1 h-7 text-xs" onClick={() => saveEdit(c.id)} disabled={saving}>
+                          <Check className="h-3 w-3" /> {saving ? "Saving…" : "Save"}
+                        </Button>
+                        <Button size="sm" variant="outline" className="gap-1 h-7 text-xs" onClick={cancelEdit}>
+                          <X className="h-3 w-3" /> Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    /* ---- VIEW MODE ---- */
+                    <div className="flex items-center gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{c.full_name}</span>
+                          {c.is_primary && <Star className="h-3.5 w-3.5 text-yellow-500 fill-yellow-500" />}
+                          <Badge variant="outline" className={`text-xs ${roleColors[c.role] || ""}`}>
+                            {roleLabels[c.role] || c.role}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
+                          {c.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{c.email}</span>}
+                          {c.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{c.phone}</span>}
+                        </div>
+                        {c.notes && <p className="text-xs text-muted-foreground mt-1">{c.notes}</p>}
+
+                        <div className="flex items-center gap-2 mt-2">
+                          {c.id_document_path ? (
+                            <Button variant="outline" size="sm" className="gap-1.5 text-xs h-7" onClick={() => handleViewIdDoc(c.id_document_path)}>
+                              {isImageFile(c.id_document_path) ? <Image className="h-3 w-3" /> : <FileText className="h-3 w-3" />}
+                              View ID
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <IdCard className="h-3 w-3" /> No ID document
+                            </span>
+                          )}
+                          <Button
+                            variant="ghost" size="sm" className="gap-1 text-xs h-7"
+                            disabled={uploadingFor === c.id}
+                            onClick={() => replaceInputRefs.current[c.id]?.click()}
+                          >
+                            <Upload className="h-3 w-3" />
+                            {c.id_document_path ? "Replace" : "Upload"}
+                          </Button>
+                          <input
+                            ref={(el) => { replaceInputRefs.current[c.id] = el; }}
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleReplaceIdDoc(c.id, file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => startEdit(c)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(c.id)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 

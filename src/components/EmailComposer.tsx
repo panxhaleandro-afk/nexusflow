@@ -176,10 +176,10 @@ export default function EmailComposer({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Mail className="h-5 w-5" />
-            Email Composer
+            Composer un email
           </DialogTitle>
           <DialogDescription>
-            Choose a template or use the AI suggestion, then edit and send.
+            Choisissez un modèle ou utilisez la suggestion IA, puis modifiez et envoyez.
           </DialogDescription>
         </DialogHeader>
 

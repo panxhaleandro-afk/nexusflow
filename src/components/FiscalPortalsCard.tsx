@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Globe } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ExternalLink, Globe, ShieldAlert } from "lucide-react";
 import { getFiscalPortalLinks } from "@/lib/myminfinLinks";
 
 interface FiscalPortalsCardProps {

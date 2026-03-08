@@ -782,6 +782,8 @@ export type Database = {
           end_time: string | null
           hourly_rate: number | null
           id: string
+          invoiced: boolean
+          invoiced_at: string | null
           mandate_id: string | null
           start_time: string | null
           updated_at: string
@@ -797,6 +799,8 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
+          invoiced?: boolean
+          invoiced_at?: string | null
           mandate_id?: string | null
           start_time?: string | null
           updated_at?: string
@@ -812,6 +816,8 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
+          invoiced?: boolean
+          invoiced_at?: string | null
           mandate_id?: string | null
           start_time?: string | null
           updated_at?: string

@@ -200,6 +200,7 @@ export default function ClientNew() {
               </div>
             </div>
 
+            <div className="flex gap-2 pt-4">
               <Button type="submit" disabled={createClient.isPending}>
                 {createClient.isPending ? "Creating…" : "Create client"}
               </Button>

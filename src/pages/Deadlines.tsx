@@ -453,7 +453,7 @@ export default function Deadlines() {
         </TabsContent>
 
         <TabsContent value="calendar" className="mt-4">
-          <CalendarView deadlines={deadlines} onToggleComplete={handleToggleComplete} />
+          <CalendarView deadlines={filtered} onToggleComplete={handleToggleComplete} />
         </TabsContent>
       </Tabs>
 

@@ -232,7 +232,7 @@ export default function EmailComposer({
 
           {translating && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Traduction en cours…
             </div>
           )}
 

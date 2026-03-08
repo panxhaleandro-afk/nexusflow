@@ -11,8 +11,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -350,11 +351,16 @@ export default function Deadlines() {
   const deleteDeadline = useDeleteDeadline();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [activeClientsOnly, setActiveClientsOnly] = useState(true);
 
-  const filtered = statusFilter === "all"
-    ? deadlines
-    : deadlines.filter((d: any) => d.status === statusFilter);
+  const filtered = deadlines.filter((d: any) => {
+    if (statusFilter !== "all" && d.status !== statusFilter) return false;
+    if (categoryFilter !== "all" && d.category !== categoryFilter) return false;
+    if (activeClientsOnly && d.client_id && d.clients?.status && d.clients.status !== "active") return false;
+    return true;
+  });
 
   const handleToggleComplete = async (d: any) => {
     const newStatus = d.status === "completed" ? "pending" : "completed";
@@ -399,18 +405,35 @@ export default function Deadlines() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3 flex-wrap">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="in_progress">In Progress</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
           </SelectContent>
         </Select>
+
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {Constants.public.Enums.deadline_category.map((c) => (
+              <SelectItem key={c} value={c}>{categoryLabels[c]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-2 ml-2">
+          <Switch checked={activeClientsOnly} onCheckedChange={setActiveClientsOnly} id="active-only" />
+          <Label htmlFor="active-only" className="text-sm cursor-pointer">Active clients only</Label>
+        </div>
       </div>
 
       <Tabs defaultValue="list">
@@ -430,7 +453,7 @@ export default function Deadlines() {
         </TabsContent>
 
         <TabsContent value="calendar" className="mt-4">
-          <CalendarView deadlines={deadlines} onToggleComplete={handleToggleComplete} />
+          <CalendarView deadlines={filtered} onToggleComplete={handleToggleComplete} />
         </TabsContent>
       </Tabs>
 

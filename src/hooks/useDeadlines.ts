@@ -12,7 +12,7 @@ export function useDeadlines() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("deadlines")
-        .select("*, clients(company_name)")
+        .select("*, clients(company_name, status)")
         .order("due_date");
       if (error) throw error;
       return data;

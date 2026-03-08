@@ -363,11 +363,15 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed }
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
                     <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
+                    <Badge variant="outline" className="text-xs">{statusLabels[d.status as DeadlineStatus]}</Badge>
                     <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
                       {d.priority}
                     </span>
                     {d.clients?.company_name && (
                       <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
+                    )}
+                    {(d as any).filing_reference && (
+                      <span className="text-xs text-muted-foreground">• Ref: {(d as any).filing_reference}</span>
                     )}
                     {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                   </div>

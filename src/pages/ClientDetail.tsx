@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus } from "lucide-react";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
+import ComplianceTab from "@/components/ComplianceTab";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];

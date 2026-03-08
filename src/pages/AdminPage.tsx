@@ -1,0 +1,93 @@
+import { useAdminUsers, useAssignRole } from "@/hooks/useAdminUsers";
+import { useUserRole } from "@/hooks/useUserRole";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import { Shield } from "lucide-react";
+
+export default function AdminPage() {
+  const { data: role } = useUserRole();
+  const { data: users = [], isLoading } = useAdminUsers();
+  const assignRole = useAssignRole();
+  const { toast } = useToast();
+
+  if (role !== "admin") {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <p className="text-muted-foreground">Access denied. Admin role required.</p>
+      </div>
+    );
+  }
+
+  const handleRoleChange = async (userId: string, newRole: string) => {
+    try {
+      await assignRole.mutateAsync({ userId, role: newRole });
+      toast({ title: "Role updated" });
+    } catch (err: any) {
+      toast({ title: "Failed to update role", description: err.message, variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
+          <Shield className="h-6 w-6" />
+          Administration
+        </h1>
+        <p className="text-sm text-muted-foreground">Manage user roles and access control</p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">User Management</CardTitle>
+          <CardDescription>Assign roles to control access levels across the platform</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Joined</TableHead>
+                  <TableHead>Role</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {users.map((u: any) => (
+                  <TableRow key={u.id}>
+                    <TableCell className="font-medium">{u.email}</TableCell>
+                    <TableCell className="text-muted-foreground text-sm">
+                      {new Date(u.created_at).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell>
+                      <Select value={u.role} onValueChange={(v) => handleRoleChange(u.id, v)}>
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="admin">
+                            <Badge variant="default" className="font-normal">Admin</Badge>
+                          </SelectItem>
+                          <SelectItem value="user">
+                            <Badge variant="secondary" className="font-normal">User</Badge>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

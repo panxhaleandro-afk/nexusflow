@@ -407,6 +407,7 @@ export type Database = {
           created_by: string
           description: string | null
           due_date: string
+          file_path: string | null
           id: string
           priority: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval: string | null
@@ -423,6 +424,7 @@ export type Database = {
           created_by: string
           description?: string | null
           due_date: string
+          file_path?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
@@ -439,6 +441,7 @@ export type Database = {
           created_by?: string
           description?: string | null
           due_date?: string
+          file_path?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null

@@ -27,10 +27,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle } from "lucide-react";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
 type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];
@@ -207,6 +209,42 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
   onDelete: (id: string) => void;
 }) {
   const today = startOfDay(new Date());
+  const { user } = useAuth();
+  const updateDeadline = useUpdateDeadline();
+  const { toast } = useToast();
+
+  const handleFileUpload = async (deadlineId: string, file: File) => {
+    if (!user) return;
+    if (file.type !== "application/pdf") {
+      toast({ title: "Only PDF files are allowed", variant: "destructive" });
+      return;
+    }
+    const path = `${user.id}/${deadlineId}/${file.name}`;
+    const { error: uploadError } = await supabase.storage
+      .from("deadline-documents")
+      .upload(path, file, { upsert: true });
+    if (uploadError) {
+      toast({ title: "Upload failed", description: uploadError.message, variant: "destructive" });
+      return;
+    }
+    try {
+      await updateDeadline.mutateAsync({ id: deadlineId, file_path: path });
+      toast({ title: "PDF attached" });
+    } catch {
+      toast({ title: "Failed to save attachment", variant: "destructive" });
+    }
+  };
+
+  const handleDownload = async (filePath: string) => {
+    const { data, error } = await supabase.storage
+      .from("deadline-documents")
+      .createSignedUrl(filePath, 60);
+    if (error || !data?.signedUrl) {
+      toast({ title: "Could not generate download link", variant: "destructive" });
+      return;
+    }
+    window.open(data.signedUrl, "_blank");
+  };
 
   return (
     <div className="space-y-2">
@@ -224,6 +262,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
                 <button
                   onClick={() => onToggleComplete(d)}
                   className="shrink-0"
+                  title={d.status === "completed" ? "Reopen" : "Mark as done"}
                 >
                   <StatusIcon className={cn(
                     "h-5 w-5",
@@ -244,6 +283,50 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete }: {
                     {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
                   </div>
                 </div>
+
+                {/* PDF attachment */}
+                {d.file_path ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-primary"
+                    title="View attached PDF"
+                    onClick={() => handleDownload(d.file_path)}
+                  >
+                    <FileText className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground"
+                    title="Attach PDF"
+                    onClick={() => {
+                      const input = document.createElement("input");
+                      input.type = "file";
+                      input.accept = "application/pdf";
+                      input.onchange = (e) => {
+                        const file = (e.target as HTMLInputElement).files?.[0];
+                        if (file) handleFileUpload(d.id, file);
+                      };
+                      input.click();
+                    }}
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </Button>
+                )}
+
+                {/* Mark done button */}
+                <Button
+                  variant={d.status === "completed" ? "secondary" : "outline"}
+                  size="sm"
+                  className="shrink-0 text-xs gap-1"
+                  onClick={() => onToggleComplete(d)}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {d.status === "completed" ? "Reopen" : "Done"}
+                </Button>
+
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">

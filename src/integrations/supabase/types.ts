@@ -758,6 +758,59 @@ export type Database = {
         }
         Relationships: []
       }
+      expenses: {
+        Row: {
+          amount: number
+          category: string
+          client_id: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          document_name: string | null
+          document_path: string | null
+          expense_date: string
+          id: string
+          updated_at: string
+          vat_amount: number | null
+        }
+        Insert: {
+          amount?: number
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          document_name?: string | null
+          document_path?: string | null
+          expense_date?: string
+          id?: string
+          updated_at?: string
+          vat_amount?: number | null
+        }
+        Update: {
+          amount?: number
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          document_name?: string | null
+          document_path?: string | null
+          expense_date?: string
+          id?: string
+          updated_at?: string
+          vat_amount?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gdpr_data_requests: {
         Row: {
           client_id: string

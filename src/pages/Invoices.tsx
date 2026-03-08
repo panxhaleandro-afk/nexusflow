@@ -27,6 +27,9 @@ import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
+import ExpensesTab from "@/components/ExpensesTab";
+import { useExpenses } from "@/hooks/useExpenses";
+import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
@@ -64,6 +67,7 @@ function generateInvoiceNumber() {
 export default function Invoices() {
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
+  const { data: expenses = [] } = useExpenses();
   const { data: clients = [] } = useClients();
   const { data: companyProfile } = useCompanyProfile();
   const createInvoice = useCreateInvoice();
@@ -294,6 +298,9 @@ export default function Invoices() {
       <Tabs defaultValue="invoices">
         <TabsList>
           <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="expenses" className="gap-1">
+            <Wallet className="h-4 w-4" /> Dépenses
+          </TabsTrigger>
           <TabsTrigger value="analytics" className="gap-1">
             <BarChart3 className="h-4 w-4" /> Analyse
           </TabsTrigger>
@@ -384,8 +391,12 @@ export default function Invoices() {
           )}
         </TabsContent>
 
+        <TabsContent value="expenses" className="mt-4">
+          <ExpensesTab />
+        </TabsContent>
+
         <TabsContent value="analytics" className="mt-4">
-          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} />
+          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
         </TabsContent>
       </Tabs>
 

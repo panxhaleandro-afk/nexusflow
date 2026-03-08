@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.extract-client-info]
 verify_jwt = false
+
+[functions.financial-advisor]
+verify_jwt = false

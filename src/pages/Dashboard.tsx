@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
+import { useInvoices } from "@/hooks/useInvoices";
+import { useExpenses } from "@/hooks/useExpenses";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers } from "lucide-react";
+import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3 } from "lucide-react";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
 import { useNavigate } from "react-router-dom";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
@@ -44,6 +46,8 @@ const categoryLabels: Record<string, string> = {
 export default function Dashboard() {
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
+  const { data: invoices = [] } = useInvoices();
+  const { data: expenses = [] } = useExpenses();
   const navigate = useNavigate();
 
   const totalClients = clients.length;
@@ -57,6 +61,17 @@ export default function Dashboard() {
   ).length;
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);
+
+  // Financial KPIs
+  const financialKpis = useMemo(() => {
+    const paidInvoices = (invoices as any[]).filter((i) => i.status === "paid");
+    const allNonCancelled = (invoices as any[]).filter((i) => i.status !== "cancelled");
+    const totalRevenue = paidInvoices.reduce((s: number, i: any) => s + Number(i.total), 0);
+    const totalInvoiced = allNonCancelled.reduce((s: number, i: any) => s + Number(i.total), 0);
+    const totalExpenses = (expenses as any[]).reduce((s: number, e: any) => s + Number(e.amount), 0);
+    const recoveryRate = totalInvoiced > 0 ? (totalRevenue / totalInvoiced) * 100 : 0;
+    return { totalRevenue, totalExpenses, netResult: totalRevenue - totalExpenses, recoveryRate };
+  }, [invoices, expenses]);
 
   // Group upcoming (non-completed) deadlines by obligation type name
   const groupedByObligation = useMemo(() => {
@@ -132,6 +147,52 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-destructive">{overdueCount}</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Financial KPIs */}
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card className="border-primary/20">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Chiffre d'affaires</CardTitle>
+            <TrendingUp className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">€{financialKpis.totalRevenue.toFixed(0)}</p>
+            <p className="text-xs text-muted-foreground mt-1">Factures payées</p>
+          </CardContent>
+        </Card>
+        <Card className="border-primary/20">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Dépenses</CardTitle>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">€{financialKpis.totalExpenses.toFixed(0)}</p>
+            <p className="text-xs text-muted-foreground mt-1">Total charges</p>
+          </CardContent>
+        </Card>
+        <Card className="border-primary/20">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Résultat net</CardTitle>
+            <BarChart3 className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className={`text-3xl font-bold ${financialKpis.netResult >= 0 ? "text-green-600" : "text-destructive"}`}>
+              €{financialKpis.netResult.toFixed(0)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">CA − Dépenses</p>
+          </CardContent>
+        </Card>
+        <Card className="border-primary/20">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Recouvrement</CardTitle>
+            <Receipt className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{financialKpis.recoveryRate.toFixed(1)}%</p>
+            <p className="text-xs text-muted-foreground mt-1">Payé / Facturé</p>
           </CardContent>
         </Card>
       </div>

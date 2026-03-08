@@ -14,16 +14,312 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      client_compliance: {
+        Row: {
+          aml_risk: Database["public"]["Enums"]["aml_risk"]
+          client_id: string
+          created_at: string
+          created_by: string
+          gdpr_consent: boolean | null
+          gdpr_consent_date: string | null
+          id: string
+          kyc_status: Database["public"]["Enums"]["kyc_status"]
+          kyc_verified_date: string | null
+          notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          aml_risk?: Database["public"]["Enums"]["aml_risk"]
+          client_id: string
+          created_at?: string
+          created_by: string
+          gdpr_consent?: boolean | null
+          gdpr_consent_date?: string | null
+          id?: string
+          kyc_status?: Database["public"]["Enums"]["kyc_status"]
+          kyc_verified_date?: string | null
+          notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          aml_risk?: Database["public"]["Enums"]["aml_risk"]
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          gdpr_consent?: boolean | null
+          gdpr_consent_date?: string | null
+          id?: string
+          kyc_status?: Database["public"]["Enums"]["kyc_status"]
+          kyc_verified_date?: string | null
+          notes?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_compliance_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_mandates: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          end_date: string | null
+          id: string
+          mandate_type: Database["public"]["Enums"]["mandate_type"]
+          notes: string | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["mandate_status"]
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          end_date?: string | null
+          id?: string
+          mandate_type: Database["public"]["Enums"]["mandate_type"]
+          notes?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["mandate_status"]
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          end_date?: string | null
+          id?: string
+          mandate_type?: Database["public"]["Enums"]["mandate_type"]
+          notes?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["mandate_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_mandates_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_notes: {
+        Row: {
+          client_id: string
+          content: string
+          created_at: string
+          created_by: string
+          id: string
+        }
+        Insert: {
+          client_id: string
+          content: string
+          created_at?: string
+          created_by: string
+          id?: string
+        }
+        Update: {
+          client_id?: string
+          content?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_tags: {
+        Row: {
+          client_id: string
+          tag_id: string
+        }
+        Insert: {
+          client_id: string
+          tag_id: string
+        }
+        Update: {
+          client_id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_tags_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          address: string | null
+          city: string | null
+          company_name: string
+          contact_person: string | null
+          country: string | null
+          created_at: string
+          created_by: string
+          email: string | null
+          id: string
+          phone: string | null
+          postal_code: string | null
+          status: string
+          updated_at: string
+          vat_number: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          company_name: string
+          contact_person?: string | null
+          country?: string | null
+          created_at?: string
+          created_by: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          postal_code?: string | null
+          status?: string
+          updated_at?: string
+          vat_number?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          company_name?: string
+          contact_person?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          postal_code?: string | null
+          status?: string
+          updated_at?: string
+          vat_number?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tags: {
+        Row: {
+          color: string | null
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      aml_risk: "low" | "medium" | "high"
+      app_role: "admin" | "user"
+      kyc_status: "not_started" | "in_progress" | "verified" | "expired"
+      mandate_status: "active" | "inactive" | "pending"
+      mandate_type:
+        | "vat_returns"
+        | "income_tax"
+        | "corporate_tax"
+        | "annual_accounts"
+        | "payroll"
+        | "bookkeeping"
+        | "advisory"
+        | "other"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +446,21 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      aml_risk: ["low", "medium", "high"],
+      app_role: ["admin", "user"],
+      kyc_status: ["not_started", "in_progress", "verified", "expired"],
+      mandate_status: ["active", "inactive", "pending"],
+      mandate_type: [
+        "vat_returns",
+        "income_tax",
+        "corporate_tax",
+        "annual_accounts",
+        "payroll",
+        "bookkeeping",
+        "advisory",
+        "other",
+      ],
+    },
   },
 } as const

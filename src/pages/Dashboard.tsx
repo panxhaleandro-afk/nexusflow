@@ -1,11 +1,12 @@
+import { useMemo } from "react";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake } from "lucide-react";
+import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { format, isBefore, startOfDay, addDays, differenceInYears, setYear, getMonth, getDate } from "date-fns";
+import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
@@ -28,6 +29,17 @@ function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
     .sort((a, b) => a.nextBirthday.getTime() - b.nextBirthday.getTime());
 }
 
+const categoryLabels: Record<string, string> = {
+  vat_return: "VAT Return",
+  income_tax: "Income Tax",
+  corporate_tax: "Corporate Tax",
+  annual_accounts: "Annual Accounts",
+  payroll: "Payroll",
+  social_contributions: "Social Contributions",
+  advance_payment: "Advance Payment",
+  other: "Other",
+};
+
 export default function Dashboard() {
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
@@ -44,6 +56,28 @@ export default function Dashboard() {
   ).length;
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);
+
+  // Group upcoming (non-completed) deadlines by obligation type name
+  const groupedByObligation = useMemo(() => {
+    const pending = deadlines.filter(
+      (d: any) => d.status !== "completed" && !isBefore(addDays(today, 60), parseLocalDate(d.due_date))
+        && !isBefore(parseLocalDate(d.due_date), addDays(today, -1))
+    );
+    const groups: Record<string, { label: string; category: string; deadlines: any[] }> = {};
+    for (const d of pending as any[]) {
+      const key = d.obligation_type_id || `cat_${d.category}`;
+      if (!groups[key]) {
+        const label = d.obligation_types?.name || categoryLabels[d.category] || d.category;
+        groups[key] = { label, category: d.category, deadlines: [] };
+      }
+      groups[key].deadlines.push(d);
+    }
+    return Object.values(groups).sort((a, b) => {
+      const aNext = a.deadlines[0]?.due_date || "";
+      const bNext = b.deadlines[0]?.due_date || "";
+      return aNext.localeCompare(bNext);
+    });
+  }, [deadlines, today]);
 
   return (
     <div className="space-y-6">
@@ -100,6 +134,64 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Deadlines grouped by obligation type */}
+      {groupedByObligation.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Layers className="h-4 w-4" /> Deadlines by Obligation Type
+              <Badge variant="secondary" className="ml-auto text-xs font-normal">Next 60 days</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {groupedByObligation.map((group) => (
+              <div key={group.label}>
+                <div className="flex items-center gap-2 mb-2">
+                  <h3 className="text-sm font-semibold">{group.label}</h3>
+                  <Badge variant="outline" className="text-xs">{group.deadlines.length}</Badge>
+                </div>
+                <div className="space-y-1.5">
+                  {group.deadlines.slice(0, 5).map((d: any) => {
+                    const dueDate = parseLocalDate(d.due_date);
+                    const isOverdue = isBefore(dueDate, today);
+                    return (
+                      <div
+                        key={d.id}
+                        className="flex items-center justify-between rounded-md border p-2.5 text-sm cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => navigate("/deadlines")}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium">{d.title}</span>
+                          {d.clients?.company_name && (
+                            <span className="text-muted-foreground ml-2">— {d.clients.company_name}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 ml-2">
+                          <Badge
+                            variant={isOverdue ? "destructive" : "outline"}
+                            className="text-xs"
+                          >
+                            {format(dueDate, "dd MMM")}
+                          </Badge>
+                          <Badge variant="secondary" className="text-xs capitalize">
+                            {d.status.replace("_", " ")}
+                          </Badge>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {group.deadlines.length > 5 && (
+                    <p className="text-xs text-muted-foreground pl-2">
+                      +{group.deadlines.length - 5} more
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {upcomingBirthdays.length > 0 && (
         <Card>

@@ -1,0 +1,176 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Tables, TablesInsert } from "@/integrations/supabase/types";
+
+export type Client = Tables<"clients">;
+
+export function useClients() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["clients"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("*")
+        .order("company_name");
+      if (error) throw error;
+      return data as Client[];
+    },
+    enabled: !!user,
+  });
+}
+
+export function useClient(id: string | undefined) {
+  return useQuery({
+    queryKey: ["clients", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("*")
+        .eq("id", id!)
+        .single();
+      if (error) throw error;
+      return data as Client;
+    },
+    enabled: !!id,
+  });
+}
+
+export function useClientMandates(clientId: string | undefined) {
+  return useQuery({
+    queryKey: ["client_mandates", clientId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_mandates")
+        .select("*")
+        .eq("client_id", clientId!)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clientId,
+  });
+}
+
+export function useClientCompliance(clientId: string | undefined) {
+  return useQuery({
+    queryKey: ["client_compliance", clientId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_compliance")
+        .select("*")
+        .eq("client_id", clientId!)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clientId,
+  });
+}
+
+export function useClientNotes(clientId: string | undefined) {
+  return useQuery({
+    queryKey: ["client_notes", clientId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_notes")
+        .select("*")
+        .eq("client_id", clientId!)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!clientId,
+  });
+}
+
+export function useCreateClient() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (client: Omit<TablesInsert<"clients">, "created_by">) => {
+      const { data, error } = await supabase
+        .from("clients")
+        .insert({ ...client, created_by: user!.id })
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+  });
+}
+
+export function useUpdateClient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string } & Partial<TablesInsert<"clients">>) => {
+      const { data, error } = await supabase
+        .from("clients")
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      queryClient.invalidateQueries({ queryKey: ["clients", data.id] });
+    },
+  });
+}
+
+export function useDeleteClient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("clients").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+  });
+}
+
+export function useAddNote() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async ({ clientId, content }: { clientId: string; content: string }) => {
+      const { error } = await supabase
+        .from("client_notes")
+        .insert({ client_id: clientId, content, created_by: user!.id });
+      if (error) throw error;
+    },
+    onSuccess: (_, vars) => queryClient.invalidateQueries({ queryKey: ["client_notes", vars.clientId] }),
+  });
+}
+
+export function useAddMandate() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (mandate: Omit<TablesInsert<"client_mandates">, "created_by">) => {
+      const { error } = await supabase
+        .from("client_mandates")
+        .insert({ ...mandate, created_by: user!.id });
+      if (error) throw error;
+    },
+    onSuccess: (_, vars) => queryClient.invalidateQueries({ queryKey: ["client_mandates", vars.client_id] }),
+  });
+}
+
+export function useUpsertCompliance() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (compliance: Omit<TablesInsert<"client_compliance">, "created_by">) => {
+      const { error } = await supabase
+        .from("client_compliance")
+        .upsert({ ...compliance, created_by: user!.id }, { onConflict: "client_id" });
+      if (error) throw error;
+    },
+    onSuccess: (_, vars) => queryClient.invalidateQueries({ queryKey: ["client_compliance", vars.client_id] }),
+  });
+}

@@ -14,18 +14,161 @@ export type Database = {
   }
   public: {
     Tables: {
+      aml_assessments: {
+        Row: {
+          assessment_date: string
+          assessor_notes: string | null
+          business_activity: string | null
+          cash_intensive: boolean | null
+          client_id: string
+          complex_structure: boolean | null
+          created_at: string
+          created_by: string
+          high_risk_country: boolean | null
+          id: string
+          overall_risk: string
+          pep_status: boolean | null
+          source_of_funds: string | null
+          updated_at: string
+        }
+        Insert: {
+          assessment_date?: string
+          assessor_notes?: string | null
+          business_activity?: string | null
+          cash_intensive?: boolean | null
+          client_id: string
+          complex_structure?: boolean | null
+          created_at?: string
+          created_by: string
+          high_risk_country?: boolean | null
+          id?: string
+          overall_risk?: string
+          pep_status?: boolean | null
+          source_of_funds?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assessment_date?: string
+          assessor_notes?: string | null
+          business_activity?: string | null
+          cash_intensive?: boolean | null
+          client_id?: string
+          complex_structure?: boolean | null
+          created_at?: string
+          created_by?: string
+          high_risk_country?: boolean | null
+          id?: string
+          overall_risk?: string
+          pep_status?: boolean | null
+          source_of_funds?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aml_assessments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          record_id: string | null
+          table_name: string | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          record_id?: string | null
+          table_name?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          record_id?: string | null
+          table_name?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      client_acceptance: {
+        Row: {
+          client_id: string
+          conditions: string | null
+          created_at: string
+          created_by: string
+          id: string
+          rejection_reason: string | null
+          review_date: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          conditions?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          rejection_reason?: string | null
+          review_date?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          conditions?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          rejection_reason?: string | null
+          review_date?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_acceptance_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_compliance: {
         Row: {
           aml_risk: Database["public"]["Enums"]["aml_risk"]
           client_id: string
           created_at: string
           created_by: string
+          data_retention_reviewed: boolean | null
           gdpr_consent: boolean | null
           gdpr_consent_date: string | null
           id: string
           kyc_status: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date: string | null
+          next_review_date: string | null
           notes: string | null
+          pep_status: boolean | null
+          privacy_notice_date: string | null
+          privacy_notice_sent: boolean | null
+          retention_expiry_date: string | null
+          source_of_funds: string | null
           updated_at: string
         }
         Insert: {
@@ -33,12 +176,19 @@ export type Database = {
           client_id: string
           created_at?: string
           created_by: string
+          data_retention_reviewed?: boolean | null
           gdpr_consent?: boolean | null
           gdpr_consent_date?: string | null
           id?: string
           kyc_status?: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date?: string | null
+          next_review_date?: string | null
           notes?: string | null
+          pep_status?: boolean | null
+          privacy_notice_date?: string | null
+          privacy_notice_sent?: boolean | null
+          retention_expiry_date?: string | null
+          source_of_funds?: string | null
           updated_at?: string
         }
         Update: {
@@ -46,12 +196,19 @@ export type Database = {
           client_id?: string
           created_at?: string
           created_by?: string
+          data_retention_reviewed?: boolean | null
           gdpr_consent?: boolean | null
           gdpr_consent_date?: string | null
           id?: string
           kyc_status?: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date?: string | null
+          next_review_date?: string | null
           notes?: string | null
+          pep_status?: boolean | null
+          privacy_notice_date?: string | null
+          privacy_notice_sent?: boolean | null
+          retention_expiry_date?: string | null
+          source_of_funds?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -300,6 +457,103 @@ export type Database = {
           },
         ]
       }
+      gdpr_data_requests: {
+        Row: {
+          client_id: string
+          completion_date: string | null
+          created_at: string
+          created_by: string
+          id: string
+          notes: string | null
+          request_date: string
+          request_type: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          completion_date?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          notes?: string | null
+          request_date?: string
+          request_type: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          completion_date?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          notes?: string | null
+          request_date?: string
+          request_type?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gdpr_data_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kyc_documents: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          document_type: string
+          expiry_date: string | null
+          file_path: string | null
+          id: string
+          notes: string | null
+          reference: string | null
+          updated_at: string
+          upload_date: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          document_type: string
+          expiry_date?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string | null
+          reference?: string | null
+          updated_at?: string
+          upload_date?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          document_type?: string
+          expiry_date?: string | null
+          file_path?: string | null
+          id?: string
+          notes?: string | null
+          reference?: string | null
+          updated_at?: string
+          upload_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kyc_documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -410,6 +664,56 @@ export type Database = {
             columns: ["mandate_id"]
             isOneToOne: false
             referencedRelation: "client_mandates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ubo_records: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          date_of_birth: string | null
+          full_name: string
+          id: string
+          nationality: string | null
+          notes: string | null
+          ownership_percentage: number | null
+          updated_at: string
+          verification_status: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          date_of_birth?: string | null
+          full_name: string
+          id?: string
+          nationality?: string | null
+          notes?: string | null
+          ownership_percentage?: number | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          date_of_birth?: string | null
+          full_name?: string
+          id?: string
+          nationality?: string | null
+          notes?: string | null
+          ownership_percentage?: number | null
+          updated_at?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ubo_records_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]

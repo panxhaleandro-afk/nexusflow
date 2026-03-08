@@ -238,7 +238,7 @@ export default function EmailComposer({
 
           {/* Recipient */}
           <div className="space-y-2">
-            <Label>To</Label>
+            <Label>Destinataire</Label>
             <Input value={recipientEmail} disabled className="font-mono text-sm" />
           </div>
 

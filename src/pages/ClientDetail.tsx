@@ -191,62 +191,81 @@ export default function ClientDetail() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Contact Information</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Building2 className="h-4 w-4 text-muted-foreground" />
-                <span>{client.contact_person || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>{client.email || "—"}</span>
-              </div>
-               <div className="flex items-center gap-2 text-sm">
-                <Phone className="h-4 w-4 text-muted-foreground" />
-                <span>{client.phone || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <span>{[client.address, client.postal_code, client.city, client.country].filter(Boolean).join(", ") || "—"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Cake className="h-4 w-4 text-muted-foreground" />
-                <span>{(client as any).date_of_birth ? new Date((client as any).date_of_birth).toLocaleDateString() : "—"}</span>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Contact Information */}
+            <Card>
+              <CardHeader><CardTitle className="text-base">Contact Information</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Contact:</span>
+                  <span>{client.contact_person || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{client.email || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{client.phone || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span>{[client.address, client.postal_code, client.city, client.country].filter(Boolean).join(", ") || "—"}</span>
+                </div>
+                {(client as any).date_of_birth && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Cake className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span>{new Date((client as any).date_of_birth).toLocaleDateString()}</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader><CardTitle className="text-base">Business & Tax Details</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <div className="text-sm">
-                <span className="text-muted-foreground">Company number (KBO):</span>{" "}
-                <span>{(client as any).company_number || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">NACE codes:</span>{" "}
-                <span>{(client as any).nace_codes?.length ? (client as any).nace_codes.join(", ") : "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">Tax regime:</span>{" "}
-                <span>{(client as any).tax_regime || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">Intervat access:</span>{" "}
-                <span>{(client as any).intervat_access || "—"}</span>
-              </div>
-              <div className="text-sm">
-                <span className="text-muted-foreground">MyMinfin access:</span>{" "}
-                <span>{(client as any).myminfin_access || "—"}</span>
-              </div>
-            </CardContent>
-          </Card>
+            {/* Tax & Fiscal */}
+            <Card>
+              <CardHeader><CardTitle className="text-base">Tax & Fiscal</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">VAT:</span>
+                  <span className="font-mono">{client.vat_number || "—"}</span>
+                </div>
+                {isBusiness && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">KBO:</span>
+                    <span className="font-mono">{(client as any).company_number || "—"}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">NACE:</span>
+                  <span>{(client as any).nace_codes?.length ? (client as any).nace_codes.join(", ") : "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Regime:</span>
+                  <span>{(client as any).tax_regime || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Intervat:</span>
+                  <span>{(client as any).intervat_access || "—"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">MyMinfin:</span>
+                  <span>{(client as any).myminfin_access || "—"}</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           {linkedClient && (
             <Card>
               <CardHeader><CardTitle className="text-base">Linked {(linkedClient as any).client_type === "business" ? "Business" : "Person"}: {linkedClient.company_name}</CardTitle></CardHeader>
-              <CardContent className="grid gap-4 md:grid-cols-2">
+              <CardContent className="grid gap-4 md:grid-cols-3">
                 <div className="flex items-center gap-2 text-sm">
                   <Mail className="h-4 w-4 text-muted-foreground" />
                   <span>{linkedClient.email || "—"}</span>
@@ -255,6 +274,12 @@ export default function ClientDetail() {
                   <Phone className="h-4 w-4 text-muted-foreground" />
                   <span>{linkedClient.phone || "—"}</span>
                 </div>
+                {(linkedClient as any).vat_number && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Hash className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-mono">{(linkedClient as any).vat_number}</span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}

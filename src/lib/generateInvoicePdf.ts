@@ -46,6 +46,8 @@ interface InvoiceData {
     city: string | null;
   } | null;
   invoice_lines: InvoiceLine[];
+  /** Custom document title, defaults to "FACTURE" */
+  document_title?: string;
 }
 
 // --- Color helpers ---

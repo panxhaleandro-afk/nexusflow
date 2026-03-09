@@ -68,6 +68,7 @@ export default function Invoices() {
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
+  const getNextInvoiceNumber = useNextInvoiceNumber();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);

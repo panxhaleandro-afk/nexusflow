@@ -3,6 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
+import * as pdfjsLib from "pdfjs-dist";
+
+// Use the bundled worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  "pdfjs-dist/build/pdf.worker.min.mjs",
+  import.meta.url
+).toString();
 
 interface InvoicePreviewDialogProps {
   open: boolean;
@@ -25,11 +32,30 @@ async function fetchLogoBase64(logoUrl: string): Promise<string | null> {
   }
 }
 
+async function renderPdfToImages(blob: Blob): Promise<string[]> {
+  const arrayBuffer = await blob.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const images: string[] = [];
+  
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const scale = 2;
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext("2d")!;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    images.push(canvas.toDataURL("image/png"));
+  }
+  
+  return images;
+}
+
 export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, companyProfile }: InvoicePreviewDialogProps) {
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [pageImages, setPageImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [invoiceData, setInvoiceData] = useState<any>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open || !invoiceId) return;
@@ -37,7 +63,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
     let cancelled = false;
     const loadPreview = async () => {
       setLoading(true);
-      setPdfUrl(null);
+      setPageImages([]);
       try {
         const { supabase } = await import("@/integrations/supabase/client");
         const { data, error } = await supabase
@@ -54,8 +80,8 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
 
         const blob = await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 }, { returnBlob: true });
         if (!cancelled && blob) {
-          const url = URL.createObjectURL(blob as Blob);
-          setPdfUrl(url);
+          const images = await renderPdfToImages(blob as Blob);
+          if (!cancelled) setPageImages(images);
         }
       } catch (err) {
         console.error("Preview error:", err);
@@ -70,8 +96,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-      setPdfUrl(null);
+      setPageImages([]);
       setInvoiceData(null);
     }
     onOpenChange(isOpen);
@@ -92,13 +117,22 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
             <Download className="h-4 w-4" /> Télécharger PDF
           </Button>
         </DialogHeader>
-        <div ref={containerRef} className="flex-1 min-h-0 rounded-md border overflow-hidden bg-muted">
+        <div className="flex-1 min-h-0 rounded-md border overflow-auto bg-muted p-4">
           {loading ? (
             <div className="flex items-center justify-center h-full">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : pdfUrl ? (
-            <embed src={pdfUrl} type="application/pdf" className="w-full h-full" />
+          ) : pageImages.length > 0 ? (
+            <div className="flex flex-col items-center gap-4">
+              {pageImages.map((src, i) => (
+                <img
+                  key={i}
+                  src={src}
+                  alt={`Page ${i + 1}`}
+                  className="w-full max-w-[700px] shadow-lg rounded-sm bg-white"
+                />
+              ))}
+            </div>
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
               Impossible de charger l'aperçu

@@ -488,7 +488,12 @@ export default function Invoices() {
                         <Badge variant="outline" className="bg-red-50 text-red-700 text-xs">{cn.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium text-destructive">-{formatCurrency(Number(cn.total))}</TableCell>
-                    </TableRow>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportCreditNotePdf(cn)} title="Télécharger PDF">
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                     </TableRow>
                   ))}
                 </TableBody>
               </Table>

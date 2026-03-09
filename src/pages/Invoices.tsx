@@ -59,12 +59,6 @@ function formatCurrency(amount: number) {
   return `€${amount.toFixed(2)}`;
 }
 
-function generateInvoiceNumber() {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `INV-${year}-${rand}`;
-}
-
 export default function Invoices() {
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();

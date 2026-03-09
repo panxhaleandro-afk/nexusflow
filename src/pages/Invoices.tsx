@@ -456,6 +456,12 @@ export default function Invoices() {
       </Dialog>
 
       <ManualInvoiceDialog open={manualDialogOpen} onOpenChange={setManualDialogOpen} />
+      <InvoicePreviewDialog
+        open={!!previewInvoiceId}
+        onOpenChange={(open) => { if (!open) setPreviewInvoiceId(null); }}
+        invoiceId={previewInvoiceId}
+        companyProfile={companyProfile}
+      />
     </div>
   );
 }

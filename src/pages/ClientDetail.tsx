@@ -268,6 +268,11 @@ export default function ClientDetail() {
                   <span className="text-muted-foreground">MyMinfin:</span>
                   <span>{(client as any).myminfin_access || "—"}</span>
                 </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">Délai paiement:</span>
+                  <span>{(client as any).payment_delay_days ?? 30} jours</span>
+                </div>
               </CardContent>
             </Card>
           </div>

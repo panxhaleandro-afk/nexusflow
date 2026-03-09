@@ -406,6 +406,7 @@ export type Database = {
           linked_client_id: string | null
           myminfin_access: string | null
           nace_codes: string[] | null
+          payment_delay_days: number | null
           peppol_endpoint_id: string | null
           phone: string | null
           postal_code: string | null
@@ -432,6 +433,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          payment_delay_days?: number | null
           peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null
@@ -458,6 +460,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          payment_delay_days?: number | null
           peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null

@@ -215,9 +215,18 @@ export default function Invoices() {
         line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
       }));
 
+      // Calculate due_date from client's payment_delay_days
+      const selectedClient = (clients as any[]).find((c: any) => c.id === selectedClientId);
+      const delayDays = (selectedClient as any)?.payment_delay_days ?? 30;
+      const issueDate = new Date();
+      const dueDate = new Date(issueDate);
+      dueDate.setDate(dueDate.getDate() + delayDays);
+
       await createInvoice.mutateAsync({
         client_id: selectedClientId,
         invoice_number: generateInvoiceNumber(),
+        issue_date: format(issueDate, "yyyy-MM-dd"),
+        due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,
         vat_amount: vatAmount,
         total,

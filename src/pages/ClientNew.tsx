@@ -37,6 +37,7 @@ export default function ClientNew() {
     tax_regime: "",
     intervat_access: "",
     myminfin_access: "",
+    payment_delay_days: "30",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -51,7 +52,7 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, nace_codes, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
@@ -61,6 +62,7 @@ export default function ClientNew() {
         tax_regime: rest.tax_regime || null,
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
+        payment_delay_days: parseInt(payment_delay_days) || 30,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
@@ -241,6 +243,13 @@ export default function ClientNew() {
               <div className="space-y-2">
                 <Label>NACE codes</Label>
                 <Input placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <Label>Délai de paiement (jours)</Label>
+                <Input type="number" min={0} max={365} value={form.payment_delay_days} onChange={(e) => update("payment_delay_days", e.target.value)} placeholder="30" />
               </div>
             </div>
 

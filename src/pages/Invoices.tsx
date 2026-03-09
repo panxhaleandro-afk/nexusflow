@@ -484,6 +484,11 @@ export default function Invoices() {
         invoiceId={previewInvoiceId}
         companyProfile={companyProfile}
       />
+      <CreditNoteDialog
+        open={!!creditNoteInvoiceId}
+        onOpenChange={(open) => { if (!open) setCreditNoteInvoiceId(null); }}
+        invoiceId={creditNoteInvoiceId}
+      />
     </div>
   );
 }

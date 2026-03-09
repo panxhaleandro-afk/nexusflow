@@ -219,7 +219,7 @@ export default function Invoices() {
 
       await createInvoice.mutateAsync({
         client_id: selectedClientId,
-        invoice_number: generateInvoiceNumber(),
+        invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,

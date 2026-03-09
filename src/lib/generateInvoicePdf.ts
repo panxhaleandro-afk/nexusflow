@@ -389,12 +389,54 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
     totY += noteLines.length * 4 + 4;
   }
 
+  // ━━━ CONDITIONS & MENTIONS LÉGALES ━━━
+  const legalLines = [
+    "CONDITIONS DE PAIEMENT",
+    "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.",
+    "",
+    "PÉNALITÉS DE RETARD",
+    "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable,",
+    "conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales.",
+    "Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €,",
+    "à titre de dommages et intérêts conventionnels.",
+    "",
+    "MENTIONS LÉGALES",
+    "TVA belge — Assujetti soumis au régime normal de la TVA.",
+    "Membre de l'ITAA — Institut des conseillers fiscaux et des experts-comptables.",
+    "Facture conforme à la norme européenne EN 16931.",
+  ];
+
+  // Check if we need a new page
+  const legalBlockH = legalLines.length * 3.5 + 12;
+  const footerH = 8;
+  if (totY + legalBlockH + footerH > pageH - 4) {
+    doc.addPage();
+    totY = 20;
+  }
+
+  // Thin divider line
+  doc.setDrawColor(SLATE[0], SLATE[1], SLATE[2]);
+  doc.setLineWidth(0.2);
+  doc.line(margin, totY, rightCol, totY);
+  totY += 6;
+
+  legalLines.forEach((line) => {
+    if (line === "") {
+      totY += 2;
+      return;
+    }
+    const isHeader = line === line.toUpperCase() && line.length > 3;
+    doc.setFontSize(isHeader ? 6.5 : 6.5);
+    doc.setFont("helvetica", isHeader ? "bold" : "normal");
+    doc.setTextColor(isHeader ? PRIMARY[0] : SLATE[0], isHeader ? PRIMARY[1] : SLATE[1], isHeader ? PRIMARY[2] : SLATE[2]);
+    doc.text(line, margin, totY);
+    totY += 3.5;
+  });
+
   // ━━━ FOOTER ━━━
-  // Bottom accent bar
   doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.rect(0, pageH - 8, pageW, 8, "F");
 
-  // Footer text
   doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(255, 255, 255);

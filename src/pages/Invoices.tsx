@@ -414,6 +414,43 @@ export default function Invoices() {
                 </TableBody>
               </Table>
             </Card>
+           )}
+
+          {/* Credit Notes */}
+          {(creditNotes as any[]).length > 0 && (
+            <Card className="mt-4">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <FileX className="h-4 w-4" /> Notes de crédit
+                </CardTitle>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N° Note</TableHead>
+                    <TableHead>Facture liée</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(creditNotes as any[]).map((cn: any) => (
+                    <TableRow key={cn.id}>
+                      <TableCell className="font-mono text-sm">{cn.credit_note_number}</TableCell>
+                      <TableCell className="text-sm">{cn.invoices?.invoice_number || "—"}</TableCell>
+                      <TableCell>{cn.invoices?.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{format(new Date(cn.issue_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-red-50 text-red-700 text-xs">{cn.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-destructive">-{formatCurrency(Number(cn.total))}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
           )}
         </TabsContent>
 

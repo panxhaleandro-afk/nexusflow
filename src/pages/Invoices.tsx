@@ -79,6 +79,46 @@ export default function Invoices() {
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();
+
+  const handleExportCreditNotePdf = async (cn: any) => {
+    try {
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      await generateCreditNotePdf(
+        {
+          credit_note_number: cn.credit_note_number,
+          issue_date: cn.issue_date,
+          reason: cn.reason,
+          subtotal: Number(cn.subtotal),
+          vat_amount: Number(cn.vat_amount),
+          total: Number(cn.total),
+          original_invoice_number: cn.invoices?.invoice_number || "—",
+          clients: cn.invoices?.clients || null,
+          credit_note_lines: (cn.credit_note_lines || []).map((l: any) => ({
+            description: l.description,
+            quantity: Number(l.quantity),
+            unit_price: Number(l.unit_price),
+            vat_rate: Number(l.vat_rate),
+            line_total: Number(l.line_total),
+          })),
+        },
+        { ...companyProfile, logoBase64 }
+      );
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    }
+  };
   const handleExportPdf = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");

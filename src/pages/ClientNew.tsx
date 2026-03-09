@@ -244,11 +244,9 @@ export default function ClientNew() {
                 <Label>NACE codes</Label>
                 <Input placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
               </div>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-2">
-                <Label>NACE codes</Label>
-                <Input placeholder="62010, 69201" value={form.nace_codes} onChange={(e) => update("nace_codes", e.target.value)} />
-              </div>
               <div className="space-y-2">
                 <Label>Délai de paiement (jours)</Label>
                 <Input type="number" min={0} max={365} value={form.payment_delay_days} onChange={(e) => update("payment_delay_days", e.target.value)} placeholder="30" />

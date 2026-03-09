@@ -66,7 +66,6 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       setPdfUrl(null);
       setInvoiceData(null);
     }

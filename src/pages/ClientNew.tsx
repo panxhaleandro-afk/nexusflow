@@ -37,6 +37,7 @@ export default function ClientNew() {
     tax_regime: "",
     intervat_access: "",
     myminfin_access: "",
+    payment_delay_days: "30",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));

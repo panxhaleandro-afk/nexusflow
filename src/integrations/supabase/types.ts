@@ -1024,6 +1024,38 @@ export type Database = {
           },
         ]
       }
+      invoice_reminders: {
+        Row: {
+          id: string
+          invoice_id: string
+          recipient_email: string
+          reminder_type: string
+          sent_at: string
+        }
+        Insert: {
+          id?: string
+          invoice_id: string
+          recipient_email: string
+          reminder_type?: string
+          sent_at?: string
+        }
+        Update: {
+          id?: string
+          invoice_id?: string
+          recipient_email?: string
+          reminder_type?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_reminders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           client_id: string

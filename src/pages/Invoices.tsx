@@ -361,6 +361,9 @@ export default function Invoices() {
                       <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => setPreviewInvoiceId(inv.id)} title="Aperçu">
+                            <Eye className="h-4 w-4" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
                             <Download className="h-4 w-4" />
                           </Button>

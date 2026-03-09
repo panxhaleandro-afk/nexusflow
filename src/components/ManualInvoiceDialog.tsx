@@ -42,6 +42,7 @@ interface ManualInvoiceDialogProps {
 export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoiceDialogProps) {
   const { data: clients = [] } = useClients();
   const createInvoice = useCreateInvoice();
+  const getNextInvoiceNumber = useNextInvoiceNumber();
   const { toast } = useToast();
 
   const [clientId, setClientId] = useState("");

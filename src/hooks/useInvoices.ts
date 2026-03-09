@@ -2,6 +2,15 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
+export function useNextInvoiceNumber() {
+  const { user } = useAuth();
+  return async () => {
+    const { data, error } = await supabase.rpc("next_invoice_number", { _user_id: user!.id });
+    if (error) throw error;
+    return data as string;
+  };
+}
+
 export function useInvoices() {
   const { user } = useAuth();
   return useQuery({

@@ -79,7 +79,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
 
       await createInvoice.mutateAsync({
         client_id: clientId,
-        invoice_number: generateInvoiceNumber(),
+        invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,

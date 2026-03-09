@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
@@ -333,7 +333,14 @@ export default function Invoices() {
                 <TableBody>
                   {invoices.map((inv: any) => (
                     <TableRow key={inv.id}>
-                      <TableCell className="font-mono text-sm">{inv.invoice_number}</TableCell>
+                      <TableCell className="font-mono text-sm">
+                        <span className="flex items-center gap-1.5">
+                          {inv.invoice_number}
+                          {(inv.status === "sent" || inv.status === "paid") && (
+                            <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                          )}
+                        </span>
+                      </TableCell>
                       <TableCell>{inv.clients?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>

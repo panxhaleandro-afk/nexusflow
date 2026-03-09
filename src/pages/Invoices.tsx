@@ -78,7 +78,7 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
-
+  const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const handleExportPdf = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");

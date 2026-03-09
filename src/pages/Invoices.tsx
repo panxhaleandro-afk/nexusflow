@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
@@ -29,7 +29,9 @@ import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
+import CreditNoteDialog from "@/components/CreditNoteDialog";
 import { useExpenses } from "@/hooks/useExpenses";
+import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -74,6 +76,8 @@ export default function Invoices() {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
+  const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
+  const { data: creditNotes = [] } = useCreditNotes();
   const handleExportPdf = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
@@ -381,6 +385,11 @@ export default function Invoices() {
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
                             <FileCode className="h-4 w-4" />
                           </Button>
+                          {(inv.status === "sent" || inv.status === "paid") && (
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setCreditNoteInvoiceId(inv.id)} title="Note de crédit">
+                              <FileX className="h-4 w-4" />
+                            </Button>
+                          )}
                           {inv.status !== "sent" && inv.status !== "paid" && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
@@ -400,6 +409,43 @@ export default function Invoices() {
                           )}
                         </div>
                       </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+           )}
+
+          {/* Credit Notes */}
+          {(creditNotes as any[]).length > 0 && (
+            <Card className="mt-4">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <FileX className="h-4 w-4" /> Notes de crédit
+                </CardTitle>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N° Note</TableHead>
+                    <TableHead>Facture liée</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(creditNotes as any[]).map((cn: any) => (
+                    <TableRow key={cn.id}>
+                      <TableCell className="font-mono text-sm">{cn.credit_note_number}</TableCell>
+                      <TableCell className="text-sm">{cn.invoices?.invoice_number || "—"}</TableCell>
+                      <TableCell>{cn.invoices?.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{format(new Date(cn.issue_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-red-50 text-red-700 text-xs">{cn.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-destructive">-{formatCurrency(Number(cn.total))}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -474,6 +520,11 @@ export default function Invoices() {
         onOpenChange={(open) => { if (!open) setPreviewInvoiceId(null); }}
         invoiceId={previewInvoiceId}
         companyProfile={companyProfile}
+      />
+      <CreditNoteDialog
+        open={!!creditNoteInvoiceId}
+        onOpenChange={(open) => { if (!open) setCreditNoteInvoiceId(null); }}
+        invoiceId={creditNoteInvoiceId}
       />
     </div>
   );

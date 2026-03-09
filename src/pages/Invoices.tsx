@@ -20,12 +20,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3 } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
+import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
 import { useExpenses } from "@/hooks/useExpenses";
@@ -77,7 +78,7 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
-
+  const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const handleExportPdf = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
@@ -360,6 +361,9 @@ export default function Invoices() {
                       <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
                       <TableCell>
                         <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => setPreviewInvoiceId(inv.id)} title="Aperçu">
+                            <Eye className="h-4 w-4" />
+                          </Button>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
                             <Download className="h-4 w-4" />
                           </Button>
@@ -452,6 +456,12 @@ export default function Invoices() {
       </Dialog>
 
       <ManualInvoiceDialog open={manualDialogOpen} onOpenChange={setManualDialogOpen} />
+      <InvoicePreviewDialog
+        open={!!previewInvoiceId}
+        onOpenChange={(open) => { if (!open) setPreviewInvoiceId(null); }}
+        invoiceId={previewInvoiceId}
+        companyProfile={companyProfile}
+      />
     </div>
   );
 }

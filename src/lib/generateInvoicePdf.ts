@@ -101,7 +101,7 @@ async function generateQrDataUrl(text: string): Promise<string> {
   return QRCode.toDataURL(text, { width: 200, margin: 1, errorCorrectionLevel: "M" });
 }
 
-export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null) {
+export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null, options?: { returnBlobUrl?: boolean }): Promise<string | void> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 18;
@@ -117,7 +117,15 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   let y = 14;
 
   if (s.logoBase64) {
-    try { doc.addImage(s.logoBase64, "PNG", margin, y - 2, 50, 25); } catch { /* skip */ }
+    try {
+      const img = new Image();
+      img.src = s.logoBase64;
+      const maxW = 50, maxH = 30;
+      const ratio = Math.min(maxW / (img.naturalWidth || 200), maxH / (img.naturalHeight || 100));
+      const w = (img.naturalWidth || 200) * ratio;
+      const h = (img.naturalHeight || 100) * ratio;
+      doc.addImage(s.logoBase64, "PNG", margin, y - 2, w, h);
+    } catch { /* skip */ }
   }
 
   let sellerY = y + 2;
@@ -344,5 +352,9 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.setLineWidth(0.8);
   doc.line(margin, pageH - 10, rightCol, pageH - 10);
 
+  if (options?.returnBlobUrl) {
+    const blob = doc.output("blob");
+    return URL.createObjectURL(blob);
+  }
   doc.save(`${invoice.invoice_number}.pdf`);
 }

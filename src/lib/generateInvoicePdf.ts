@@ -101,7 +101,7 @@ async function generateQrDataUrl(text: string): Promise<string> {
   return QRCode.toDataURL(text, { width: 200, margin: 1, errorCorrectionLevel: "M" });
 }
 
-export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null, options?: { returnBlobUrl?: boolean }): Promise<string | void> {
+export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null, options?: { returnBlob?: boolean }): Promise<Blob | void> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 18;
@@ -352,9 +352,8 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.setLineWidth(0.8);
   doc.line(margin, pageH - 10, rightCol, pageH - 10);
 
-  if (options?.returnBlobUrl) {
-    const blob = doc.output("blob");
-    return URL.createObjectURL(blob);
+  if (options?.returnBlob) {
+    return doc.output("blob");
   }
   doc.save(`${invoice.invoice_number}.pdf`);
 }

@@ -338,8 +338,23 @@ export default function Invoices() {
 
   // Count overdue invoices for the badge
   const overdueCount = invoices.filter((i: any) => i.status === "sent" && i.due_date && new Date(i.due_date) <= new Date()).length;
+
+  const totalDraft = invoices.filter((i: any) => i.status === "draft").reduce((s: number, i: any) => s + Number(i.total), 0);
+  const totalSent = invoices.filter((i: any) => i.status === "sent").reduce((s: number, i: any) => s + Number(i.total), 0);
+  const totalPaid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total), 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
+          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={handleSendReminders} disabled={sendingReminders || overdueCount === 0} className="gap-2">
+            <Bell className="h-4 w-4" />
+            {sendingReminders ? "Envoi…" : `Rappels${overdueCount > 0 ? ` (${overdueCount})` : ""}`}
+          </Button>
           <Button variant="outline" onClick={() => setManualDialogOpen(true)} className="gap-2">
             <PenLine className="h-4 w-4" /> Facture manuelle
           </Button>

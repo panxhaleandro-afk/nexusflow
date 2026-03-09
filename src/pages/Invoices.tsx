@@ -29,7 +29,9 @@ import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
+import CreditNoteDialog from "@/components/CreditNoteDialog";
 import { useExpenses } from "@/hooks/useExpenses";
+import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {

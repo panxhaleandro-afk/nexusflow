@@ -26,6 +26,7 @@ import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
+import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
 import { useExpenses } from "@/hooks/useExpenses";

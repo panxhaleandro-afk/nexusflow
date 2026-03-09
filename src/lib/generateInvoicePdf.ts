@@ -353,8 +353,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.line(margin, pageH - 10, rightCol, pageH - 10);
 
   if (options?.returnBlobUrl) {
-    const blob = doc.output("blob");
-    return URL.createObjectURL(blob);
+    return doc.output("datauristring");
   }
   doc.save(`${invoice.invoice_number}.pdf`);
 }

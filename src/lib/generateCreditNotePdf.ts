@@ -50,6 +50,7 @@ export async function generateCreditNotePdf(
     peppol_id: null,
     clients: creditNote.clients,
     invoice_lines: creditNote.credit_note_lines,
+    document_title: "NOTE DE CRÉDIT",
   };
 
   await generateInvoicePdf(invoiceData, seller);

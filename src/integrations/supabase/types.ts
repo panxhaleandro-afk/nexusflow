@@ -487,9 +487,13 @@ export type Database = {
           country: string | null
           created_at: string
           email: string | null
+          footer_text: string | null
           iban: string | null
           id: string
+          late_penalty_text: string | null
+          legal_mentions: string | null
           logo_url: string | null
+          payment_terms: string | null
           phone: string | null
           postal_code: string | null
           secondary_color: string | null
@@ -506,9 +510,13 @@ export type Database = {
           country?: string | null
           created_at?: string
           email?: string | null
+          footer_text?: string | null
           iban?: string | null
           id?: string
+          late_penalty_text?: string | null
+          legal_mentions?: string | null
           logo_url?: string | null
+          payment_terms?: string | null
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
@@ -525,9 +533,13 @@ export type Database = {
           country?: string | null
           created_at?: string
           email?: string | null
+          footer_text?: string | null
           iban?: string | null
           id?: string
+          late_penalty_text?: string | null
+          legal_mentions?: string | null
           logo_url?: string | null
+          payment_terms?: string | null
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null

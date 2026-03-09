@@ -3,11 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Building2, Save, Upload, X } from "lucide-react";
+import { Building2, Save, Upload, X, FileText } from "lucide-react";
+
+const DEFAULT_PAYMENT_TERMS = "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.";
+const DEFAULT_LATE_PENALTY = "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable, conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales. Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €, à titre de dommages et intérêts conventionnels.";
+const DEFAULT_LEGAL_MENTIONS = "TVA belge — Assujetti soumis au régime normal de la TVA. Membre de l'ITAA — Institut des conseillers fiscaux et des experts-comptables. Facture conforme à la norme européenne EN 16931.";
+const DEFAULT_FOOTER = "Facture conforme EN 16931 — TVA belge applicable";
 
 export function CompanyProfileSettings() {
   const { data: profile, isLoading } = useCompanyProfile();
@@ -31,6 +37,10 @@ export function CompanyProfileSettings() {
     logo_url: "",
     accent_color: "#B8860B",
     secondary_color: "#1E293B",
+    payment_terms: DEFAULT_PAYMENT_TERMS,
+    late_penalty_text: DEFAULT_LATE_PENALTY,
+    legal_mentions: DEFAULT_LEGAL_MENTIONS,
+    footer_text: DEFAULT_FOOTER,
   });
 
   useEffect(() => {
@@ -49,6 +59,10 @@ export function CompanyProfileSettings() {
         logo_url: profile.logo_url || "",
         accent_color: profile.accent_color || "#B8860B",
         secondary_color: profile.secondary_color || "#1E293B",
+        payment_terms: profile.payment_terms || DEFAULT_PAYMENT_TERMS,
+        late_penalty_text: profile.late_penalty_text || DEFAULT_LATE_PENALTY,
+        legal_mentions: profile.legal_mentions || DEFAULT_LEGAL_MENTIONS,
+        footer_text: profile.footer_text || DEFAULT_FOOTER,
       });
     }
   }, [profile]);
@@ -99,100 +113,157 @@ export function CompanyProfileSettings() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Building2 className="h-4 w-4" /> Company Profile
-        </CardTitle>
-        <CardDescription>
-          Your company details appear on generated invoices (seller block)
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {/* Logo section */}
-        <div className="mb-6 space-y-2">
-          <Label>Company Logo</Label>
-          <div className="flex items-center gap-4">
-            {form.logo_url ? (
-              <div className="relative">
-                <img src={form.logo_url} alt="Company logo" className="h-16 w-auto rounded border bg-background object-contain p-1" />
-                <button onClick={handleRemoveLogo} className="absolute -top-2 -right-2 rounded-full bg-destructive p-0.5 text-destructive-foreground">
-                  <X className="h-3 w-3" />
-                </button>
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Building2 className="h-4 w-4" /> Company Profile
+          </CardTitle>
+          <CardDescription>
+            Your company details appear on generated invoices (seller block)
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {/* Logo section */}
+          <div className="mb-6 space-y-2">
+            <Label>Company Logo</Label>
+            <div className="flex items-center gap-4">
+              {form.logo_url ? (
+                <div className="relative">
+                  <img src={form.logo_url} alt="Company logo" className="h-16 w-auto rounded border bg-background object-contain p-1" />
+                  <button onClick={handleRemoveLogo} className="absolute -top-2 -right-2 rounded-full bg-destructive p-0.5 text-destructive-foreground">
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex h-16 w-24 items-center justify-center rounded border border-dashed text-xs text-muted-foreground">
+                  No logo
+                </div>
+              )}
+              <div>
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-1">
+                  <Upload className="h-3 w-3" /> {uploading ? "Uploading…" : "Upload logo"}
+                </Button>
+                <p className="text-xs text-muted-foreground mt-1">PNG or JPG, max 2 MB</p>
               </div>
-            ) : (
-              <div className="flex h-16 w-24 items-center justify-center rounded border border-dashed text-xs text-muted-foreground">
-                No logo
-              </div>
-            )}
-            <div>
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
-              <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-1">
-                <Upload className="h-3 w-3" /> {uploading ? "Uploading…" : "Upload logo"}
-              </Button>
-              <p className="text-xs text-muted-foreground mt-1">PNG or JPG, max 2 MB</p>
             </div>
           </div>
-        </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="cp_name">Company Name</Label>
-            <Input id="cp_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} placeholder="My Company BVBA" maxLength={200} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_vat">VAT Number</Label>
-            <Input id="cp_vat" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} placeholder="BE0123.456.789" maxLength={20} />
-          </div>
-          <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="cp_address">Address</Label>
-            <Input id="cp_address" value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Rue Example 42" maxLength={300} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_postal">Postal Code</Label>
-            <Input id="cp_postal" value={form.postal_code} onChange={(e) => update("postal_code", e.target.value)} placeholder="1000" maxLength={10} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_city">City</Label>
-            <Input id="cp_city" value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="Brussels" maxLength={100} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_phone">Phone</Label>
-            <Input id="cp_phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+32 2 123 45 67" maxLength={20} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_email">Email</Label>
-            <Input id="cp_email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="info@company.be" maxLength={255} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_iban">IBAN</Label>
-            <Input id="cp_iban" value={form.iban} onChange={(e) => update("iban", e.target.value)} placeholder="BE68 5390 0754 7034" maxLength={34} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_bic">BIC / SWIFT</Label>
-            <Input id="cp_bic" value={form.bic} onChange={(e) => update("bic", e.target.value)} placeholder="BBRUBEBB" maxLength={11} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cp_accent">Couleur accent (facture)</Label>
-            <div className="flex items-center gap-2">
-              <input type="color" id="cp_accent" value={form.accent_color} onChange={(e) => update("accent_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
-              <span className="text-sm text-muted-foreground">{form.accent_color}</span>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="cp_name">Company Name</Label>
+              <Input id="cp_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} placeholder="My Company BVBA" maxLength={200} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_vat">VAT Number</Label>
+              <Input id="cp_vat" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} placeholder="BE0123.456.789" maxLength={20} />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="cp_address">Address</Label>
+              <Input id="cp_address" value={form.address} onChange={(e) => update("address", e.target.value)} placeholder="Rue Example 42" maxLength={300} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_postal">Postal Code</Label>
+              <Input id="cp_postal" value={form.postal_code} onChange={(e) => update("postal_code", e.target.value)} placeholder="1000" maxLength={10} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_city">City</Label>
+              <Input id="cp_city" value={form.city} onChange={(e) => update("city", e.target.value)} placeholder="Brussels" maxLength={100} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_phone">Phone</Label>
+              <Input id="cp_phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+32 2 123 45 67" maxLength={20} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_email">Email</Label>
+              <Input id="cp_email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="info@company.be" maxLength={255} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_iban">IBAN</Label>
+              <Input id="cp_iban" value={form.iban} onChange={(e) => update("iban", e.target.value)} placeholder="BE68 5390 0754 7034" maxLength={34} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_bic">BIC / SWIFT</Label>
+              <Input id="cp_bic" value={form.bic} onChange={(e) => update("bic", e.target.value)} placeholder="BBRUBEBB" maxLength={11} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_accent">Couleur accent (facture)</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" id="cp_accent" value={form.accent_color} onChange={(e) => update("accent_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+                <span className="text-sm text-muted-foreground">{form.accent_color}</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_secondary">Couleur principale (facture)</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" id="cp_secondary" value={form.secondary_color} onChange={(e) => update("secondary_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+                <span className="text-sm text-muted-foreground">{form.secondary_color}</span>
+              </div>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Legal mentions card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="h-4 w-4" /> Mentions légales (factures)
+          </CardTitle>
+          <CardDescription>
+            Textes affichés en bas de chaque facture PDF générée
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="cp_secondary">Couleur principale (facture)</Label>
-            <div className="flex items-center gap-2">
-              <input type="color" id="cp_secondary" value={form.secondary_color} onChange={(e) => update("secondary_color", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
-              <span className="text-sm text-muted-foreground">{form.secondary_color}</span>
-            </div>
+            <Label htmlFor="cp_payment_terms">Conditions de paiement</Label>
+            <Textarea
+              id="cp_payment_terms"
+              value={form.payment_terms}
+              onChange={(e) => update("payment_terms", e.target.value)}
+              rows={2}
+              placeholder="Ex : Paiement à 30 jours…"
+            />
           </div>
-        </div>
-        <div className="mt-4 flex justify-end">
-          <Button onClick={handleSave} disabled={upsert.isPending} className="gap-2">
-            <Save className="h-4 w-4" /> {upsert.isPending ? "Saving…" : "Save Profile"}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+          <div className="space-y-2">
+            <Label htmlFor="cp_late_penalty">Pénalités de retard</Label>
+            <Textarea
+              id="cp_late_penalty"
+              value={form.late_penalty_text}
+              onChange={(e) => update("late_penalty_text", e.target.value)}
+              rows={4}
+              placeholder="Ex : En cas de retard de paiement…"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_legal">Mentions légales</Label>
+            <Textarea
+              id="cp_legal"
+              value={form.legal_mentions}
+              onChange={(e) => update("legal_mentions", e.target.value)}
+              rows={3}
+              placeholder="Ex : TVA belge — Assujetti soumis au régime normal…"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cp_footer">Texte de pied de page</Label>
+            <Input
+              id="cp_footer"
+              value={form.footer_text}
+              onChange={(e) => update("footer_text", e.target.value)}
+              placeholder="Ex : Facture conforme EN 16931…"
+              maxLength={200}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end">
+        <Button onClick={handleSave} disabled={upsert.isPending} className="gap-2">
+          <Save className="h-4 w-4" /> {upsert.isPending ? "Saving…" : "Save Profile"}
+        </Button>
+      </div>
+    </div>
   );
 }

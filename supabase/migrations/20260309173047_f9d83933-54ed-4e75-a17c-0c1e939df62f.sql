@@ -1,0 +1,5 @@
+ALTER TABLE public.company_profiles
+  ADD COLUMN IF NOT EXISTS payment_terms text DEFAULT 'Paiement à 30 jours à compter de la date de facture, sauf mention contraire.',
+  ADD COLUMN IF NOT EXISTS late_penalty_text text DEFAULT 'En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable, conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales. Toute somme impayée à l''échéance sera en outre majorée d''une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €, à titre de dommages et intérêts conventionnels.',
+  ADD COLUMN IF NOT EXISTS legal_mentions text DEFAULT 'TVA belge — Assujetti soumis au régime normal de la TVA. Membre de l''ITAA — Institut des conseillers fiscaux et des experts-comptables. Facture conforme à la norme européenne EN 16931.',
+  ADD COLUMN IF NOT EXISTS footer_text text DEFAULT 'Facture conforme EN 16931 — TVA belge applicable';

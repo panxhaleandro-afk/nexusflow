@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Printer } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import * as pdfjsLib from "pdfjs-dist";
 
@@ -108,14 +108,28 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
     await generateInvoicePdf(invoiceData as any, { ...companyProfile, logoBase64 });
   };
 
+  const handlePrint = () => {
+    if (pageImages.length === 0) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+    printWindow.document.write(`<!DOCTYPE html><html><head><title>Impression facture</title><style>@media print{@page{margin:0}body{margin:0}img{width:100%;page-break-after:always}img:last-child{page-break-after:auto}}</style></head><body>${pageImages.map((src) => `<img src="${src}" />`).join("")}</body></html>`);
+    printWindow.document.close();
+    printWindow.onload = () => { printWindow.print(); printWindow.close(); };
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-4xl h-[85vh] flex flex-col">
         <DialogHeader className="flex flex-row items-center justify-between shrink-0">
           <DialogTitle>Aperçu de la facture</DialogTitle>
-          <Button onClick={handleDownload} disabled={!invoiceData} className="gap-2" size="sm">
-            <Download className="h-4 w-4" /> Télécharger PDF
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={handlePrint} disabled={pageImages.length === 0} variant="outline" className="gap-2" size="sm">
+              <Printer className="h-4 w-4" /> Imprimer
+            </Button>
+            <Button onClick={handleDownload} disabled={!invoiceData} className="gap-2" size="sm">
+              <Download className="h-4 w-4" /> Télécharger PDF
+            </Button>
+          </div>
         </DialogHeader>
         <div className="flex-1 min-h-0 rounded-md border overflow-auto bg-muted p-4">
           {loading ? (

@@ -23,6 +23,10 @@ interface SellerInfo {
   logoBase64?: string | null;
   accent_color?: string | null;
   secondary_color?: string | null;
+  payment_terms?: string | null;
+  late_penalty_text?: string | null;
+  legal_mentions?: string | null;
+  footer_text?: string | null;
 }
 
 interface InvoiceData {

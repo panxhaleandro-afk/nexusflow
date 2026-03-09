@@ -116,15 +116,19 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   // ━━━ HEADER SECTION ━━━
   let y = 14;
 
+  let logoBottomY = y;
   if (s.logoBase64) {
     try {
       const img = new Image();
       img.src = s.logoBase64;
-      const maxW = 50, maxH = 30;
-      const ratio = Math.min(maxW / (img.naturalWidth || 200), maxH / (img.naturalHeight || 100));
-      const w = (img.naturalWidth || 200) * ratio;
-      const h = (img.naturalHeight || 100) * ratio;
+      const natW = img.naturalWidth || 200;
+      const natH = img.naturalHeight || 200;
+      const maxW = 65, maxH = 45;
+      const ratio = Math.min(maxW / natW, maxH / natH);
+      const w = natW * ratio;
+      const h = natH * ratio;
       doc.addImage(s.logoBase64, "PNG", margin, y - 2, w, h);
+      logoBottomY = y - 2 + h;
     } catch { /* skip */ }
   }
 
@@ -146,7 +150,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
   if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
 
-  y = Math.max(y + 26, sellerY + 4);
+  y = Math.max(logoBottomY + 4, sellerY + 4);
   doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.setLineWidth(0.8);
   doc.line(margin, y, rightCol, y);

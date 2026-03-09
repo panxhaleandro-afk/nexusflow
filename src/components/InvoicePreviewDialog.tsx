@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
@@ -29,6 +29,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [invoiceData, setInvoiceData] = useState<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open || !invoiceId) return;
@@ -51,8 +52,11 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
         const logoBase64 = companyProfile?.logo_url ? await fetchLogoBase64(companyProfile.logo_url) : null;
         if (cancelled) return;
 
-        const url = await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 }, { returnBlobUrl: true });
-        if (!cancelled && url) setPdfUrl(url as string);
+        const blob = await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 }, { returnBlob: true });
+        if (!cancelled && blob) {
+          const url = URL.createObjectURL(blob as Blob);
+          setPdfUrl(url);
+        }
       } catch (err) {
         console.error("Preview error:", err);
       } finally {
@@ -66,6 +70,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       setPdfUrl(null);
       setInvoiceData(null);
     }
@@ -87,13 +92,13 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
             <Download className="h-4 w-4" /> Télécharger PDF
           </Button>
         </DialogHeader>
-        <div className="flex-1 min-h-0 rounded-md border overflow-hidden bg-muted">
+        <div ref={containerRef} className="flex-1 min-h-0 rounded-md border overflow-hidden bg-muted">
           {loading ? (
             <div className="flex items-center justify-center h-full">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : pdfUrl ? (
-            <iframe src={pdfUrl} className="w-full h-full" title="Aperçu facture" />
+            <embed src={pdfUrl} type="application/pdf" className="w-full h-full" />
           ) : (
             <div className="flex items-center justify-center h-full text-muted-foreground">
               Impossible de charger l'aperçu

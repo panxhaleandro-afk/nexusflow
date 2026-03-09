@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
+import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";

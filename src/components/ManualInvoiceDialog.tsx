@@ -24,11 +24,6 @@ function newLine(): ManualLine {
   return { key: ++lineKey, description: "", quantity: 1, unit_price: 0, vat_rate: 21 };
 }
 
-function generateInvoiceNumber() {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `INV-${year}-${rand}`;
-}
 
 function formatCurrency(amount: number) {
   return `€${amount.toFixed(2)}`;

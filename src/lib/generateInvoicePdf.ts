@@ -150,7 +150,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
   if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
 
-  y = Math.max(y + 26, sellerY + 4);
+  y = Math.max(logoBottomY + 4, sellerY + 4);
   doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
   doc.setLineWidth(0.8);
   doc.line(margin, y, rightCol, y);

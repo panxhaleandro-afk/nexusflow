@@ -394,21 +394,31 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   }
 
   // ━━━ CONDITIONS & MENTIONS LÉGALES ━━━
-  const legalLines = [
-    "CONDITIONS DE PAIEMENT",
-    "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.",
-    "",
-    "PÉNALITÉS DE RETARD",
-    "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable,",
-    "conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales.",
-    "Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €,",
-    "à titre de dommages et intérêts conventionnels.",
-    "",
-    "MENTIONS LÉGALES",
-    "TVA belge — Assujetti soumis au régime normal de la TVA.",
-    "Membre de l'ITAA — Institut des conseillers fiscaux et des experts-comptables.",
-    "Facture conforme à la norme européenne EN 16931.",
-  ];
+  const paymentTerms = s.payment_terms || "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.";
+  const latePenalty = s.late_penalty_text || "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable, conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales. Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €, à titre de dommages et intérêts conventionnels.";
+  const legalText = s.legal_mentions || "TVA belge — Assujetti soumis au régime normal de la TVA. Membre de l'ITAA — Institut des conseillers fiscaux et des experts-comptables. Facture conforme à la norme européenne EN 16931.";
+  const footerLabel = s.footer_text || "Facture conforme EN 16931 — TVA belge applicable";
+
+  // Build legal lines from configurable text
+  const legalLines: string[] = [];
+  if (paymentTerms.trim()) {
+    legalLines.push("CONDITIONS DE PAIEMENT");
+    doc.setFontSize(6.5);
+    const ptWrapped = doc.splitTextToSize(paymentTerms, contentW) as string[];
+    legalLines.push(...ptWrapped, "");
+  }
+  if (latePenalty.trim()) {
+    legalLines.push("PÉNALITÉS DE RETARD");
+    doc.setFontSize(6.5);
+    const lpWrapped = doc.splitTextToSize(latePenalty, contentW) as string[];
+    legalLines.push(...lpWrapped, "");
+  }
+  if (legalText.trim()) {
+    legalLines.push("MENTIONS LÉGALES");
+    doc.setFontSize(6.5);
+    const lmWrapped = doc.splitTextToSize(legalText, contentW) as string[];
+    legalLines.push(...lmWrapped);
+  }
 
   // Check if we need a new page
   const legalBlockH = legalLines.length * 3.5 + 12;
@@ -430,7 +440,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
       return;
     }
     const isHeader = line === line.toUpperCase() && line.length > 3;
-    doc.setFontSize(isHeader ? 6.5 : 6.5);
+    doc.setFontSize(6.5);
     doc.setFont("helvetica", isHeader ? "bold" : "normal");
     doc.setTextColor(isHeader ? PRIMARY[0] : SLATE[0], isHeader ? PRIMARY[1] : SLATE[1], isHeader ? PRIMARY[2] : SLATE[2]);
     doc.text(line, margin, totY);
@@ -444,7 +454,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(255, 255, 255);
-  doc.text("Facture conforme EN 16931 — TVA belge applicable", pageW / 2, pageH - 3, { align: "center" });
+  doc.text(footerLabel, pageW / 2, pageH - 3, { align: "center" });
 
   if (options?.returnBlob) {
     return doc.output("blob");

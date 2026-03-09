@@ -473,9 +473,10 @@ export default function Invoices() {
                     <TableHead>Client</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Statut</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
+                     <TableHead className="text-right">Total</TableHead>
+                     <TableHead className="w-[50px]" />
+                   </TableRow>
+                 </TableHeader>
                 <TableBody>
                   {(creditNotes as any[]).map((cn: any) => (
                     <TableRow key={cn.id}>

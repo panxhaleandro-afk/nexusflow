@@ -352,22 +352,8 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.setLineWidth(0.8);
   doc.line(margin, pageH - 10, rightCol, pageH - 10);
 
-  if (options?.returnImageData) {
-    const totalPages = doc.getNumberOfPages();
-    const images: string[] = [];
-    for (let i = 1; i <= totalPages; i++) {
-      doc.setPage(i);
-      const canvas = document.createElement("canvas");
-      const scale = 2;
-      const pw = doc.internal.pageSize.getWidth();
-      const ph = doc.internal.pageSize.getHeight();
-      canvas.width = pw * scale * 3.78;
-      canvas.height = ph * scale * 3.78;
-      // Use jsPDF's internal renderer
-      const imgData = doc.output("datauristring");
-      images.push(imgData);
-    }
-    return images;
+  if (options?.returnBlob) {
+    return doc.output("blob");
   }
   doc.save(`${invoice.invoice_number}.pdf`);
 }

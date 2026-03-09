@@ -385,6 +385,11 @@ export default function Invoices() {
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
                             <FileCode className="h-4 w-4" />
                           </Button>
+                          {(inv.status === "sent" || inv.status === "paid") && (
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setCreditNoteInvoiceId(inv.id)} title="Note de crédit">
+                              <FileX className="h-4 w-4" />
+                            </Button>
+                          )}
                           {inv.status !== "sent" && inv.status !== "paid" && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>

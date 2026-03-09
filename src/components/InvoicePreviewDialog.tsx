@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
@@ -11,50 +11,61 @@ interface InvoicePreviewDialogProps {
   companyProfile: any;
 }
 
+async function fetchLogoBase64(logoUrl: string): Promise<string | null> {
+  try {
+    const resp = await fetch(logoUrl);
+    const blob = await resp.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, companyProfile }: InvoicePreviewDialogProps) {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [invoiceData, setInvoiceData] = useState<any>(null);
 
-  const loadPreview = async () => {
-    if (!invoiceId) return;
-    setLoading(true);
-    try {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data, error } = await supabase
-        .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
-        .eq("id", invoiceId)
-        .single();
-      if (error) throw error;
-      setInvoiceData(data);
+  useEffect(() => {
+    if (!open || !invoiceId) return;
 
-      let logoBase64: string | null = null;
-      if (companyProfile?.logo_url) {
-        try {
-          const resp = await fetch(companyProfile.logo_url);
-          const blob = await resp.blob();
-          logoBase64 = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.readAsDataURL(blob);
-          });
-        } catch { /* skip */ }
+    let cancelled = false;
+    const loadPreview = async () => {
+      setLoading(true);
+      setPdfUrl(null);
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data, error } = await supabase
+          .from("invoices")
+          .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
+          .eq("id", invoiceId)
+          .single();
+        if (error) throw error;
+        if (cancelled) return;
+
+        setInvoiceData(data);
+        const logoBase64 = companyProfile?.logo_url ? await fetchLogoBase64(companyProfile.logo_url) : null;
+        if (cancelled) return;
+
+        const url = await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 }, { returnBlobUrl: true });
+        if (!cancelled && url) setPdfUrl(url as string);
+      } catch (err) {
+        console.error("Preview error:", err);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
+    };
 
-      const url = await generateInvoicePdf(data as any, { ...companyProfile, logoBase64 }, { returnBlobUrl: true });
-      if (url) setPdfUrl(url as string);
-    } catch (err) {
-      console.error("Preview error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    loadPreview();
+    return () => { cancelled = true; };
+  }, [open, invoiceId, companyProfile]);
 
   const handleOpenChange = (isOpen: boolean) => {
-    if (isOpen) {
-      loadPreview();
-    } else {
+    if (!isOpen) {
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       setPdfUrl(null);
       setInvoiceData(null);
@@ -64,18 +75,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
 
   const handleDownload = async () => {
     if (!invoiceData) return;
-    let logoBase64: string | null = null;
-    if (companyProfile?.logo_url) {
-      try {
-        const resp = await fetch(companyProfile.logo_url);
-        const blob = await resp.blob();
-        logoBase64 = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(blob);
-        });
-      } catch { /* skip */ }
-    }
+    const logoBase64 = companyProfile?.logo_url ? await fetchLogoBase64(companyProfile.logo_url) : null;
     await generateInvoicePdf(invoiceData as any, { ...companyProfile, logoBase64 });
   };
 

@@ -307,16 +307,37 @@ export default function Invoices() {
     }
   };
 
-  const totalDraft = invoices.filter((i: any) => i.status === "draft").reduce((s: number, i: any) => s + Number(i.total), 0);
-  const totalSent = invoices.filter((i: any) => i.status === "sent").reduce((s: number, i: any) => s + Number(i.total), 0);
-  const totalPaid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total), 0);
+  const [sendingReminders, setSendingReminders] = useState(false);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
-          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
+  const handleSendReminders = async () => {
+    setSendingReminders(true);
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data, error } = await supabase.functions.invoke("invoice-reminders");
+      if (error) throw error;
+      const results = data?.results || [];
+      const sent = results.filter((r: any) => r.status === "sent" || r.status === "recorded_no_email_service").length;
+      const skipped = results.filter((r: any) => r.status === "skipped_no_email").length;
+      const alreadySent = results.filter((r: any) => r.status === "already_sent").length;
+      
+      if (sent > 0) {
+        toast({ title: `${sent} rappel(s) envoyé(s)`, description: skipped > 0 ? `${skipped} client(s) sans email` : undefined });
+      } else if (alreadySent > 0) {
+        toast({ title: "Rappels déjà envoyés", description: "Tous les rappels ont déjà été traités." });
+      } else if (results.length === 0) {
+        toast({ title: "Aucune facture en retard", description: "Toutes les factures sont à jour." });
+      } else {
+        toast({ title: "Aucun rappel envoyé", description: `${skipped} client(s) sans adresse email`, variant: "destructive" });
+      }
+    } catch (err: any) {
+      toast({ title: "Erreur rappels", description: err.message, variant: "destructive" });
+    } finally {
+      setSendingReminders(false);
+    }
+  };
+
+  // Count overdue invoices for the badge
+  const overdueCount = invoices.filter((i: any) => i.status === "sent" && i.due_date && new Date(i.due_date) <= new Date()).length;
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setManualDialogOpen(true)} className="gap-2">

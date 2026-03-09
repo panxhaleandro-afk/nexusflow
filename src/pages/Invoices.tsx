@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
+import { generateCreditNotePdf } from "@/lib/generateCreditNotePdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
@@ -78,6 +79,46 @@ export default function Invoices() {
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();
+
+  const handleExportCreditNotePdf = async (cn: any) => {
+    try {
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      await generateCreditNotePdf(
+        {
+          credit_note_number: cn.credit_note_number,
+          issue_date: cn.issue_date,
+          reason: cn.reason,
+          subtotal: Number(cn.subtotal),
+          vat_amount: Number(cn.vat_amount),
+          total: Number(cn.total),
+          original_invoice_number: cn.invoices?.invoice_number || "—",
+          clients: cn.invoices?.clients || null,
+          credit_note_lines: (cn.credit_note_lines || []).map((l: any) => ({
+            description: l.description,
+            quantity: Number(l.quantity),
+            unit_price: Number(l.unit_price),
+            vat_rate: Number(l.vat_rate),
+            line_total: Number(l.line_total),
+          })),
+        },
+        { ...companyProfile, logoBase64 }
+      );
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    }
+  };
   const handleExportPdf = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
@@ -432,9 +473,10 @@ export default function Invoices() {
                     <TableHead>Client</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Statut</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
+                     <TableHead className="text-right">Total</TableHead>
+                     <TableHead className="w-[50px]" />
+                   </TableRow>
+                 </TableHeader>
                 <TableBody>
                   {(creditNotes as any[]).map((cn: any) => (
                     <TableRow key={cn.id}>
@@ -446,7 +488,12 @@ export default function Invoices() {
                         <Badge variant="outline" className="bg-red-50 text-red-700 text-xs">{cn.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium text-destructive">-{formatCurrency(Number(cn.total))}</TableCell>
-                    </TableRow>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportCreditNotePdf(cn)} title="Télécharger PDF">
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                     </TableRow>
                   ))}
                 </TableBody>
               </Table>

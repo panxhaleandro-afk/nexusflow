@@ -9,7 +9,7 @@ export function useCreditNotes() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("credit_notes")
-        .select("*, invoices(invoice_number, clients(company_name))")
+        .select("*, invoices(invoice_number, clients(company_name, vat_number, address, postal_code, city)), credit_note_lines(*)")
         .order("issue_date", { ascending: false });
       if (error) throw error;
       return data;

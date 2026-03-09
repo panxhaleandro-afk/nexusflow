@@ -46,6 +46,8 @@ interface InvoiceData {
     city: string | null;
   } | null;
   invoice_lines: InvoiceLine[];
+  /** Custom document title, defaults to "FACTURE" */
+  document_title?: string;
 }
 
 // --- Color helpers ---
@@ -189,7 +191,7 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   doc.setFontSize(26);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-  doc.text("FACTURE", margin, y);
+  doc.text(invoice.document_title || "FACTURE", margin, y);
 
   // Invoice number — right aligned at same level
   doc.setFontSize(11);

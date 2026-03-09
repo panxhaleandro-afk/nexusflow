@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useClients } from "@/hooks/useClients";
-import { useCreateInvoice } from "@/hooks/useInvoices";
+import { useCreateInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,6 @@ function newLine(): ManualLine {
   return { key: ++lineKey, description: "", quantity: 1, unit_price: 0, vat_rate: 21 };
 }
 
-function generateInvoiceNumber() {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(Math.random() * 10000).toString().padStart(4, "0");
-  return `INV-${year}-${rand}`;
-}
 
 function formatCurrency(amount: number) {
   return `€${amount.toFixed(2)}`;
@@ -42,6 +37,7 @@ interface ManualInvoiceDialogProps {
 export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoiceDialogProps) {
   const { data: clients = [] } = useClients();
   const createInvoice = useCreateInvoice();
+  const getNextInvoiceNumber = useNextInvoiceNumber();
   const { toast } = useToast();
 
   const [clientId, setClientId] = useState("");
@@ -78,7 +74,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
 
       await createInvoice.mutateAsync({
         client_id: clientId,
-        invoice_number: generateInvoiceNumber(),
+        invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,

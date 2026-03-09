@@ -1401,6 +1401,7 @@ export type Database = {
           id: string
         }[]
       }
+      next_invoice_number: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       aml_risk: "low" | "medium" | "high"

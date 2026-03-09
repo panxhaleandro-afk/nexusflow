@@ -56,9 +56,10 @@ function hexToRgb(hex: string): RGB {
   ] as const;
 }
 
-const SLATE: RGB = [71, 85, 105];
+const SLATE: RGB = [100, 116, 139];
 const LIGHT_BG: RGB = [248, 250, 252];
-const WARM_BG: RGB = [253, 246, 227];
+const WARM_BG: RGB = [255, 251, 235];
+const WHITE: RGB = [255, 255, 255];
 
 function generateStructuredCommunication(invoiceNumber: string): string {
   const digits = invoiceNumber.replace(/\D/g, "").slice(0, 10).padStart(10, "0");
@@ -79,9 +80,15 @@ function fmtCurrency(n: number): string {
   return `€ ${n.toFixed(2).replace(".", ",")}`;
 }
 
-function drawRoundedRect(doc: jsPDF, x: number, y: number, w: number, h: number, r: number, fill: RGB) {
+function drawRoundedRect(doc: jsPDF, x: number, y: number, w: number, h: number, r: number, fill: RGB, stroke?: RGB) {
   doc.setFillColor(fill[0], fill[1], fill[2]);
-  doc.roundedRect(x, y, w, h, r, r, "F");
+  if (stroke) {
+    doc.setDrawColor(stroke[0], stroke[1], stroke[2]);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(x, y, w, h, r, r, "FD");
+  } else {
+    doc.roundedRect(x, y, w, h, r, r, "F");
+  }
 }
 
 function buildEpcPayload(seller: SellerInfo, amount: number, structComm: string): string | null {
@@ -104,7 +111,8 @@ async function generateQrDataUrl(text: string): Promise<string> {
 export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerInfo | null, options?: { returnBlob?: boolean }): Promise<Blob | void> {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
-  const margin = 18;
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 20;
   const rightCol = pageW - margin;
   const contentW = rightCol - margin;
   const s = seller || {};
@@ -112,10 +120,20 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   // Dynamic colors from company profile
   const ACCENT: RGB = hexToRgb(s.accent_color || "#B8860B");
   const PRIMARY: RGB = hexToRgb(s.secondary_color || "#1E293B");
+  const ACCENT_LIGHT: RGB = [
+    Math.min(255, ACCENT[0] + Math.round((255 - ACCENT[0]) * 0.92)),
+    Math.min(255, ACCENT[1] + Math.round((255 - ACCENT[1]) * 0.92)),
+    Math.min(255, ACCENT[2] + Math.round((255 - ACCENT[2]) * 0.92)),
+  ] as const;
 
-  // ━━━ HEADER SECTION ━━━
-  let y = 14;
+  // ━━━ HEADER BAR ━━━
+  // Subtle accent strip at very top
+  doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  doc.rect(0, 0, pageW, 3, "F");
 
+  let y = 16;
+
+  // ━━━ LOGO (left) + SELLER INFO (right) ━━━
   let logoBottomY = y;
   if (s.logoBase64) {
     try {
@@ -123,109 +141,121 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
       img.src = s.logoBase64;
       const natW = img.naturalWidth || 200;
       const natH = img.naturalHeight || 200;
-      const maxW = 65, maxH = 45;
+      const maxW = 60, maxH = 40;
       const ratio = Math.min(maxW / natW, maxH / natH);
       const w = natW * ratio;
       const h = natH * ratio;
-      doc.addImage(s.logoBase64, "PNG", margin, y - 2, w, h);
-      logoBottomY = y - 2 + h;
+      doc.addImage(s.logoBase64, "PNG", margin, y, w, h);
+      logoBottomY = y + h;
     } catch { /* skip */ }
   }
 
+  // Seller details — right aligned
   let sellerY = y + 2;
-  doc.setFontSize(11);
+  doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(s.company_name || "[Votre société]", rightCol, sellerY, { align: "right" });
-  sellerY += 5;
-  doc.setFontSize(8);
+  sellerY += 6;
+  
+  doc.setFontSize(8.5);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-  if (s.address) { doc.text(s.address, rightCol, sellerY, { align: "right" }); sellerY += 4; }
-  if (s.postal_code || s.city) {
-    doc.text(`${s.postal_code || ""} ${s.city || ""}`.trim(), rightCol, sellerY, { align: "right" });
-    sellerY += 4;
-  }
-  if (s.vat_number) { doc.text(`TVA : ${s.vat_number}`, rightCol, sellerY, { align: "right" }); sellerY += 4; }
-  if (s.phone) { doc.text(s.phone, rightCol, sellerY, { align: "right" }); sellerY += 4; }
-  if (s.email) { doc.text(s.email, rightCol, sellerY, { align: "right" }); sellerY += 4; }
+  const sellerLines: string[] = [];
+  if (s.address) sellerLines.push(s.address);
+  if (s.postal_code || s.city) sellerLines.push(`${s.postal_code || ""} ${s.city || ""}`.trim());
+  if (s.vat_number) sellerLines.push(`TVA : ${s.vat_number}`);
+  if (s.phone) sellerLines.push(s.phone);
+  if (s.email) sellerLines.push(s.email);
+  
+  sellerLines.forEach((line) => {
+    doc.text(line, rightCol, sellerY, { align: "right" });
+    sellerY += 4.5;
+  });
 
-  y = Math.max(logoBottomY + 4, sellerY + 4);
+  y = Math.max(logoBottomY + 6, sellerY + 2);
+
+  // ━━━ DIVIDER ━━━
   doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  doc.setLineWidth(0.8);
+  doc.setLineWidth(0.6);
   doc.line(margin, y, rightCol, y);
 
-  // ━━━ TITLE ━━━
-  y += 10;
-  doc.setFontSize(28);
+  // ━━━ TITLE + INVOICE NUMBER ━━━
+  y += 12;
+  doc.setFontSize(26);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text("FACTURE", margin, y);
 
-  y += 6;
-  doc.setFontSize(10);
+  // Invoice number — right aligned at same level
+  doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  doc.text(`N° ${invoice.invoice_number}`, margin, y);
+  doc.text(`N° ${invoice.invoice_number}`, rightCol, y, { align: "right" });
 
-  // ━━━ CLIENT & METADATA BOXES ━━━
-  y += 10;
-  const boxH = 32;
-  const boxW = (contentW - 8) / 2;
+  // ━━━ CLIENT & METADATA — side by side ━━━
+  y += 12;
+  const gap = 10;
+  const boxW = (contentW - gap) / 2;
+  const boxPad = 7;
 
-  drawRoundedRect(doc, margin, y, boxW, boxH, 3, LIGHT_BG);
-  let cy = y + 6;
-  doc.setFontSize(7);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-  doc.text("CLIENT", margin + 6, cy);
-  cy += 5;
-
+  // Measure client box height dynamically
+  const clientLines: { text: string; bold: boolean; size: number }[] = [];
   const client = invoice.clients;
   if (client) {
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-    doc.text(client.company_name, margin + 6, cy);
-    cy += 4.5;
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-    if (client.address) { doc.text(client.address, margin + 6, cy); cy += 4; }
-    if (client.postal_code || client.city) {
-      doc.text(`${client.postal_code ?? ""} ${client.city ?? ""}`.trim(), margin + 6, cy);
-      cy += 4;
-    }
-    if (client.vat_number) {
-      doc.setFont("helvetica", "bold");
-      doc.text(`TVA : ${client.vat_number}`, margin + 6, cy);
-    }
+    clientLines.push({ text: client.company_name, bold: true, size: 10.5 });
+    if (client.address) clientLines.push({ text: client.address, bold: false, size: 8.5 });
+    if (client.postal_code || client.city) clientLines.push({ text: `${client.postal_code ?? ""} ${client.city ?? ""}`.trim(), bold: false, size: 8.5 });
+    if (client.vat_number) clientLines.push({ text: `TVA : ${client.vat_number}`, bold: true, size: 8.5 });
   }
+  const clientBoxH = Math.max(36, boxPad + 5 + clientLines.length * 5.5 + boxPad);
 
-  const metaX = margin + boxW + 8;
-  drawRoundedRect(doc, metaX, y, boxW, boxH, 3, LIGHT_BG);
-  let my = y + 6;
-  const metaItems = [
+  // Metadata items
+  const metaItems: [string, string][] = [
     ["DATE D'ÉMISSION", fmtDate(invoice.issue_date)],
     ["DATE D'ÉCHÉANCE", fmtDate(invoice.due_date)],
   ];
   if (invoice.peppol_id) metaItems.push(["PEPPOL ID", invoice.peppol_id]);
+  const metaBoxH = Math.max(clientBoxH, boxPad + metaItems.length * 12 + boxPad);
+  const finalBoxH = Math.max(clientBoxH, metaBoxH);
+
+  // Client box
+  drawRoundedRect(doc, margin, y, boxW, finalBoxH, 2.5, LIGHT_BG, [226, 232, 240] as unknown as RGB);
+  let cy = y + boxPad;
+  doc.setFontSize(7.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
+  doc.text("FACTURER À", margin + boxPad, cy);
+  cy += 6;
+
+  clientLines.forEach((cl) => {
+    doc.setFontSize(cl.size);
+    doc.setFont("helvetica", cl.bold ? "bold" : "normal");
+    doc.setTextColor(cl.bold ? PRIMARY[0] : SLATE[0], cl.bold ? PRIMARY[1] : SLATE[1], cl.bold ? PRIMARY[2] : SLATE[2]);
+    doc.text(cl.text, margin + boxPad, cy);
+    cy += cl.size === 10.5 ? 6 : 5;
+  });
+
+  // Metadata box
+  const metaX = margin + boxW + gap;
+  drawRoundedRect(doc, metaX, y, boxW, finalBoxH, 2.5, LIGHT_BG, [226, 232, 240] as unknown as RGB);
+  let my = y + boxPad;
 
   metaItems.forEach(([label, value]) => {
-    doc.setFontSize(7);
+    doc.setFontSize(7.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-    doc.text(label, metaX + 6, my);
-    my += 4;
-    doc.setFontSize(10);
+    doc.text(label, metaX + boxPad, my);
+    my += 5;
+    doc.setFontSize(10.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-    doc.text(value, metaX + 6, my);
+    doc.text(value, metaX + boxPad, my);
     my += 7;
   });
 
   // ━━━ LINES TABLE ━━━
-  y += boxH + 10;
+  y += finalBoxH + 12;
 
   const lines = invoice.invoice_lines || [];
   const tableBody = lines.map((l) => [
@@ -241,83 +271,95 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
     margin: { left: margin, right: margin },
     head: [["Description", "Qté", "Prix unitaire", "TVA", "Total HTVA"]],
     body: tableBody,
-    styles: { fontSize: 9, cellPadding: 4, lineColor: [226, 232, 240], lineWidth: 0.1 },
+    styles: {
+      fontSize: 9,
+      cellPadding: { top: 4, bottom: 4, left: 5, right: 5 },
+      lineColor: [230, 235, 241],
+      lineWidth: 0.15,
+    },
     headStyles: {
       fillColor: [PRIMARY[0], PRIMARY[1], PRIMARY[2]],
       textColor: 255,
       fontStyle: "bold",
-      fontSize: 8,
-      cellPadding: 5,
+      fontSize: 8.5,
+      cellPadding: { top: 5, bottom: 5, left: 5, right: 5 },
     },
     columnStyles: {
       0: { cellWidth: "auto" },
-      1: { halign: "right", cellWidth: 20 },
-      2: { halign: "right", cellWidth: 28 },
-      3: { halign: "right", cellWidth: 18 },
-      4: { halign: "right", cellWidth: 30 },
+      1: { halign: "right", cellWidth: 22 },
+      2: { halign: "right", cellWidth: 30 },
+      3: { halign: "center", cellWidth: 18 },
+      4: { halign: "right", cellWidth: 32 },
     },
-    alternateRowStyles: { fillColor: [LIGHT_BG[0], LIGHT_BG[1], LIGHT_BG[2]] },
+    alternateRowStyles: { fillColor: [ACCENT_LIGHT[0], ACCENT_LIGHT[1], ACCENT_LIGHT[2]] },
     bodyStyles: { textColor: [PRIMARY[0], PRIMARY[1], PRIMARY[2]] },
   });
 
-  // ━━━ TOTALS ━━━
+  // ━━━ TOTALS — right-aligned block ━━━
   const finalY = (doc as any).lastAutoTable?.finalY ?? y + 20;
-  let totY = finalY + 10;
-  const totLabelX = rightCol - 60;
+  let totY = finalY + 8;
+  const totBoxW = 80;
+  const totBoxX = rightCol - totBoxW;
 
+  // Subtotal
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-  doc.text("Sous-total HTVA", totLabelX, totY);
+  doc.text("Sous-total HTVA", totBoxX, totY);
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(fmtCurrency(invoice.subtotal), rightCol, totY, { align: "right" });
   totY += 6;
 
+  // VAT
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-  doc.text("TVA (21%)", totLabelX, totY);
+  doc.text("TVA", totBoxX, totY);
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
   doc.text(fmtCurrency(invoice.vat_amount), rightCol, totY, { align: "right" });
-  totY += 4;
+  totY += 5;
 
+  // Separator
   doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  doc.setLineWidth(0.6);
-  doc.line(totLabelX, totY, rightCol, totY);
-  totY += 6;
+  doc.setLineWidth(0.5);
+  doc.line(totBoxX, totY, rightCol, totY);
+  totY += 7;
 
-  doc.setFontSize(14);
+  // Total TTC — highlighted
+  drawRoundedRect(doc, totBoxX - 4, totY - 5.5, totBoxW + 4, 10, 2, ACCENT_LIGHT);
+  doc.setFontSize(13);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  doc.text("Total TTC", totLabelX, totY);
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
+  doc.text("Total TTC", totBoxX, totY);
   doc.text(fmtCurrency(invoice.total), rightCol, totY, { align: "right" });
 
   // ━━━ PAYMENT BOX + QR CODE ━━━
-  totY += 14;
+  totY += 16;
   const structComm = generateStructuredCommunication(invoice.invoice_number);
   const hasQr = !!s.iban;
-  const payBoxH = hasQr ? 32 : (s.iban ? 20 : 16);
+  const payBoxH = hasQr ? 34 : (s.iban ? 22 : 18);
 
-  drawRoundedRect(doc, margin, totY - 5, contentW, payBoxH, 3, WARM_BG);
+  drawRoundedRect(doc, margin, totY - 6, contentW, payBoxH, 3, WARM_BG, [245, 228, 180] as unknown as RGB);
 
-  doc.setFontSize(7);
+  // Structured communication
+  doc.setFontSize(7.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-  doc.text("COMMUNICATION STRUCTURÉE", margin + 6, totY);
+  doc.text("COMMUNICATION STRUCTURÉE", margin + boxPad, totY);
   doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-  doc.text(structComm, margin + 6, totY + 7);
+  doc.text(structComm, margin + boxPad, totY + 8);
 
+  // IBAN
   if (s.iban) {
-    const ibanX = margin + 90;
-    doc.setFontSize(7);
+    const ibanX = margin + 95;
+    doc.setFontSize(7.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
     doc.text("IBAN", ibanX, totY);
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-    doc.text(`${s.iban}${s.bic ? `  ·  BIC: ${s.bic}` : ""}`, ibanX, totY + 7);
+    doc.text(`${s.iban}${s.bic ? `  ·  BIC: ${s.bic}` : ""}`, ibanX, totY + 8);
   }
 
   // EPC QR Code
@@ -326,35 +368,37 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
     if (epcPayload) {
       try {
         const qrDataUrl = await generateQrDataUrl(epcPayload);
-        const qrSize = 25;
-        doc.addImage(qrDataUrl, "PNG", rightCol - qrSize, totY - 4, qrSize, qrSize);
+        const qrSize = 24;
+        doc.addImage(qrDataUrl, "PNG", rightCol - qrSize - 2, totY - 4, qrSize, qrSize);
         doc.setFontSize(6);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-        doc.text("Scannez pour payer", rightCol - qrSize + qrSize / 2, totY + qrSize - 2, { align: "center" });
+        doc.text("Scannez pour payer", rightCol - qrSize / 2 - 2, totY + qrSize - 1, { align: "center" });
       } catch { /* skip QR on error */ }
     }
   }
 
-  // ━━━ FOOTER ━━━
-  totY += payBoxH + 6;
+  // ━━━ NOTES ━━━
+  totY += payBoxH + 8;
   if (invoice.notes) {
     doc.setFontSize(8);
     doc.setFont("helvetica", "italic");
     doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
-    doc.text(`Remarques : ${invoice.notes}`, margin, totY);
-    totY += 6;
+    const noteLines = doc.splitTextToSize(`Remarques : ${invoice.notes}`, contentW);
+    doc.text(noteLines, margin, totY);
+    totY += noteLines.length * 4 + 4;
   }
 
+  // ━━━ FOOTER ━━━
+  // Bottom accent bar
+  doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  doc.rect(0, pageH - 8, pageW, 8, "F");
+
+  // Footer text
   doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(180, 180, 180);
-  doc.text("Facture conforme EN 16931 — TVA belge applicable", margin, totY);
-
-  const pageH = doc.internal.pageSize.getHeight();
-  doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  doc.setLineWidth(0.8);
-  doc.line(margin, pageH - 10, rightCol, pageH - 10);
+  doc.setTextColor(255, 255, 255);
+  doc.text("Facture conforme EN 16931 — TVA belge applicable", pageW / 2, pageH - 3, { align: "center" });
 
   if (options?.returnBlob) {
     return doc.output("blob");

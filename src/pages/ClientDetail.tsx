@@ -224,6 +224,36 @@ export default function ClientDetail() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
+          {/* AGO Deadline Indicator */}
+          {agoDeadline && (agoDeadline.isOverdue || agoDeadline.isClose) && (
+            <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${
+              agoDeadline.isOverdue
+                ? "border-destructive/50 bg-destructive/10 text-destructive"
+                : "border-yellow-500/50 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400"
+            }`}>
+              {agoDeadline.isOverdue ? (
+                <AlertTriangle className="h-5 w-5 shrink-0" />
+              ) : (
+                <CalendarClock className="h-5 w-5 shrink-0" />
+              )}
+              <div className="flex-1">
+                <p className="text-sm font-medium">
+                  {agoDeadline.isOverdue
+                    ? `AGO en retard de ${Math.abs(agoDeadline.diffDays)} jour${Math.abs(agoDeadline.diffDays) > 1 ? "s" : ""}`
+                    : `AGO dans ${agoDeadline.diffDays} jour${agoDeadline.diffDays > 1 ? "s" : ""}`}
+                </p>
+                <p className="text-xs opacity-80">
+                  Échéance : {new Date((agoDeadline as any).due_date).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" })}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => {
+                const tabEl = document.querySelector('[data-value="deadlines"]') as HTMLButtonElement;
+                tabEl?.click();
+              }}>
+                Voir deadline
+              </Button>
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             {/* Contact Information */}
             <Card>

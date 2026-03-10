@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, Check } from "lucide-react";
+import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,16 @@ interface UpgradeModalProps {
 
 export function UpgradeModal({ open, onOpenChange }: UpgradeModalProps) {
   const navigate = useNavigate();
+
+  const fireConfetti = useCallback(() => {
+    const end = Date.now() + 600;
+    const colors = ["hsl(var(--primary))", "#fbbf24", "#34d399", "#60a5fa"];
+    (function frame() {
+      confetti({ particleCount: 3, angle: 60, spread: 55, origin: { x: 0, y: 0.7 }, colors });
+      confetti({ particleCount: 3, angle: 120, spread: 55, origin: { x: 1, y: 0.7 }, colors });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    })();
+  }, []);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,8 +103,11 @@ export function UpgradeModal({ open, onOpenChange }: UpgradeModalProps) {
                   <Button
                     className="w-full gap-2"
                     onClick={() => {
-                      onOpenChange(false);
-                      navigate("/settings");
+                      fireConfetti();
+                      setTimeout(() => {
+                        onOpenChange(false);
+                        navigate("/settings");
+                      }, 700);
                     }}
                   >
                     <Sparkles className="h-4 w-4" />

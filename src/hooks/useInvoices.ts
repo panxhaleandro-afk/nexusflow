@@ -19,7 +19,7 @@ export function useInvoices() {
       const { data, error } = await supabase
         .from("invoices")
         .select("*, clients(company_name)")
-        .order("issue_date", { ascending: false });
+        .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },

@@ -116,9 +116,11 @@ export default function Dashboard() {
           <Button variant="outline" onClick={() => navigate("/deadlines")} className="gap-2">
             <CalendarClock className="h-4 w-4" /> Deadlines
           </Button>
-          <Button onClick={() => navigate("/clients/new")} className="gap-2">
-            <Plus className="h-4 w-4" /> Add client
-          </Button>
+          {(!isFreemium || clients.length < 2) && (
+            <Button onClick={() => navigate("/clients/new")} className="gap-2">
+              <Plus className="h-4 w-4" /> Add client
+            </Button>
+          )}
         </div>
       </div>
 

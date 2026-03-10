@@ -268,6 +268,29 @@ export default function ClientNew() {
                 <Label>Délai de paiement (jours)</Label>
                 <Input type="number" min={0} max={365} value={form.payment_delay_days} onChange={(e) => update("payment_delay_days", e.target.value)} placeholder="30" />
               </div>
+              {isBusiness && (
+                <div className="space-y-2">
+                  <Label>Mois de l'AGO</Label>
+                  <Select value={form.ago_month || "none"} onValueChange={(v) => update("ago_month", v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Non défini" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Non défini</SelectItem>
+                      <SelectItem value="janvier">Janvier</SelectItem>
+                      <SelectItem value="février">Février</SelectItem>
+                      <SelectItem value="mars">Mars</SelectItem>
+                      <SelectItem value="avril">Avril</SelectItem>
+                      <SelectItem value="mai">Mai</SelectItem>
+                      <SelectItem value="juin">Juin</SelectItem>
+                      <SelectItem value="juillet">Juillet</SelectItem>
+                      <SelectItem value="août">Août</SelectItem>
+                      <SelectItem value="septembre">Septembre</SelectItem>
+                      <SelectItem value="octobre">Octobre</SelectItem>
+                      <SelectItem value="novembre">Novembre</SelectItem>
+                      <SelectItem value="décembre">Décembre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
 
             <Separator />

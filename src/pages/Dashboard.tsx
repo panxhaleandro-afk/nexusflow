@@ -55,6 +55,7 @@ export default function Dashboard() {
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const { isFreemium, isPro, isTrialing, trialDaysLeft } = useSubscription();
   const navigate = useNavigate();
+  const upgradeModal = useUpgradeModal();
 
   useEffect(() => {
     if (!profileLoading && companyProfile === null) {

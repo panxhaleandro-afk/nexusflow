@@ -26,6 +26,8 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const { isFreemium } = useSubscription();
+  const atClientLimit = isFreemium && clients.length >= 2;
 
   // Group linked clients: show primary rows, hide linked sub-entities
   const displayClients = useMemo(() => {

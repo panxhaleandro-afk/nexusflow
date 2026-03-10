@@ -27,7 +27,7 @@ export function getFiscalPortalLinks(clientType: string): FiscalPortalLink[] {
       description: isBusiness
         ? "Portail fiscal — consultation des avertissements-extraits de rôle"
         : "Portail fiscal — déclaration IPP, avertissements-extraits de rôle",
-      url: "https://eservices.minfin.fgov.be/myminfin-web/",
+      url: "https://eservices.minfin.fgov.be/myminfin-web/pages/fiscaldata",
     },
     {
       label: "Biztax",

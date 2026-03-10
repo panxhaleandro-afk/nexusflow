@@ -61,7 +61,7 @@ export function AppSidebar() {
                         end={item.url === "/dashboard"}
                         className={locked ? "opacity-50 cursor-not-allowed hover:bg-transparent" : "hover:bg-sidebar-accent"}
                         activeClassName={locked ? "" : "bg-sidebar-accent text-sidebar-accent-foreground font-medium"}
-                        onClick={locked ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+                        onClick={locked ? (e: React.MouseEvent) => { e.preventDefault(); upgradeModal.show(); } : undefined}
                       >
                         <item.icon className="h-4 w-4" />
                         {!collapsed && (

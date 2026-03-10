@@ -75,8 +75,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 border-b bg-card/80 backdrop-blur-md">
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
           <Link to="/" className="flex items-center gap-2">
-            <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded-lg object-contain" />
-            <span className="text-lg font-bold text-foreground">NexusFlow</span>
+            <img src={nexusflowLogo} alt="NexusFlow" className="h-10 w-10 rounded-lg object-contain" />
+            <span className="text-xl font-bold text-foreground">NexusFlow</span>
           </Link>
           <div className="hidden items-center gap-6 md:flex">
             <a href="#features" className="text-sm text-muted-foreground transition-colors hover:text-foreground">

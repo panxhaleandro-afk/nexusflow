@@ -19,6 +19,22 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+const PRO_BENEFITS = [
+  "Clients illimités",
+  "Deadlines & rappels automatiques",
+  "Analyses de facturation avancées",
+  "Module dépenses & conseiller financier IA",
+  "Stockage 2 GB",
+];
 
 export default function Clients() {
   const { data: clients = [], isLoading } = useClients();
@@ -26,6 +42,7 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const { isFreemium } = useSubscription();
   const atClientLimit = isFreemium && clients.length >= 2;
 

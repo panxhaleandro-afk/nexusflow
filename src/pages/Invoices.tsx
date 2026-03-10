@@ -39,18 +39,33 @@ import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
-  draft: "bg-muted text-muted-foreground",
-  sent: "bg-blue-100 text-blue-700",
-  paid: "bg-green-100 text-green-700",
-  cancelled: "bg-red-100 text-red-700",
+  draft: "bg-slate-100 text-slate-600 border-slate-200",
+  sent: "bg-sky-50 text-sky-700 border-sky-200",
+  paid: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+const statusDots: Record<string, string> = {
+  draft: "bg-slate-400",
+  sent: "bg-sky-500",
+  paid: "bg-emerald-500",
+  cancelled: "bg-rose-500",
 };
 
 const einvoiceStatusColors: Record<string, string> = {
-  not_sent: "bg-muted text-muted-foreground",
-  queued: "bg-amber-100 text-amber-700",
-  sent: "bg-blue-100 text-blue-700",
-  delivered: "bg-green-100 text-green-700",
-  rejected: "bg-red-100 text-red-700",
+  not_sent: "bg-slate-100 text-slate-600 border-slate-200",
+  queued: "bg-amber-50 text-amber-700 border-amber-200",
+  sent: "bg-sky-50 text-sky-700 border-sky-200",
+  delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  rejected: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+const einvoiceDots: Record<string, string> = {
+  not_sent: "bg-slate-400",
+  queued: "bg-amber-500",
+  sent: "bg-sky-500",
+  delivered: "bg-emerald-500",
+  rejected: "bg-rose-500",
 };
 
 const einvoiceStatusLabels: Record<string, string> = {
@@ -432,26 +447,40 @@ export default function Invoices() {
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>
                         <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
-                          <SelectTrigger className="w-28 h-7 text-xs">
-                            <Badge variant="outline" className={`${statusColors[inv.status]} text-xs`}>{inv.status}</Badge>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${statusDots[inv.status]}`} />
+                              <span className={`font-medium`}>{inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}</span>
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             {["draft", "sent", "paid", "cancelled"].map((s) => (
-                              <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${statusDots[s]}`} />
+                                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                                </span>
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </TableCell>
                       <TableCell>
                         <Select value={inv.einvoice_status || "not_sent"} onValueChange={(v) => handleEinvoiceStatusChange(inv.id, v)}>
-                          <SelectTrigger className="w-28 h-7 text-xs">
-                            <Badge variant="outline" className={`${einvoiceStatusColors[inv.einvoice_status || "not_sent"]} text-xs`}>
-                              {einvoiceStatusLabels[inv.einvoice_status || "not_sent"]}
-                            </Badge>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${einvoiceDots[inv.einvoice_status || "not_sent"]}`} />
+                              <span className="font-medium">{einvoiceStatusLabels[inv.einvoice_status || "not_sent"]}</span>
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             {["not_sent", "queued", "sent", "delivered", "rejected"].map((s) => (
-                              <SelectItem key={s} value={s}>{einvoiceStatusLabels[s]}</SelectItem>
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${einvoiceDots[s]}`} />
+                                  {einvoiceStatusLabels[s]}
+                                </span>
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

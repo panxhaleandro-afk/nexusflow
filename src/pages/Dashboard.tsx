@@ -125,6 +125,16 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {isTrialing && (
+        <Alert className="border-primary/30 bg-primary/5">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>Vous êtes en période d'essai Pro — il vous reste <strong>{trialDaysLeft} jour{trialDaysLeft > 1 ? "s" : ""}</strong>.</span>
+            <Button variant="outline" size="sm" onClick={() => navigate("/settings")}>Gérer l'abonnement</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">

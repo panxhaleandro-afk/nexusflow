@@ -49,7 +49,14 @@ export default function Dashboard() {
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();
   const { data: expenses = [] } = useExpenses();
+  const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!profileLoading && companyProfile === null) {
+      navigate("/onboarding", { replace: true });
+    }
+  }, [profileLoading, companyProfile, navigate]);
 
   const totalClients = clients.length;
   const activeClients = clients.filter((c) => c.status === "active").length;

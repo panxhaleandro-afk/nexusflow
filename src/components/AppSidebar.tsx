@@ -49,21 +49,30 @@ export function AppSidebar() {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink
-                      to={item.url}
-                      end={item.url === "/dashboard"}
-                      className="hover:bg-sidebar-accent"
-                      activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                    >
-                      <item.icon className="h-4 w-4" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.map((item) => {
+                const locked = item.requiresPro && isFreemium;
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild>
+                      <NavLink
+                        to={locked ? "#" : item.url}
+                        end={item.url === "/dashboard"}
+                        className={locked ? "opacity-50 cursor-not-allowed hover:bg-transparent" : "hover:bg-sidebar-accent"}
+                        activeClassName={locked ? "" : "bg-sidebar-accent text-sidebar-accent-foreground font-medium"}
+                        onClick={locked ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+                      >
+                        <item.icon className="h-4 w-4" />
+                        {!collapsed && (
+                          <span className="flex items-center gap-2">
+                            {item.title}
+                            {locked && <Lock className="h-3 w-3 text-muted-foreground" />}
+                          </span>
+                        )}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
               {role === "admin" && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild>

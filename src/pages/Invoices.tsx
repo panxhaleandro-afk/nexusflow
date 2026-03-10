@@ -475,7 +475,12 @@ export default function Invoices() {
                           </SelectTrigger>
                           <SelectContent>
                             {["not_sent", "queued", "sent", "delivered", "rejected"].map((s) => (
-                              <SelectItem key={s} value={s}>{einvoiceStatusLabels[s]}</SelectItem>
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${einvoiceDots[s]}`} />
+                                  {einvoiceStatusLabels[s]}
+                                </span>
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

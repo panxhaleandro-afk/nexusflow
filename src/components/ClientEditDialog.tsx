@@ -65,6 +65,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         myminfin_access: client.myminfin_access || "",
         payment_delay_days: String(client.payment_delay_days ?? 30),
         peppol_endpoint_id: client.peppol_endpoint_id || "",
+        ago_month: (client as any).ago_month || "",
       });
     }
   }, [client, open]);

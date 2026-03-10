@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { FeatureGate } from "@/components/FeatureGate";
 import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline } from "@/hooks/useDeadlines";
 import { useClients } from "@/hooks/useClients";
 import { useObligationTypes } from "@/hooks/useObligationTypes";

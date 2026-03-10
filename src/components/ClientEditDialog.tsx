@@ -39,6 +39,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     myminfin_access: "",
     payment_delay_days: "30",
     peppol_endpoint_id: "",
+    ago_month: "",
   });
 
   useEffect(() => {

@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.translate-email]
 verify_jwt = false
+
+[functions.bce-lookup]
+verify_jwt = false

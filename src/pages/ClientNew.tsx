@@ -91,6 +91,10 @@ export default function ClientNew() {
         <ArrowLeft className="h-4 w-4" /> Back to clients
       </Button>
 
+      <BceLookupButton
+        onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))}
+        initialNumber={form.company_number}
+      />
       <ClientAIExtractor onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))} />
 
       <form onSubmit={handleSubmit} className="space-y-6">

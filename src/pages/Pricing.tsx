@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,8 @@ import nexusflowLogo from "@/assets/nexusflow-logo.png";
 const tiers = [
   {
     name: "Freemium",
-    price: "0",
+    monthlyPrice: 0,
+    yearlyPrice: 0,
     description: "Pour les indépendants qui démarrent",
     badge: null,
     features: [
@@ -24,7 +26,8 @@ const tiers = [
   },
   {
     name: "Pro",
-    price: "7",
+    monthlyPrice: 7,
+    yearlyPrice: 70,
     description: "Pour les cabinets en croissance",
     badge: "Populaire",
     features: [
@@ -41,7 +44,8 @@ const tiers = [
   },
   {
     name: "Enterprise",
-    price: "Sur mesure",
+    monthlyPrice: null,
+    yearlyPrice: null,
     description: "Pour les grands cabinets",
     badge: null,
     features: [
@@ -61,6 +65,7 @@ const tiers = [
 
 export default function Pricing() {
   const navigate = useNavigate();
+  const [isYearly, setIsYearly] = useState(false);
 
   return (
     <div className="min-h-screen bg-background">
@@ -84,60 +89,88 @@ export default function Pricing() {
           Un plan pour chaque cabinet
         </h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          Commencez gratuitement, évoluez sans limites. Tous les prix sont HT/mois.
+          Commencez gratuitement, évoluez sans limites. Tous les prix sont HT.
         </p>
+
+        {/* Toggle mensuel / annuel */}
+        <div className="mt-8 inline-flex items-center gap-3 rounded-full border bg-card p-1">
+          <button
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-medium transition-colors",
+              !isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            )}
+            onClick={() => setIsYearly(false)}
+          >
+            Mensuel
+          </button>
+          <button
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-medium transition-colors",
+              isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            )}
+            onClick={() => setIsYearly(true)}
+          >
+            Annuel
+            <Badge variant="secondary" className="ml-2 text-xs">-17%</Badge>
+          </button>
+        </div>
       </section>
 
       {/* Pricing Cards */}
       <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-24 md:grid-cols-3">
-        {tiers.map((tier) => (
-          <Card
-            key={tier.name}
-            className={cn(
-              "relative flex flex-col",
-              tier.highlighted && "border-primary shadow-lg ring-1 ring-primary"
-            )}
-          >
-            {tier.badge && (
-              <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
-                {tier.badge}
-              </Badge>
-            )}
-            <CardHeader className="text-center">
-              <CardTitle className="text-xl">{tier.name}</CardTitle>
-              <CardDescription>{tier.description}</CardDescription>
-              <div className="mt-4">
-                {tier.price === "Sur mesure" ? (
-                  <span className="text-3xl font-bold text-foreground">Sur mesure</span>
-                ) : (
-                  <>
-                    <span className="text-4xl font-bold text-foreground">€{tier.price}</span>
-                    <span className="text-muted-foreground">/mois</span>
-                  </>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="flex-1">
-              <ul className="space-y-3">
-                {tier.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-sm">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                    <span className="text-foreground">{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button
-                className="w-full"
-                variant={tier.highlighted ? "default" : "outline"}
-                onClick={() => navigate("/signup")}
-              >
-                {tier.cta}
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
+        {tiers.map((tier) => {
+          const price = isYearly ? tier.yearlyPrice : tier.monthlyPrice;
+          const period = isYearly ? "/an" : "/mois";
+
+          return (
+            <Card
+              key={tier.name}
+              className={cn(
+                "relative flex flex-col",
+                tier.highlighted && "border-primary shadow-lg ring-1 ring-primary"
+              )}
+            >
+              {tier.badge && (
+                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2">
+                  {tier.badge}
+                </Badge>
+              )}
+              <CardHeader className="text-center">
+                <CardTitle className="text-xl">{tier.name}</CardTitle>
+                <CardDescription>{tier.description}</CardDescription>
+                <div className="mt-4">
+                  {price === null ? (
+                    <span className="text-3xl font-bold text-foreground">Sur mesure</span>
+                  ) : (
+                    <>
+                      <span className="text-4xl font-bold text-foreground">€{price}</span>
+                      <span className="text-muted-foreground">{period}</span>
+                    </>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <ul className="space-y-3">
+                  {tier.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                      <span className="text-foreground">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  className="w-full"
+                  variant={tier.highlighted ? "default" : "outline"}
+                  onClick={() => navigate("/signup")}
+                >
+                  {tier.cta}
+                </Button>
+              </CardFooter>
+            </Card>
+          );
+        })}
       </section>
     </div>
   );

@@ -1,8 +1,8 @@
 import { ReactNode } from "react";
 import { useSubscription, SubscriptionPlan } from "@/hooks/useSubscription";
-import { Lock, Sparkles, Check } from "lucide-react";
+import { Lock, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { ProBadge } from "@/components/ProBadge";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 
 interface FeatureGateProps {

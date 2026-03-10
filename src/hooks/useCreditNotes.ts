@@ -58,11 +58,27 @@ export function useCreateCreditNote() {
       lines: { description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number }[];
     }) => {
       const { lines, ...cnData } = creditNote;
-      const { data: cn, error } = await supabase
-        .from("credit_notes")
-        .insert({ ...cnData, created_by: user!.id } as any)
-        .select()
-        .single();
+
+      const attemptInsert = async (cnNumber: string) => {
+        const { data: cn, error } = await supabase
+          .from("credit_notes")
+          .insert({ ...cnData, credit_note_number: cnNumber, created_by: user!.id } as any)
+          .select()
+          .single();
+        return { cn, error };
+      };
+
+      let { cn, error } = await attemptInsert(creditNote.credit_note_number);
+
+      // Retry once on unique constraint violation
+      if (error && error.code === "23505" && error.message?.includes("credit_note_number")) {
+        const { data: newNum, error: rpcErr } = await supabase.rpc("next_credit_note_number", { _user_id: user!.id });
+        if (rpcErr) throw rpcErr;
+        const result = await attemptInsert(newNum as string);
+        cn = result.cn;
+        error = result.error;
+      }
+
       if (error) throw error;
 
       if (lines.length > 0) {

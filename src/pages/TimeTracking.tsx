@@ -640,6 +640,6 @@ export default function TimeTracking() {
 
       <ManualEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
-    </FeatureGate>
+    </>
   );
 }

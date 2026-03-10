@@ -1,8 +1,10 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Lock, Crown } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";
+import { useSubscription } from "@/hooks/useSubscription";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
+import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
   SidebarContent,

@@ -108,7 +108,18 @@ export default function ClientNew() {
       </Button>
 
       <BceLookupButton
-        onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))}
+        onExtracted={(data) => setForm((prev) => {
+          const next = { ...prev, ...data };
+          // Sync company_number ↔ vat_number
+          if (data.company_number && !data.vat_number) {
+            next.vat_number = "BE" + data.company_number.replace(/[\.\s-]/g, "");
+          }
+          if (data.vat_number && !data.company_number) {
+            const digits = data.vat_number.replace(/^BE/i, "").replace(/[\.\s-]/g, "");
+            if (digits.length >= 9) next.company_number = digits.replace(/(\d{4})(\d{3})(\d{3})/, "$1.$2.$3");
+          }
+          return next;
+        })}
         initialNumber={form.company_number}
       />
       <ClientAIExtractor onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))} />

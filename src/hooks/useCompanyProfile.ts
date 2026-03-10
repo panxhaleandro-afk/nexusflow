@@ -22,6 +22,7 @@ export interface CompanyProfile {
   late_penalty_text: string | null;
   legal_mentions: string | null;
   footer_text: string | null;
+  ago_deadline_days_before: number | null;
 }
 
 export function useCompanyProfile() {

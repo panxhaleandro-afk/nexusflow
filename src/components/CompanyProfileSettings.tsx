@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Building2, Save, Upload, X, FileText } from "lucide-react";
+import { Building2, Save, Upload, X, FileText, CalendarClock } from "lucide-react";
 
 const DEFAULT_PAYMENT_TERMS = "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.";
 const DEFAULT_LATE_PENALTY = "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable, conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales. Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €, à titre de dommages et intérêts conventionnels.";
@@ -41,6 +41,7 @@ export function CompanyProfileSettings() {
     late_penalty_text: DEFAULT_LATE_PENALTY,
     legal_mentions: DEFAULT_LEGAL_MENTIONS,
     footer_text: DEFAULT_FOOTER,
+    ago_deadline_days_before: 15,
   });
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export function CompanyProfileSettings() {
         late_penalty_text: profile.late_penalty_text || DEFAULT_LATE_PENALTY,
         legal_mentions: profile.legal_mentions || DEFAULT_LEGAL_MENTIONS,
         footer_text: profile.footer_text || DEFAULT_FOOTER,
+        ago_deadline_days_before: profile.ago_deadline_days_before ?? 15,
       });
     }
   }, [profile]);
@@ -255,6 +257,38 @@ export function CompanyProfileSettings() {
               placeholder="Ex : Facture conforme EN 16931…"
               maxLength={200}
             />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* AGO Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <CalendarClock className="h-4 w-4" /> Assemblée Générale (AGO)
+          </CardTitle>
+          <CardDescription>
+            Configurez le rappel automatique pour les assemblées générales ordinaires de vos clients
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2 max-w-xs">
+            <Label htmlFor="cp_ago_days">Jours avant la fin du mois de l'AGO</Label>
+            <div className="flex items-center gap-3">
+              <Input
+                id="cp_ago_days"
+                type="number"
+                min={0}
+                max={30}
+                value={form.ago_deadline_days_before}
+                onChange={(e) => setForm((f) => ({ ...f, ago_deadline_days_before: Math.max(0, Math.min(30, parseInt(e.target.value) || 0)) }))}
+                className="w-20"
+              />
+              <span className="text-sm text-muted-foreground">jours</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              La deadline AGO sera créée ce nombre de jours avant le dernier jour du mois prévu. Ex : 15 jours → AGO en juin = deadline le 15 juin.
+            </p>
           </div>
         </CardContent>
       </Card>

@@ -22,13 +22,11 @@ function parseAgoMonth(raw: string): number | null {
   return MONTH_MAP[cleaned] ?? null;
 }
 
-/** Returns a date 15 days before the last day of the given month/year. */
-function dueDate15BeforeEnd(year: number, monthIndex: number): string {
-  // Last day of the month
+/** Returns a date N days before the last day of the given month/year. */
+function dueDateBeforeEnd(year: number, monthIndex: number, daysBefore: number): string {
   const lastDay = new Date(year, monthIndex + 1, 0);
-  // 15 days before
   const due = new Date(lastDay);
-  due.setDate(due.getDate() - 15);
+  due.setDate(due.getDate() - daysBefore);
   return due.toISOString().slice(0, 10); // YYYY-MM-DD
 }
 
@@ -59,6 +57,17 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Fetch per-user AGO offset settings
+    const userIds = [...new Set(clients.map((c: any) => c.created_by))];
+    const { data: profiles } = await supabase
+      .from("company_profiles")
+      .select("user_id, ago_deadline_days_before")
+      .in("user_id", userIds);
+    const offsetMap = new Map<string, number>();
+    for (const p of (profiles || []) as any[]) {
+      offsetMap.set(p.user_id, p.ago_deadline_days_before ?? 15);
+    }
+
     // Fetch existing AGO deadlines for this year to avoid duplicates
     const { data: existingDeadlines, error: dlErr } = await supabase
       .from("deadlines")
@@ -84,7 +93,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const dueDate = dueDate15BeforeEnd(currentYear, monthIndex);
+      const daysBefore = offsetMap.get(client.created_by) ?? 15;
+      const dueDate = dueDateBeforeEnd(currentYear, monthIndex, daysBefore);
 
       // Don't create deadlines that are already far in the past (> 30 days ago)
       const dueDateObj = new Date(dueDate);

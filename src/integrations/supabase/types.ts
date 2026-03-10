@@ -487,6 +487,7 @@ export type Database = {
         Row: {
           accent_color: string | null
           address: string | null
+          ago_deadline_days_before: number
           bic: string | null
           city: string | null
           company_name: string | null
@@ -510,6 +511,7 @@ export type Database = {
         Insert: {
           accent_color?: string | null
           address?: string | null
+          ago_deadline_days_before?: number
           bic?: string | null
           city?: string | null
           company_name?: string | null
@@ -533,6 +535,7 @@ export type Database = {
         Update: {
           accent_color?: string | null
           address?: string | null
+          ago_deadline_days_before?: number
           bic?: string | null
           city?: string | null
           company_name?: string | null

@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.financial-advisor]
 verify_jwt = false
+
+[functions.invoice-reminders]
+verify_jwt = false
+
+[functions.translate-email]
+verify_jwt = false

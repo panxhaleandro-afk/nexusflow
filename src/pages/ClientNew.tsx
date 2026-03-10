@@ -49,6 +49,7 @@ export default function ClientNew() {
     intervat_access: "",
     myminfin_access: "",
     payment_delay_days: "30",
+    ago_month: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));

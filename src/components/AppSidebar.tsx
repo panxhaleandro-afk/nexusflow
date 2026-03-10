@@ -34,6 +34,7 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { signOut, user } = useAuth();
   const { data: role } = useUserRole();
+  const { isFreemium, isTrialing, trialDaysLeft } = useSubscription();
 
   return (
     <Sidebar collapsible="icon">

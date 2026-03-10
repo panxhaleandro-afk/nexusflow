@@ -238,7 +238,10 @@ export default function Dashboard() {
             <div className="rounded-full bg-primary/10 p-3">
               <Lock className="h-6 w-6 text-muted-foreground" />
             </div>
-            <h3 className="text-base font-semibold">Analyse financière</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-semibold">Analyse financière</h3>
+              <ProBadge />
+            </div>
             <p className="text-sm text-muted-foreground max-w-sm">
               Les KPIs financiers et graphiques sont disponibles avec le plan Pro.
             </p>

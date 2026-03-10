@@ -21,12 +21,12 @@ import {
 import { Button } from "@/components/ui/button";
 
 const navItems = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Clients", url: "/clients", icon: Users },
-  { title: "Deadlines", url: "/deadlines", icon: CalendarClock },
-  { title: "Time Tracking", url: "/time", icon: Timer },
-  { title: "Invoices", url: "/invoices", icon: Receipt },
-  { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
+  { title: "Clients", url: "/clients", icon: Users, requiresPro: false },
+  { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: false },
+  { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: true },
+  { title: "Invoices", url: "/invoices", icon: Receipt, requiresPro: false },
+  { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },
 ];
 
 export function AppSidebar() {

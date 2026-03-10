@@ -455,7 +455,12 @@ export default function Invoices() {
                           </SelectTrigger>
                           <SelectContent>
                             {["draft", "sent", "paid", "cancelled"].map((s) => (
-                              <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</SelectItem>
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${statusDots[s]}`} />
+                                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                                </span>
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>

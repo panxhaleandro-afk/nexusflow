@@ -9,6 +9,7 @@ import { useUpdateSubscription } from "@/hooks/useSubscription";
 import { useToast } from "@/hooks/use-toast";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import { addDays } from "date-fns";
+import { PaymentMethodDialog } from "@/components/PaymentMethodDialog";
 
 const tiers = [
   {
@@ -71,15 +72,24 @@ export default function SelectPlan() {
   const navigate = useNavigate();
   const [isYearly, setIsYearly] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
   const updateSub = useUpdateSubscription();
   const { toast } = useToast();
 
-  const handleSelect = async (planKey: "freemium" | "pro" | "enterprise") => {
+  const handleSelect = (planKey: "freemium" | "pro" | "enterprise") => {
     if (planKey === "enterprise") {
       navigate("/contact");
       return;
     }
+    if (planKey === "pro") {
+      setShowPayment(true);
+      return;
+    }
+    // Freemium — activate directly
+    activatePlan("freemium");
+  };
 
+  const activatePlan = async (planKey: "freemium" | "pro") => {
     setLoading(true);
     try {
       await updateSub.mutateAsync({
@@ -97,6 +107,11 @@ export default function SelectPlan() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handlePaymentConfirm = async () => {
+    setShowPayment(false);
+    await activatePlan("pro");
   };
 
   return (
@@ -187,6 +202,13 @@ export default function SelectPlan() {
           );
         })}
       </section>
+
+      <PaymentMethodDialog
+        open={showPayment}
+        onOpenChange={setShowPayment}
+        onConfirm={handlePaymentConfirm}
+        loading={loading}
+      />
     </div>
   );
 }

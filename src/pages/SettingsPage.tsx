@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Crown, Sparkles } from "lucide-react";
 import { addDays } from "date-fns";
 import { useState } from "react";
+import { PaymentMethodDialog } from "@/components/PaymentMethodDialog";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -20,8 +21,9 @@ export default function SettingsPage() {
   const updateSub = useUpdateSubscription();
   const { toast } = useToast();
   const [upgrading, setUpgrading] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
 
-  const handleUpgrade = async () => {
+  const handleUpgradeConfirm = async () => {
     setUpgrading(true);
     try {
       await updateSub.mutateAsync({
@@ -29,6 +31,7 @@ export default function SettingsPage() {
         billing_period: "monthly",
         trial_ends_at: addDays(new Date(), 14).toISOString(),
       });
+      setShowPayment(false);
       toast({
         title: "Essai Pro activé ! 🎉",
         description: "Vous bénéficiez de 14 jours d'essai gratuit de toutes les fonctionnalités Pro.",
@@ -91,9 +94,9 @@ export default function SettingsPage() {
                 <p>Le plan <strong>Pro</strong> inclut : clients illimités, deadlines avancées, time tracking, compliance AML/KYC, et plus encore.</p>
                 <p className="mt-1">Essayez gratuitement pendant 14 jours, sans engagement.</p>
               </div>
-              <Button onClick={handleUpgrade} disabled={upgrading} className="gap-2">
+              <Button onClick={() => setShowPayment(true)} disabled={upgrading} className="gap-2">
                 <Crown className="h-4 w-4" />
-                {upgrading ? "Activation…" : "Passer au Pro — Essai 14 jours gratuit"}
+                Passer au Pro — Essai 14 jours gratuit
               </Button>
             </div>
           ) : (
@@ -171,6 +174,13 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <PaymentMethodDialog
+        open={showPayment}
+        onOpenChange={setShowPayment}
+        onConfirm={handleUpgradeConfirm}
+        loading={upgrading}
+      />
     </div>
   );
 }

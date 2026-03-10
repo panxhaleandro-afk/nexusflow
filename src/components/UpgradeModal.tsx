@@ -103,8 +103,11 @@ export function UpgradeModal({ open, onOpenChange }: UpgradeModalProps) {
                   <Button
                     className="w-full gap-2"
                     onClick={() => {
-                      onOpenChange(false);
-                      navigate("/settings");
+                      fireConfetti();
+                      setTimeout(() => {
+                        onOpenChange(false);
+                        navigate("/settings");
+                      }, 700);
                     }}
                   >
                     <Sparkles className="h-4 w-4" />

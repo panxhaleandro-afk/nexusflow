@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil } from "lucide-react";
 import ClientEditDialog from "@/components/ClientEditDialog";
 import FiscalPortalsCard from "@/components/FiscalPortalsCard";
+import BceLookupButton from "@/components/BceLookupButton";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";

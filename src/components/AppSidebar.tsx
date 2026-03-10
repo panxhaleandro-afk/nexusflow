@@ -1,4 +1,5 @@
 import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Lock, Crown } from "lucide-react";
+import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -35,6 +36,7 @@ export function AppSidebar() {
   const { signOut, user } = useAuth();
   const { data: role } = useUserRole();
   const { isFreemium, isTrialing, trialDaysLeft } = useSubscription();
+  const upgradeModal = useUpgradeModal();
 
   return (
     <Sidebar collapsible="icon">
@@ -59,7 +61,7 @@ export function AppSidebar() {
                         end={item.url === "/dashboard"}
                         className={locked ? "opacity-50 cursor-not-allowed hover:bg-transparent" : "hover:bg-sidebar-accent"}
                         activeClassName={locked ? "" : "bg-sidebar-accent text-sidebar-accent-foreground font-medium"}
-                        onClick={locked ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+                        onClick={locked ? (e: React.MouseEvent) => { e.preventDefault(); upgradeModal.show(); } : undefined}
                       >
                         <item.icon className="h-4 w-4" />
                         {!collapsed && (
@@ -111,6 +113,7 @@ export function AppSidebar() {
           {!collapsed && "Sign out"}
         </Button>
       </SidebarFooter>
+      <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </Sidebar>
   );
 }

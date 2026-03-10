@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3, Lock, Sparkles } from "lucide-react";
+import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const { isFreemium, isPro, isTrialing, trialDaysLeft } = useSubscription();
   const navigate = useNavigate();
+  const upgradeModal = useUpgradeModal();
 
   useEffect(() => {
     if (!profileLoading && companyProfile === null) {
@@ -117,7 +119,11 @@ export default function Dashboard() {
           <Button variant="outline" onClick={() => navigate("/deadlines")} className="gap-2">
             <CalendarClock className="h-4 w-4" /> Deadlines
           </Button>
-          {(!isFreemium || clients.length < 2) && (
+          {isFreemium && clients.length >= 2 ? (
+            <Button onClick={upgradeModal.show} className="gap-2">
+              <Lock className="h-4 w-4" /> Limite atteinte — Passer au Pro
+            </Button>
+          ) : (
             <Button onClick={() => navigate("/clients/new")} className="gap-2">
               <Plus className="h-4 w-4" /> Add client
             </Button>
@@ -228,15 +234,15 @@ export default function Dashboard() {
       ) : (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <div className="rounded-full bg-muted p-3">
+            <div className="rounded-full bg-primary/10 p-3">
               <Lock className="h-6 w-6 text-muted-foreground" />
             </div>
             <h3 className="text-base font-semibold">Analyse financière</h3>
             <p className="text-sm text-muted-foreground max-w-sm">
               Les KPIs financiers et graphiques sont disponibles avec le plan Pro.
             </p>
-            <Button variant="default" size="sm" onClick={() => navigate("/settings")}>
-              Passer au Pro
+            <Button className="gap-2" size="sm" onClick={upgradeModal.show}>
+              <Sparkles className="h-4 w-4" /> Passer au Pro
             </Button>
           </CardContent>
         </Card>
@@ -383,6 +389,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       )}
+      <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </div>
   );
 }

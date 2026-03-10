@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Building2, Save, Upload, X, FileText } from "lucide-react";
+import { Building2, Save, Upload, X, FileText, CalendarClock } from "lucide-react";
 
 const DEFAULT_PAYMENT_TERMS = "Paiement à 30 jours à compter de la date de facture, sauf mention contraire.";
 const DEFAULT_LATE_PENALTY = "En cas de retard de paiement, un intérêt de retard de 10% par an sera appliqué de plein droit et sans mise en demeure préalable, conformément à la loi du 2 août 2002 concernant la lutte contre le retard de paiement dans les transactions commerciales. Toute somme impayée à l'échéance sera en outre majorée d'une indemnité forfaitaire de 10% du montant dû, avec un minimum de 40,00 €, à titre de dommages et intérêts conventionnels.";

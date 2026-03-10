@@ -25,6 +25,7 @@ import Pricing from "./pages/Pricing";
 import AboutPage from "./pages/AboutPage";
 import ContactPage from "./pages/ContactPage";
 import Onboarding from "./pages/Onboarding";
+import SelectPlan from "./pages/SelectPlan";
 
 const queryClient = new QueryClient();
 

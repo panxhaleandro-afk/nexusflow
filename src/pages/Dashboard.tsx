@@ -9,7 +9,8 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3, Lock } from "lucide-react";
+import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3, Lock, Sparkles } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
@@ -51,7 +52,7 @@ export default function Dashboard() {
   const { data: invoices = [] } = useInvoices();
   const { data: expenses = [] } = useExpenses();
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
-  const { isFreemium, isPro } = useSubscription();
+  const { isFreemium, isPro, isTrialing, trialDaysLeft } = useSubscription();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -123,6 +124,16 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      {isTrialing && (
+        <Alert className="border-primary/30 bg-primary/5">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>Vous êtes en période d'essai Pro — il vous reste <strong>{trialDaysLeft} jour{trialDaysLeft > 1 ? "s" : ""}</strong>.</span>
+            <Button variant="outline" size="sm" onClick={() => navigate("/settings")}>Gérer l'abonnement</Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid gap-4 md:grid-cols-4">
         <Card>

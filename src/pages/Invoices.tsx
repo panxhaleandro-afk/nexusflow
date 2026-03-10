@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { useSubscription } from "@/hooks/useSubscription";
+import { FeatureGate } from "@/components/FeatureGate";
 import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";

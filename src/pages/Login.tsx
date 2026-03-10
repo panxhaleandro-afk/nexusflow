@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useToast } from "@/hooks/use-toast";
 import { MfaChallenge } from "@/components/MfaChallenge";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
+import PublicFooter from "@/components/PublicFooter";
 
 export default function Login() {
   const [email, setEmail] = useState("");

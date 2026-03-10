@@ -1,14 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useExpenses } from "@/hooks/useExpenses";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3 } from "lucide-react";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
-import { useNavigate } from "react-router-dom";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
 
@@ -48,7 +49,14 @@ export default function Dashboard() {
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();
   const { data: expenses = [] } = useExpenses();
+  const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!profileLoading && companyProfile === null) {
+      navigate("/onboarding", { replace: true });
+    }
+  }, [profileLoading, companyProfile, navigate]);
 
   const totalClients = clients.length;
   const activeClients = clients.filter((c) => c.status === "active").length;

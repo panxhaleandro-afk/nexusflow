@@ -36,6 +36,7 @@ export function AppSidebar() {
   const { signOut, user } = useAuth();
   const { data: role } = useUserRole();
   const { isFreemium, isTrialing, trialDaysLeft } = useSubscription();
+  const upgradeModal = useUpgradeModal();
 
   return (
     <Sidebar collapsible="icon">

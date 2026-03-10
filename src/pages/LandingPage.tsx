@@ -227,7 +227,7 @@ export default function LandingPage() {
       <footer className="border-t bg-card py-12">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-6 md:flex-row">
           <div className="flex items-center gap-2">
-            <img src={nexusflowLogo} alt="NexusFlow" className="h-6 w-6 rounded object-contain" />
+            <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded object-contain" />
             <span className="text-sm font-semibold text-foreground">NexusFlow</span>
           </div>
           <div className="flex gap-6 text-sm text-muted-foreground">

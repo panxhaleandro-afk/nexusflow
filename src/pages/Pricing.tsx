@@ -69,7 +69,7 @@ export default function Pricing() {
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate("/")}>
-            <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded-lg object-contain" />
+            <img src={nexusflowLogo} alt="NexusFlow" className="h-10 w-10 rounded-lg object-contain" />
             <span className="text-lg font-semibold text-foreground">NexusFlow</span>
           </div>
           <div className="flex gap-2">

@@ -49,7 +49,7 @@ export function MfaChallenge({ onSuccess }: MfaChallengeProps) {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-2 h-12 w-12 object-contain" />
+          <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-3 h-16 w-16 object-contain" />
           <ShieldCheck className="mx-auto h-8 w-8 text-primary mb-2" />
           <CardTitle className="text-2xl">Two-Factor Verification</CardTitle>
           <CardDescription>Enter the 6-digit code from your authenticator app</CardDescription>

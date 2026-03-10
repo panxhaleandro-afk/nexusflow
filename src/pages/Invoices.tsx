@@ -462,10 +462,11 @@ export default function Invoices() {
                       </TableCell>
                       <TableCell>
                         <Select value={inv.einvoice_status || "not_sent"} onValueChange={(v) => handleEinvoiceStatusChange(inv.id, v)}>
-                          <SelectTrigger className="w-28 h-7 text-xs">
-                            <Badge variant="outline" className={`${einvoiceStatusColors[inv.einvoice_status || "not_sent"]} text-xs`}>
-                              {einvoiceStatusLabels[inv.einvoice_status || "not_sent"]}
-                            </Badge>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${einvoiceDots[inv.einvoice_status || "not_sent"]}`} />
+                              <span className="font-medium">{einvoiceStatusLabels[inv.einvoice_status || "not_sent"]}</span>
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             {["not_sent", "queued", "sent", "delivered", "rejected"].map((s) => (

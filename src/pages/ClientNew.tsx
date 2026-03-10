@@ -75,6 +75,7 @@ export default function ClientNew() {
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
         payment_delay_days: parseInt(payment_delay_days) || 30,
+        ago_month: form.ago_month || null,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });

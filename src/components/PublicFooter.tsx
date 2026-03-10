@@ -9,9 +9,11 @@ export default function PublicFooter() {
           <img src={nexusflowLogo} alt="NexusFlow" className="h-7 w-7 rounded object-contain" />
           <span className="text-sm font-semibold text-foreground">NexusFlow</span>
         </Link>
-        <div className="flex gap-5 text-sm text-muted-foreground">
+        <div className="flex flex-wrap gap-5 text-sm text-muted-foreground">
           <Link to="/" className="hover:text-foreground">Accueil</Link>
+          <Link to="/about" className="hover:text-foreground">À propos</Link>
           <Link to="/pricing" className="hover:text-foreground">Tarifs</Link>
+          <Link to="/contact" className="hover:text-foreground">Contact</Link>
           <Link to="/login" className="hover:text-foreground">Connexion</Link>
         </div>
         <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} NexusFlow</p>

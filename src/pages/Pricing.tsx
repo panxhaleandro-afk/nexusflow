@@ -139,14 +139,14 @@ export default function Pricing() {
               <CardHeader className="text-center">
                 <CardTitle className="text-xl">{tier.name}</CardTitle>
                 <CardDescription>{tier.description}</CardDescription>
-                <div className="mt-4">
+                <div className="mt-4" key={`${tier.name}-${isYearly}`}>
                   {price === null ? (
                     <span className="text-3xl font-bold text-foreground">Sur mesure</span>
                   ) : (
-                    <>
+                    <div className="animate-scale-in">
                       <span className="text-4xl font-bold text-foreground">€{price}</span>
                       <span className="text-muted-foreground">{period}</span>
-                    </>
+                    </div>
                   )}
                 </div>
               </CardHeader>

@@ -389,6 +389,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       )}
+      <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </div>
   );
 }

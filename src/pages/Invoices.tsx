@@ -65,6 +65,7 @@ function formatCurrency(amount: number) {
 }
 
 export default function Invoices() {
+  const { isFreemium } = useSubscription();
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
   const { data: expenses = [] } = useExpenses();

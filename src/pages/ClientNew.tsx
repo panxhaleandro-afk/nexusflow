@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Building2, User } from "lucide-react";
 import ClientAIExtractor from "@/components/ClientAIExtractor";
+import BceLookupButton from "@/components/BceLookupButton";
 
 export default function ClientNew() {
   const navigate = useNavigate();

@@ -447,8 +447,11 @@ export default function Invoices() {
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>
                         <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
-                          <SelectTrigger className="w-28 h-7 text-xs">
-                            <Badge variant="outline" className={`${statusColors[inv.status]} text-xs`}>{inv.status}</Badge>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${statusDots[inv.status]}`} />
+                              <span className={`font-medium`}>{inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}</span>
+                            </span>
                           </SelectTrigger>
                           <SelectContent>
                             {["draft", "sent", "paid", "cancelled"].map((s) => (

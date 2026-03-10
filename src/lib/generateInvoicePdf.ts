@@ -358,6 +358,8 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
   // IBAN
   if (s.iban) {
     const ibanX = margin + 95;
+    // Format IBAN with spaces every 4 characters for readability
+    const formatIban = (raw: string) => raw.replace(/\s/g, "").replace(/(.{4})/g, "$1 ").trim();
     doc.setFontSize(7.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
@@ -365,7 +367,14 @@ export async function generateInvoicePdf(invoice: InvoiceData, seller?: SellerIn
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(PRIMARY[0], PRIMARY[1], PRIMARY[2]);
-    doc.text(`${s.iban}${s.bic ? `  ·  BIC: ${s.bic}` : ""}`, ibanX, totY + 8);
+    doc.text(formatIban(s.iban), ibanX, totY + 8);
+    // BIC on a separate line below IBAN
+    if (s.bic) {
+      doc.setFontSize(7.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(SLATE[0], SLATE[1], SLATE[2]);
+      doc.text(`BIC: ${s.bic}`, ibanX, totY + 15);
+    }
   }
 
   // EPC QR Code

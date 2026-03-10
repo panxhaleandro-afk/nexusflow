@@ -543,11 +543,15 @@ export default function Invoices() {
         </TabsContent>
 
         <TabsContent value="expenses" className="mt-4">
-          <ExpensesTab />
+          <FeatureGate requiredPlan="pro">
+            <ExpensesTab />
+          </FeatureGate>
         </TabsContent>
 
         <TabsContent value="analytics" className="mt-4">
-          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
+          <FeatureGate requiredPlan="pro">
+            <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
+          </FeatureGate>
         </TabsContent>
       </Tabs>
 

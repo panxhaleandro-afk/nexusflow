@@ -163,54 +163,73 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Financial KPIs */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card className="border-primary/20">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Chiffre d'affaires</CardTitle>
-            <TrendingUp className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">€{financialKpis.totalRevenue.toFixed(0)}</p>
-            <p className="text-xs text-muted-foreground mt-1">Factures payées</p>
-          </CardContent>
-        </Card>
-        <Card className="border-primary/20">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Dépenses</CardTitle>
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">€{financialKpis.totalExpenses.toFixed(0)}</p>
-            <p className="text-xs text-muted-foreground mt-1">Total charges</p>
-          </CardContent>
-        </Card>
-        <Card className="border-primary/20">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Résultat net</CardTitle>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className={`text-3xl font-bold ${financialKpis.netResult >= 0 ? "text-green-600" : "text-destructive"}`}>
-              €{financialKpis.netResult.toFixed(0)}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">CA − Dépenses</p>
-          </CardContent>
-        </Card>
-        <Card className="border-primary/20">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Recouvrement</CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">{financialKpis.recoveryRate.toFixed(1)}%</p>
-            <p className="text-xs text-muted-foreground mt-1">Payé / Facturé</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Financial KPIs — Pro only */}
+      {isPro ? (
+        <>
+          <div className="grid gap-4 md:grid-cols-4">
+            <Card className="border-primary/20">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Chiffre d'affaires</CardTitle>
+                <TrendingUp className="h-4 w-4 text-primary" />
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold">€{financialKpis.totalRevenue.toFixed(0)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Factures payées</p>
+              </CardContent>
+            </Card>
+            <Card className="border-primary/20">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Dépenses</CardTitle>
+                <Wallet className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold">€{financialKpis.totalExpenses.toFixed(0)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Total charges</p>
+              </CardContent>
+            </Card>
+            <Card className="border-primary/20">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Résultat net</CardTitle>
+                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <p className={`text-3xl font-bold ${financialKpis.netResult >= 0 ? "text-green-600" : "text-destructive"}`}>
+                  €{financialKpis.netResult.toFixed(0)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">CA − Dépenses</p>
+              </CardContent>
+            </Card>
+            <Card className="border-primary/20">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Recouvrement</CardTitle>
+                <Receipt className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold">{financialKpis.recoveryRate.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground mt-1">Payé / Facturé</p>
+              </CardContent>
+            </Card>
+          </div>
 
-      {/* Charts */}
-      <DeadlineCharts deadlines={deadlines} />
+          {/* Charts */}
+          <DeadlineCharts deadlines={deadlines} />
+        </>
+      ) : (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <div className="rounded-full bg-muted p-3">
+              <Lock className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <h3 className="text-base font-semibold">Analyse financière</h3>
+            <p className="text-sm text-muted-foreground max-w-sm">
+              Les KPIs financiers et graphiques sont disponibles avec le plan Pro.
+            </p>
+            <Button variant="default" size="sm" onClick={() => navigate("/settings")}>
+              Passer au Pro
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Deadlines grouped by obligation type */}
       {groupedByObligation.length > 0 && (

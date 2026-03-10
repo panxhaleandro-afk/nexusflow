@@ -76,8 +76,9 @@ export default function Clients() {
           <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
           <p className="text-sm text-muted-foreground">{clients.length} client{clients.length !== 1 ? "s" : ""}</p>
         </div>
-        <Button onClick={() => navigate("/clients/new")} className="gap-2">
-          <Plus className="h-4 w-4" /> Add client
+        <Button onClick={() => navigate("/clients/new")} className="gap-2" disabled={atClientLimit}>
+          {atClientLimit ? <Lock className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {atClientLimit ? "Limite atteinte (2 clients)" : "Add client"}
         </Button>
       </div>
 

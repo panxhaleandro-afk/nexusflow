@@ -173,6 +173,51 @@ export default function Pricing() {
           );
         })}
       </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-3xl px-6 pb-24">
+        <h2 className="mb-8 text-center text-3xl font-bold text-foreground">
+          Questions fréquentes
+        </h2>
+        <Accordion type="single" collapsible className="w-full">
+          <AccordionItem value="trial">
+            <AccordionTrigger>Comment fonctionne l'essai gratuit de 14 jours ?</AccordionTrigger>
+            <AccordionContent>
+              Vous accédez à toutes les fonctionnalités du plan Pro pendant 14 jours, sans engagement ni carte bancaire. À la fin de la période d'essai, vous pouvez choisir de souscrire ou de revenir au plan Freemium.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="switch">
+            <AccordionTrigger>Puis-je changer de plan à tout moment ?</AccordionTrigger>
+            <AccordionContent>
+              Oui, vous pouvez passer d'un plan à l'autre à tout moment. Si vous upgradez, la différence est calculée au prorata. Si vous downgradez, le changement prend effet à la fin de la période de facturation en cours.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="users">
+            <AccordionTrigger>Comment fonctionne la tarification par utilisateur ?</AccordionTrigger>
+            <AccordionContent>
+              Le plan Pro inclut 1 utilisateur. Chaque utilisateur supplémentaire coûte 7€/mois. Vous pouvez ajouter ou retirer des utilisateurs à tout moment depuis vos paramètres.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="annual">
+            <AccordionTrigger>Quels sont les avantages de l'abonnement annuel ?</AccordionTrigger>
+            <AccordionContent>
+              L'abonnement annuel vous fait économiser environ 17% par rapport au paiement mensuel. Il est facturé en une seule fois pour l'année complète.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="data">
+            <AccordionTrigger>Mes données sont-elles sécurisées ?</AccordionTrigger>
+            <AccordionContent>
+              Absolument. Toutes les données sont chiffrées en transit et au repos. Nous sommes conformes au RGPD et hébergeons nos serveurs en Europe. Des sauvegardes automatiques sont effectuées quotidiennement.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="cancel">
+            <AccordionTrigger>Comment annuler mon abonnement ?</AccordionTrigger>
+            <AccordionContent>
+              Vous pouvez annuler à tout moment depuis vos paramètres. Votre accès Pro reste actif jusqu'à la fin de la période payée. Vos données restent accessibles sur le plan Freemium.
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </section>
     </div>
   );
 }

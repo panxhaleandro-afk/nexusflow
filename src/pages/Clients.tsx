@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
 import { useClients, useDeleteClient } from "@/hooks/useClients";
 import { useNavigate } from "react-router-dom";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Trash2, Eye, User, Building2 } from "lucide-react";
+import { Plus, Search, Trash2, Eye, User, Building2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,

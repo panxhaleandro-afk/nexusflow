@@ -818,5 +818,6 @@ export default function Deadlines() {
         defaultCategory={composeDeadline?.category}
       />
     </div>
+    </FeatureGate>
   );
 }

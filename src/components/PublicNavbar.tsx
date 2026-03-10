@@ -53,7 +53,7 @@ export default function PublicNavbar() {
 
       {/* Mobile dropdown */}
       {open && (
-        <div className="border-t bg-card px-6 pb-4 pt-2 md:hidden">
+        <div className="animate-slide-down border-t bg-card px-6 pb-4 pt-2 md:hidden">
           <div className="flex flex-col gap-3">
             {navLinks.map((l) => (
               <Link

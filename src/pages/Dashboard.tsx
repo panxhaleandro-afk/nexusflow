@@ -52,7 +52,7 @@ export default function Dashboard() {
   const { data: invoices = [] } = useInvoices();
   const { data: expenses = [] } = useExpenses();
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
-  const { isFreemium, isPro } = useSubscription();
+  const { isFreemium, isPro, isTrialing, trialDaysLeft } = useSubscription();
   const navigate = useNavigate();
 
   useEffect(() => {

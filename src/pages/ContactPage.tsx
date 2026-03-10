@@ -17,17 +17,23 @@ export default function ContactPage() {
   const [sending, setSending] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
-    // Simulate send
-    setTimeout(() => {
+    try {
+      const { error } = await supabase
+        .from("contact_messages")
+        .insert({ name: name.trim(), email: email.trim(), message: message.trim() });
+      if (error) throw error;
       toast({ title: "Message envoyé", description: "Nous vous répondrons dans les plus brefs délais." });
       setName("");
       setEmail("");
       setMessage("");
+    } catch {
+      toast({ title: "Erreur", description: "Impossible d'envoyer le message. Réessayez.", variant: "destructive" });
+    } finally {
       setSending(false);
-    }, 800);
+    }
   };
 
   return (

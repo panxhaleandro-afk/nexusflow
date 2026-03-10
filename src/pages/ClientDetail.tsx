@@ -103,6 +103,19 @@ export default function ClientDetail() {
   // Deadlines for both entities
   const clientDeadlines = allDeadlines.filter((d: any) => allClientIds.includes(d.client_id));
 
+  // AGO deadline indicator
+  const agoDeadline = useMemo(() => {
+    if (!isBusiness || !(client as any).ago_month) return null;
+    const ago = clientDeadlines.find(
+      (d: any) => d.title?.toLowerCase().includes("assemblée générale") && d.status !== "completed" && d.status !== "filed"
+    );
+    if (!ago) return null;
+    const dueDate = new Date((ago as any).due_date);
+    const now = new Date();
+    const diffDays = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    return { ...ago, diffDays, isOverdue: diffDays < 0, isClose: diffDays >= 0 && diffDays <= 30 };
+  }, [clientDeadlines, isBusiness, client]);
+
   const getEntityLabel = (entityClientId: string) => {
     if (entityClientId === id) return isBusiness ? "Business" : "Person";
     if (entityClientId === linkedClientId) return linkedClient ? ((linkedClient as any).client_type === "business" ? "Business" : "Person") : "Linked";

@@ -16,6 +16,7 @@ export function AppLayout() {
         <div className="flex-1 flex flex-col">
           <header className="h-14 flex items-center justify-between border-b bg-background px-4">
             <SidebarTrigger />
+            <GlobalSearch />
             <NotificationCenter />
           </header>
           <main className="flex-1 overflow-auto bg-muted/30 p-6">

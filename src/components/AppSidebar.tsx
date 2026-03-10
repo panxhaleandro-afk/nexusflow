@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const navItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Clients", url: "/clients", icon: Users },
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock },
   { title: "Time Tracking", url: "/time", icon: Timer },

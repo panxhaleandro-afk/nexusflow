@@ -34,12 +34,12 @@ export default function Login() {
       setLoading(false);
       return;
     }
-    navigate("/");
+    navigate("/dashboard");
     setLoading(false);
   };
 
   if (needsMfa) {
-    return <MfaChallenge onSuccess={() => navigate("/")} />;
+    return <MfaChallenge onSuccess={() => navigate("/dashboard")} />;
   }
 
   return (

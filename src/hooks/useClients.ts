@@ -137,10 +137,34 @@ export function useCreateClient() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: async (client: Omit<TablesInsert<"clients">, "created_by">) => {
+    mutationFn: async (client: Omit<TablesInsert<"clients">, "created_by"> & { _skipLimitCheck?: boolean }) => {
+      const { _skipLimitCheck, ...clientData } = client;
+      
+      if (!_skipLimitCheck) {
+        // Check client count for freemium limit
+        const { data: sub } = await supabase
+          .from("subscriptions" as any)
+          .select("plan, trial_ends_at")
+          .eq("user_id", user!.id)
+          .maybeSingle();
+        
+        const subData = sub as any;
+        const isTrialExpired = subData?.trial_ends_at && new Date(subData.trial_ends_at) < new Date();
+        const effectivePlan = subData?.plan === "pro" && isTrialExpired ? "freemium" : (subData?.plan ?? "freemium");
+        
+        if (effectivePlan === "freemium") {
+          const { count } = await supabase
+            .from("clients")
+            .select("id", { count: "exact", head: true });
+          if ((count ?? 0) >= 2) {
+            throw new Error("FREEMIUM_LIMIT");
+          }
+        }
+      }
+      
       const { data, error } = await supabase
         .from("clients")
-        .insert({ ...client, created_by: user!.id })
+        .insert({ ...clientData, created_by: user!.id })
         .select()
         .single();
       if (error) throw error;

@@ -53,6 +53,8 @@ export default function ForgotPassword() {
           </CardFooter>
         </form>
       </Card>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

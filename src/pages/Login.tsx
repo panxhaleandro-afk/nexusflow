@@ -91,6 +91,8 @@ export default function Login() {
           </CardFooter>
         </form>
       </Card>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

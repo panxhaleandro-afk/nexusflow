@@ -234,7 +234,7 @@ export default function Onboarding() {
         {step === 3 && (
           <Card>
             <CardHeader className="text-center">
-              <CheckCircle2 className="mx-auto h-16 w-16 text-green-500 mb-2" />
+              <CheckCircle2 className="mx-auto h-16 w-16 text-primary mb-2" />
               <CardTitle className="text-2xl">Tout est prêt ! 🚀</CardTitle>
               <CardDescription className="mt-2">
                 Votre cabinet est configuré. Vous pouvez modifier vos paramètres à tout moment.

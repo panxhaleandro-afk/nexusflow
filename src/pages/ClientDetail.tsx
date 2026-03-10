@@ -86,6 +86,7 @@ export default function ClientDetail() {
     mandate_type: "vat_returns",
     status: "active",
   });
+  const [editOpen, setEditOpen] = useState(false);
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;

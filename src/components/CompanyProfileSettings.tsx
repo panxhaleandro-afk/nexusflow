@@ -41,6 +41,7 @@ export function CompanyProfileSettings() {
     late_penalty_text: DEFAULT_LATE_PENALTY,
     legal_mentions: DEFAULT_LEGAL_MENTIONS,
     footer_text: DEFAULT_FOOTER,
+    ago_deadline_days_before: 15,
   });
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft } from "lucide-react";
+import PublicFooter from "@/components/PublicFooter";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -28,7 +29,8 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
+    <div className="flex min-h-screen flex-col bg-muted/30">
+      <div className="flex flex-1 items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Reset password</CardTitle>
@@ -51,6 +53,8 @@ export default function ForgotPassword() {
           </CardFooter>
         </form>
       </Card>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

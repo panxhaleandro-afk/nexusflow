@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useToast } from "@/hooks/use-toast";
 import { MfaChallenge } from "@/components/MfaChallenge";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
+import PublicFooter from "@/components/PublicFooter";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -57,7 +58,8 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
+    <div className="flex min-h-screen flex-col bg-muted/30">
+      <div className="flex flex-1 items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-3 h-16 w-16 object-contain" />
@@ -89,6 +91,8 @@ export default function Login() {
           </CardFooter>
         </form>
       </Card>
+      </div>
+      <PublicFooter />
     </div>
   );
 }

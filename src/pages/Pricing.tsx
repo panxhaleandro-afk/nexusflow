@@ -13,7 +13,7 @@ const tiers = [
     description: "Pour les indépendants qui démarrent",
     badge: null,
     features: [
-      "Jusqu'à 5 clients",
+      "Jusqu'à 2 clients",
       "Suivi des deadlines",
       "Facturation de base",
       "1 utilisateur",

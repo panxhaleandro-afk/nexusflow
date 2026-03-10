@@ -309,6 +309,20 @@ export default function ClientDetail() {
             </Card>
           )}
 
+          {/* BCE Lookup */}
+          <BceLookupButton
+            initialNumber={(client as any).company_number || ""}
+            onExtracted={async (data) => {
+              try {
+                const { legal_form, start_date, ...updateData } = data;
+                await updateClient.mutateAsync({ id: client.id, ...updateData });
+                toast({ title: "Données BCE importées", description: "La fiche client a été mise à jour." });
+              } catch (err: any) {
+                toast({ title: "Erreur", description: err.message, variant: "destructive" });
+              }
+            }}
+          />
+
           {/* Fiscal Portals */}
           <FiscalPortalsCard
             clientType={clientType}

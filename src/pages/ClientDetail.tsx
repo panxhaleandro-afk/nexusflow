@@ -26,7 +26,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe } from "lucide-react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil } from "lucide-react";
+import ClientEditDialog from "@/components/ClientEditDialog";
 import FiscalPortalsCard from "@/components/FiscalPortalsCard";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
@@ -85,6 +86,7 @@ export default function ClientDetail() {
     mandate_type: "vat_returns",
     status: "active",
   });
+  const [editOpen, setEditOpen] = useState(false);
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
@@ -185,8 +187,15 @@ export default function ClientDetail() {
             )}
           </div>
         </div>
-        <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-3.5 w-3.5" /> Modifier
+          </Button>
+          <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
+        </div>
       </div>
+
+      <ClientEditDialog client={client} open={editOpen} onOpenChange={setEditOpen} />
 
       <Tabs defaultValue="overview">
         <TabsList>

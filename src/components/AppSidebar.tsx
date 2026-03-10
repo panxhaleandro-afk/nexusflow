@@ -113,6 +113,7 @@ export function AppSidebar() {
           {!collapsed && "Sign out"}
         </Button>
       </SidebarFooter>
+      <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </Sidebar>
   );
 }

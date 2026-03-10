@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
 import { useClients, useDeleteClient } from "@/hooks/useClients";
 import { useNavigate } from "react-router-dom";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Trash2, Eye, User, Building2 } from "lucide-react";
+import { Plus, Search, Trash2, Eye, User, Building2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -25,6 +26,8 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const { isFreemium } = useSubscription();
+  const atClientLimit = isFreemium && clients.length >= 2;
 
   // Group linked clients: show primary rows, hide linked sub-entities
   const displayClients = useMemo(() => {
@@ -73,8 +76,9 @@ export default function Clients() {
           <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
           <p className="text-sm text-muted-foreground">{clients.length} client{clients.length !== 1 ? "s" : ""}</p>
         </div>
-        <Button onClick={() => navigate("/clients/new")} className="gap-2">
-          <Plus className="h-4 w-4" /> Add client
+        <Button onClick={() => navigate("/clients/new")} className="gap-2" disabled={atClientLimit}>
+          {atClientLimit ? <Lock className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {atClientLimit ? "Limite atteinte (2 clients)" : "Add client"}
         </Button>
       </div>
 

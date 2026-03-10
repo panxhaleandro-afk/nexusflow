@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { useSubscription } from "@/hooks/useSubscription";
+import { FeatureGate } from "@/components/FeatureGate";
 import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
@@ -63,6 +65,7 @@ function formatCurrency(amount: number) {
 }
 
 export default function Invoices() {
+  const { isFreemium } = useSubscription();
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
   const { data: expenses = [] } = useExpenses();
@@ -384,11 +387,13 @@ export default function Invoices() {
       <Tabs defaultValue="invoices">
         <TabsList>
           <TabsTrigger value="invoices">Factures</TabsTrigger>
-          <TabsTrigger value="expenses" className="gap-1">
+          <TabsTrigger value="expenses" className="gap-1" disabled={isFreemium}>
             <Wallet className="h-4 w-4" /> Dépenses
+            {isFreemium && <Lock className="h-3 w-3 ml-1" />}
           </TabsTrigger>
-          <TabsTrigger value="analytics" className="gap-1">
+          <TabsTrigger value="analytics" className="gap-1" disabled={isFreemium}>
             <BarChart3 className="h-4 w-4" /> Analyse
+            {isFreemium && <Lock className="h-3 w-3 ml-1" />}
           </TabsTrigger>
         </TabsList>
 
@@ -538,11 +543,15 @@ export default function Invoices() {
         </TabsContent>
 
         <TabsContent value="expenses" className="mt-4">
-          <ExpensesTab />
+          <FeatureGate requiredPlan="pro">
+            <ExpensesTab />
+          </FeatureGate>
         </TabsContent>
 
         <TabsContent value="analytics" className="mt-4">
-          <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
+          <FeatureGate requiredPlan="pro">
+            <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
+          </FeatureGate>
         </TabsContent>
       </Tabs>
 

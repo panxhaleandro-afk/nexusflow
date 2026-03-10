@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCreateClient, useClients, useUpdateClient } from "@/hooks/useClients";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +17,16 @@ export default function ClientNew() {
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
   const { data: existingClients = [] } = useClients();
+  const { isFreemium } = useSubscription();
   const { toast } = useToast();
+
+  // Redirect if at client limit
+  useEffect(() => {
+    if (isFreemium && existingClients.length >= 2) {
+      toast({ title: "Limite atteinte", description: "Le plan Freemium est limité à 2 clients. Passez au Pro pour en ajouter plus.", variant: "destructive" });
+      navigate("/clients");
+    }
+  }, [isFreemium, existingClients.length, navigate, toast]);
   const [form, setForm] = useState({
     company_name: "",
     vat_number: "",

@@ -119,7 +119,11 @@ export default function Dashboard() {
           <Button variant="outline" onClick={() => navigate("/deadlines")} className="gap-2">
             <CalendarClock className="h-4 w-4" /> Deadlines
           </Button>
-          {(!isFreemium || clients.length < 2) && (
+          {isFreemium && clients.length >= 2 ? (
+            <Button onClick={upgradeModal.show} className="gap-2">
+              <Lock className="h-4 w-4" /> Limite atteinte — Passer au Pro
+            </Button>
+          ) : (
             <Button onClick={() => navigate("/clients/new")} className="gap-2">
               <Plus className="h-4 w-4" /> Add client
             </Button>

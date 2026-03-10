@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Lock, Crown } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown } from "lucide-react";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,9 +65,13 @@ export function AppSidebar() {
                       >
                         <item.icon className="h-4 w-4" />
                         {!collapsed && (
-                          <span className="flex items-center gap-2">
+                        <span className="flex items-center gap-2">
                             {item.title}
-                            {locked && <Lock className="h-3 w-3 text-muted-foreground" />}
+                            {locked && (
+                              <span className="inline-flex items-center rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+                                Pro
+                              </span>
+                            )}
                           </span>
                         )}
                       </NavLink>

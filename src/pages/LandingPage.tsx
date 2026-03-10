@@ -130,8 +130,8 @@ export default function LandingPage() {
             </Button>
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1.5">Gratuit pour 2 clients
-              <CheckCircle2 className="h-4 w-4 text-accent" /> Gratuit pour 5 clients
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-accent" /> Gratuit pour 2 clients
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4 text-accent" /> Aucune carte requise

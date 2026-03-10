@@ -22,13 +22,11 @@ function parseAgoMonth(raw: string): number | null {
   return MONTH_MAP[cleaned] ?? null;
 }
 
-/** Returns a date 15 days before the last day of the given month/year. */
-function dueDate15BeforeEnd(year: number, monthIndex: number): string {
-  // Last day of the month
+/** Returns a date N days before the last day of the given month/year. */
+function dueDateBeforeEnd(year: number, monthIndex: number, daysBefore: number): string {
   const lastDay = new Date(year, monthIndex + 1, 0);
-  // 15 days before
   const due = new Date(lastDay);
-  due.setDate(due.getDate() - 15);
+  due.setDate(due.getDate() - daysBefore);
   return due.toISOString().slice(0, 10); // YYYY-MM-DD
 }
 

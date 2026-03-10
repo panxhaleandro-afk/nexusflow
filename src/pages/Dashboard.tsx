@@ -234,15 +234,15 @@ export default function Dashboard() {
       ) : (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <div className="rounded-full bg-muted p-3">
+            <div className="rounded-full bg-primary/10 p-3">
               <Lock className="h-6 w-6 text-muted-foreground" />
             </div>
             <h3 className="text-base font-semibold">Analyse financière</h3>
             <p className="text-sm text-muted-foreground max-w-sm">
               Les KPIs financiers et graphiques sont disponibles avec le plan Pro.
             </p>
-            <Button variant="default" size="sm" onClick={() => navigate("/settings")}>
-              Passer au Pro
+            <Button className="gap-2" size="sm" onClick={upgradeModal.show}>
+              <Sparkles className="h-4 w-4" /> Passer au Pro
             </Button>
           </CardContent>
         </Card>

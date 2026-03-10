@@ -1,11 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useClients, useDeleteClient } from "@/hooks/useClients";
 import { useNavigate } from "react-router-dom";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Trash2, Eye, User, Building2, Lock, Sparkles, Check } from "lucide-react";
+import { Plus, Search, Trash2, Eye, User, Building2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -19,22 +19,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-const PRO_BENEFITS = [
-  "Clients illimités",
-  "Deadlines & rappels automatiques",
-  "Analyses de facturation avancées",
-  "Module dépenses & conseiller financier IA",
-  "Stockage 2 GB",
-];
+import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
+import { useMemo } from "react";
 
 export default function Clients() {
   const { data: clients = [], isLoading } = useClients();
@@ -42,28 +28,22 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const { isFreemium } = useSubscription();
   const atClientLimit = isFreemium && clients.length >= 2;
+  const upgradeModal = useUpgradeModal();
 
   // Group linked clients: show primary rows, hide linked sub-entities
   const displayClients = useMemo(() => {
     const linkedIds = new Set<string>();
-    // Collect IDs that are referenced as linked_client_id by another client
     clients.forEach((c: any) => {
-      if (c.linked_client_id) {
-        linkedIds.add(c.linked_client_id);
-      }
+      if (c.linked_client_id) linkedIds.add(c.linked_client_id);
     });
-    // Show clients that are NOT just a linked sub-entity (unless they also have their own link)
     return clients.filter((c: any) => {
-      // If this client is referenced by someone else AND doesn't itself reference another, hide it
       if (linkedIds.has(c.id) && !c.linked_client_id) return false;
       return true;
     });
   }, [clients]);
 
-  // Build a lookup for linked client names
   const clientById = useMemo(() => {
     const map = new Map<string, any>();
     clients.forEach((c) => map.set(c.id, c));
@@ -93,7 +73,7 @@ export default function Clients() {
           <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
           <p className="text-sm text-muted-foreground">{clients.length} client{clients.length !== 1 ? "s" : ""}</p>
         </div>
-        <Button onClick={() => atClientLimit ? setShowUpgradeModal(true) : navigate("/clients/new")} className="gap-2">
+        <Button onClick={() => atClientLimit ? upgradeModal.show() : navigate("/clients/new")} className="gap-2">
           {atClientLimit ? <Lock className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {atClientLimit ? "Limite atteinte — Passer au Pro" : "Add client"}
         </Button>
@@ -125,7 +105,6 @@ export default function Clients() {
               filtered.map((client: any) => {
                 const linkedClient = client.linked_client_id ? clientById.get(client.linked_client_id) : null;
                 const isBusiness = client.client_type === "business";
-
                 return (
                   <TableRow key={client.id} className="cursor-pointer" onClick={() => navigate(`/clients/${client.id}`)}>
                     <TableCell className="font-medium">
@@ -142,9 +121,7 @@ export default function Clients() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs">
-                        {isBusiness ? "Business" : "Person"}
-                      </Badge>
+                      <Badge variant="outline" className="text-xs">{isBusiness ? "Business" : "Person"}</Badge>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
@@ -191,40 +168,8 @@ export default function Clients() {
           </TableBody>
         </Table>
       </div>
-      {/* Upgrade confirmation modal */}
-      <Dialog open={showUpgradeModal} onOpenChange={setShowUpgradeModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-              <Sparkles className="h-6 w-6 text-primary" />
-            </div>
-            <DialogTitle className="text-center">Passez au plan Pro</DialogTitle>
-            <DialogDescription className="text-center">
-              Vous avez atteint la limite de 2 clients du plan Freemium. Débloquez tout le potentiel avec le plan Pro.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2 py-2">
-            {PRO_BENEFITS.map((benefit) => (
-              <div key={benefit} className="flex items-center gap-2 text-sm">
-                <Check className="h-4 w-4 text-primary shrink-0" />
-                <span>{benefit}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-center text-sm font-medium text-primary">
-            7 €/mois — Essai gratuit 14 jours
-          </p>
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
-            <Button className="w-full gap-2" onClick={() => { setShowUpgradeModal(false); navigate("/settings"); }}>
-              <Sparkles className="h-4 w-4" />
-              Commencer l'essai gratuit
-            </Button>
-            <Button variant="ghost" className="w-full" onClick={() => setShowUpgradeModal(false)}>
-              Plus tard
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
+      <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </div>
   );
 }

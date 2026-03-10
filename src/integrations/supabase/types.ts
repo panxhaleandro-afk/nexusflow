@@ -391,6 +391,7 @@ export type Database = {
       clients: {
         Row: {
           address: string | null
+          ago_month: string | null
           city: string | null
           client_type: string
           company_name: string
@@ -418,6 +419,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          ago_month?: string | null
           city?: string | null
           client_type?: string
           company_name: string
@@ -445,6 +447,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          ago_month?: string | null
           city?: string | null
           client_type?: string
           company_name?: string

@@ -283,6 +283,13 @@ export default function ClientDetail() {
                   <span className="text-muted-foreground">Délai paiement:</span>
                   <span>{(client as any).payment_delay_days ?? 30} jours</span>
                 </div>
+                {clientType === "business" && (client as any).ago_month && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">AGO:</span>
+                    <span className="capitalize">{(client as any).ago_month}</span>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

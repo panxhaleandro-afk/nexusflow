@@ -49,6 +49,7 @@ export default function ClientNew() {
     intervat_access: "",
     myminfin_access: "",
     payment_delay_days: "30",
+    ago_month: "",
   });
 
   const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -63,7 +64,7 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
@@ -74,6 +75,7 @@ export default function ClientNew() {
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
         payment_delay_days: parseInt(payment_delay_days) || 30,
+        ago_month: form.ago_month || null,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
@@ -266,6 +268,29 @@ export default function ClientNew() {
                 <Label>Délai de paiement (jours)</Label>
                 <Input type="number" min={0} max={365} value={form.payment_delay_days} onChange={(e) => update("payment_delay_days", e.target.value)} placeholder="30" />
               </div>
+              {isBusiness && (
+                <div className="space-y-2">
+                  <Label>Mois de l'AGO</Label>
+                  <Select value={form.ago_month || "none"} onValueChange={(v) => update("ago_month", v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Non défini" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Non défini</SelectItem>
+                      <SelectItem value="janvier">Janvier</SelectItem>
+                      <SelectItem value="février">Février</SelectItem>
+                      <SelectItem value="mars">Mars</SelectItem>
+                      <SelectItem value="avril">Avril</SelectItem>
+                      <SelectItem value="mai">Mai</SelectItem>
+                      <SelectItem value="juin">Juin</SelectItem>
+                      <SelectItem value="juillet">Juillet</SelectItem>
+                      <SelectItem value="août">Août</SelectItem>
+                      <SelectItem value="septembre">Septembre</SelectItem>
+                      <SelectItem value="octobre">Octobre</SelectItem>
+                      <SelectItem value="novembre">Novembre</SelectItem>
+                      <SelectItem value="décembre">Décembre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
 
             <Separator />

@@ -39,6 +39,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     myminfin_access: "",
     payment_delay_days: "30",
     peppol_endpoint_id: "",
+    ago_month: "",
   });
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         myminfin_access: client.myminfin_access || "",
         payment_delay_days: String(client.payment_delay_days ?? 30),
         peppol_endpoint_id: client.peppol_endpoint_id || "",
+        ago_month: (client as any).ago_month || "",
       });
     }
   }, [client, open]);
@@ -96,6 +98,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         myminfin_access: form.myminfin_access || null,
         payment_delay_days: parseInt(form.payment_delay_days) || 30,
         peppol_endpoint_id: form.peppol_endpoint_id || null,
+        ago_month: form.ago_month || null,
       });
       toast({ title: "Client mis à jour" });
       onOpenChange(false);
@@ -244,6 +247,31 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
                 <Input value={form.myminfin_access} onChange={(e) => update("myminfin_access", e.target.value)} />
               </div>
             </div>
+            {isBusiness && (
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2">
+                  <Label>Mois de l'AGO</Label>
+                  <Select value={form.ago_month || "none"} onValueChange={(v) => update("ago_month", v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Non défini" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Non défini</SelectItem>
+                      <SelectItem value="janvier">Janvier</SelectItem>
+                      <SelectItem value="février">Février</SelectItem>
+                      <SelectItem value="mars">Mars</SelectItem>
+                      <SelectItem value="avril">Avril</SelectItem>
+                      <SelectItem value="mai">Mai</SelectItem>
+                      <SelectItem value="juin">Juin</SelectItem>
+                      <SelectItem value="juillet">Juillet</SelectItem>
+                      <SelectItem value="août">Août</SelectItem>
+                      <SelectItem value="septembre">Septembre</SelectItem>
+                      <SelectItem value="octobre">Octobre</SelectItem>
+                      <SelectItem value="novembre">Novembre</SelectItem>
+                      <SelectItem value="décembre">Décembre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 justify-end">

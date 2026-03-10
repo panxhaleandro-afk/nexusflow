@@ -1,4 +1,5 @@
 import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Lock, Crown } from "lucide-react";
+import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";

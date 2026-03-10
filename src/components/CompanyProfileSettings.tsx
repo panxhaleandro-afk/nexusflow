@@ -261,6 +261,38 @@ export function CompanyProfileSettings() {
         </CardContent>
       </Card>
 
+      {/* AGO Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <CalendarClock className="h-4 w-4" /> Assemblée Générale (AGO)
+          </CardTitle>
+          <CardDescription>
+            Configurez le rappel automatique pour les assemblées générales ordinaires de vos clients
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2 max-w-xs">
+            <Label htmlFor="cp_ago_days">Jours avant la fin du mois de l'AGO</Label>
+            <div className="flex items-center gap-3">
+              <Input
+                id="cp_ago_days"
+                type="number"
+                min={0}
+                max={30}
+                value={form.ago_deadline_days_before}
+                onChange={(e) => setForm((f) => ({ ...f, ago_deadline_days_before: Math.max(0, Math.min(30, parseInt(e.target.value) || 0)) }))}
+                className="w-20"
+              />
+              <span className="text-sm text-muted-foreground">jours</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              La deadline AGO sera créée ce nombre de jours avant le dernier jour du mois prévu. Ex : 15 jours → AGO en juin = deadline le 15 juin.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={upsert.isPending} className="gap-2">
           <Save className="h-4 w-4" /> {upsert.isPending ? "Saving…" : "Save Profile"}

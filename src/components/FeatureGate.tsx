@@ -28,7 +28,10 @@ export function FeatureGate({ requiredPlan, children, fallback }: FeatureGatePro
         <div className="rounded-full bg-primary/10 p-4">
           <Lock className="h-8 w-8 text-muted-foreground" />
         </div>
-        <h3 className="text-lg font-semibold text-foreground">Fonctionnalité {requiredPlan === "enterprise" ? "Enterprise" : "Pro"}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-foreground">Fonctionnalité {requiredPlan === "enterprise" ? "Enterprise" : "Pro"}</h3>
+          <ProBadge />
+        </div>
         <p className="max-w-md text-sm text-muted-foreground">
           Cette fonctionnalité nécessite un abonnement {requiredPlan === "enterprise" ? "Enterprise" : "Pro"}. 
           Mettez à niveau votre plan pour y accéder.

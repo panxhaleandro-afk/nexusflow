@@ -40,7 +40,7 @@ export default function Signup() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-2 h-12 w-12 object-contain" />
+          <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-3 h-16 w-16 object-contain" />
           <CardTitle className="text-2xl">Create your account</CardTitle>
           <CardDescription>Get started with NexusFlow</CardDescription>
         </CardHeader>

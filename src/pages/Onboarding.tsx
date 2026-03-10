@@ -85,7 +85,7 @@ export default function Onboarding() {
         {step === 0 && (
           <Card>
             <CardHeader className="text-center">
-              <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-3 h-14 w-14 object-contain" />
+              <img src={nexusflowLogo} alt="NexusFlow" className="mx-auto mb-3 h-18 w-18 object-contain" />
               <CardTitle className="text-2xl">Bienvenue sur NexusFlow 🎉</CardTitle>
               <CardDescription className="mt-2">
                 Configurons votre cabinet en quelques étapes. Vous pourrez modifier ces informations à tout moment dans les paramètres.

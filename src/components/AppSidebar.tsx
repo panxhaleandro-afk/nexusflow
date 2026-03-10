@@ -37,8 +37,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center gap-2">
-          <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded-lg object-contain" />
-          {!collapsed && <span className="text-sm font-semibold text-sidebar-foreground">NexusFlow</span>}
+          <img src={nexusflowLogo} alt="NexusFlow" className="h-10 w-10 rounded-lg object-contain" />
+          {!collapsed && <span className="text-base font-semibold text-sidebar-foreground">NexusFlow</span>}
         </div>
       </SidebarHeader>
       <SidebarContent>

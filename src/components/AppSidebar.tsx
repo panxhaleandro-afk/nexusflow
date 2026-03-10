@@ -6,6 +6,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { useSubscription } from "@/hooks/useSubscription";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import { Badge } from "@/components/ui/badge";
+import { ProBadge } from "@/components/ProBadge";
 import {
   Sidebar,
   SidebarContent,

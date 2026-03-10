@@ -68,7 +68,7 @@ export function AppSidebar() {
                         <span className="flex items-center gap-2">
                             {item.title}
                             {locked && (
-                              <span className="inline-flex items-center rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500">
+                              <span className="inline-flex items-center rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500 animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_infinite] shadow-[0_0_6px_rgba(251,191,36,0.4)]">
                                 Pro
                               </span>
                             )}

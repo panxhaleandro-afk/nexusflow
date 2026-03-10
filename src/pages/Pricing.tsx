@@ -24,7 +24,7 @@ const tiers = [
   },
   {
     name: "Pro",
-    price: "49",
+    price: "7",
     description: "Pour les cabinets en croissance",
     badge: "Populaire",
     features: [
@@ -33,9 +33,8 @@ const tiers = [
       "Facturation & e-invoicing",
       "Time tracking & mandats",
       "Compliance AML/KYC",
-      "Jusqu'à 5 utilisateurs",
-      "Stockage 10 GB",
-      "Support prioritaire",
+      "1 utilisateur (7€ supplémentaires par utilisateur)",
+      "Stockage 2 GB",
     ],
     cta: "Essai gratuit 14 jours",
     highlighted: true,

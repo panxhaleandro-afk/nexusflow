@@ -60,14 +60,28 @@ export function useUpdateSubscription() {
 
   return useMutation({
     mutationFn: async (updates: { plan: SubscriptionPlan; billing_period?: string; trial_ends_at?: string | null }) => {
-      const { data, error } = await supabase
+      // Try update first
+      const { data: updated, error: updateErr } = await supabase
         .from("subscriptions" as any)
         .update(updates)
         .eq("user_id", user!.id)
         .select()
         .single();
-      if (error) throw error;
-      return data;
+
+      if (!updateErr) return updated;
+
+      // If no row exists, insert instead
+      if (updateErr.code === "PGRST116") {
+        const { data: inserted, error: insertErr } = await supabase
+          .from("subscriptions" as any)
+          .insert({ user_id: user!.id, ...updates })
+          .select()
+          .single();
+        if (insertErr) throw insertErr;
+        return inserted;
+      }
+
+      throw updateErr;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["subscription"] });

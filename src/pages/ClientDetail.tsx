@@ -187,8 +187,15 @@ export default function ClientDetail() {
             )}
           </div>
         </div>
-        <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditOpen(true)}>
+            <Pencil className="h-3.5 w-3.5" /> Modifier
+          </Button>
+          <Badge variant={client.status === "active" ? "default" : "secondary"}>{client.status}</Badge>
+        </div>
       </div>
+
+      <ClientEditDialog client={client} open={editOpen} onOpenChange={setEditOpen} />
 
       <Tabs defaultValue="overview">
         <TabsList>

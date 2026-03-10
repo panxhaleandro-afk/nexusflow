@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useExpenses } from "@/hooks/useExpenses";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

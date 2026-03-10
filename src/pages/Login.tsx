@@ -17,6 +17,20 @@ export default function Login() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const checkOnboardingNeeded = async () => {
+    const { data } = await supabase
+      .from("company_profiles")
+      .select("id")
+      .limit(1)
+      .maybeSingle();
+    return !data;
+  };
+
+  const goAfterLogin = async () => {
+    const needsOnboarding = await checkOnboardingNeeded();
+    navigate(needsOnboarding ? "/onboarding" : "/dashboard");
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -34,12 +48,12 @@ export default function Login() {
       setLoading(false);
       return;
     }
-    navigate("/dashboard");
+    await goAfterLogin();
     setLoading(false);
   };
 
   if (needsMfa) {
-    return <MfaChallenge onSuccess={() => navigate("/dashboard")} />;
+    return <MfaChallenge onSuccess={() => goAfterLogin()} />;
   }
 
   return (

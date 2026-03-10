@@ -1,8 +1,8 @@
 import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Lock, Sparkles, Loader2 } from "lucide-react";
+import { ProBadge } from "@/components/ProBadge";
+import { Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -60,9 +60,7 @@ export default function FinancialAdvisor({ financialData }: FinancialAdvisorProp
         <CardTitle className="text-sm font-medium flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
           Conseiller Financier IA
-          <Badge variant="secondary" className="gap-1 text-xs ml-auto">
-            <Lock className="h-3 w-3" /> Premium
-          </Badge>
+          <ProBadge className="ml-auto" />
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

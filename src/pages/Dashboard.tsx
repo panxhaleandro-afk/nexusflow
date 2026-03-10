@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3, Lock, Sparkles } from "lucide-react";
+import { ProBadge } from "@/components/ProBadge";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DeadlineCharts } from "@/components/DeadlineCharts";

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, FileText, CalendarClock, Plus, AlertTriangle, Cake, Layers, TrendingUp, Wallet, Receipt, BarChart3 } from "lucide-react";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
-import { useNavigate } from "react-router-dom";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
 

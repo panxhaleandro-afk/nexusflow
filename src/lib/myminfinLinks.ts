@@ -32,7 +32,7 @@ export function getFiscalPortalLinks(clientType: string): FiscalPortalLink[] {
     {
       label: "Biztax",
       description: "Déclaration à l'impôt des sociétés (ISOC)",
-      url: "https://eservices.minfin.fgov.be/biztax/",
+      url: "https://finances.belgium.be/fr/E-services/biztax/",
       clientTypes: ["business"],
     },
     {

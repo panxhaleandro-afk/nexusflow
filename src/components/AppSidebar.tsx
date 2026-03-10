@@ -92,6 +92,17 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2">
+        {!collapsed && isTrialing && (
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-accent/10 px-2 py-1.5">
+            <Crown className="h-3.5 w-3.5 text-accent" />
+            <span className="text-xs text-accent font-medium">Essai Pro — {trialDaysLeft}j restants</span>
+          </div>
+        )}
+        {!collapsed && isFreemium && (
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-muted px-2 py-1.5">
+            <span className="text-xs text-muted-foreground">Plan Freemium</span>
+          </div>
+        )}
         {!collapsed && user && (
           <p className="mb-1 truncate px-2 text-xs text-sidebar-foreground/60">{user.email}</p>
         )}

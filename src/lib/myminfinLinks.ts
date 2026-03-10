@@ -19,7 +19,7 @@ export function getFiscalPortalLinks(clientType: string): FiscalPortalLink[] {
     {
       label: "Intervat",
       description: "Déclarations TVA périodiques, listings clients, relevés intracommunautaires",
-      url: "https://eservices.minfin.fgov.be/intervat/",
+      url: "https://idp.iamfas.belgium.be/fas/XUI/?spEntityID=fediam.minfin.fgov.be&service=fas&goto=https://idp.iamfas.belgium.be:443/am/saml2/continue/metaAlias/fas2/idp",
       clientTypes: ["business"],
     },
     {

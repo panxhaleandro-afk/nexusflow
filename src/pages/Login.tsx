@@ -18,18 +18,35 @@ export default function Login() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const checkOnboardingNeeded = async () => {
-    const { data } = await supabase
+  const goAfterLogin = async () => {
+    // Check subscription plan
+    const { data: sub } = await supabase
+      .from("subscriptions" as any)
+      .select("plan")
+      .eq("user_id", (await supabase.auth.getUser()).data.user?.id)
+      .maybeSingle();
+    
+    if (!sub || (sub as any).plan === "freemium") {
+      // Check if this is a brand new user who hasn't selected a plan yet
+      // If plan is still default freemium AND no company profile, send to select-plan
+      const { data: profile } = await supabase
+        .from("company_profiles")
+        .select("id")
+        .limit(1)
+        .maybeSingle();
+      if (!profile) {
+        navigate("/select-plan");
+        return;
+      }
+    }
+
+    // Check onboarding
+    const { data: companyProfile } = await supabase
       .from("company_profiles")
       .select("id")
       .limit(1)
       .maybeSingle();
-    return !data;
-  };
-
-  const goAfterLogin = async () => {
-    const needsOnboarding = await checkOnboardingNeeded();
-    navigate(needsOnboarding ? "/onboarding" : "/dashboard");
+    navigate(companyProfile ? "/dashboard" : "/onboarding");
   };
 
   const handleLogin = async (e: React.FormEvent) => {

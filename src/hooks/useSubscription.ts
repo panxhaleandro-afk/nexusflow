@@ -1,0 +1,76 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { differenceInDays } from "date-fns";
+
+export type SubscriptionPlan = "freemium" | "pro" | "enterprise";
+
+export interface Subscription {
+  id: string;
+  user_id: string;
+  plan: SubscriptionPlan;
+  billing_period: "monthly" | "yearly";
+  trial_ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useSubscription() {
+  const { user } = useAuth();
+
+  const query = useQuery({
+    queryKey: ["subscription", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("subscriptions" as any)
+        .select("*")
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as unknown as Subscription | null;
+    },
+    enabled: !!user,
+  });
+
+  const sub = query.data;
+  const now = new Date();
+  const trialEndsAt = sub?.trial_ends_at ? new Date(sub.trial_ends_at) : null;
+  const isTrialExpired = trialEndsAt ? trialEndsAt < now : false;
+  const isTrialing = sub?.plan === "pro" && trialEndsAt !== null && !isTrialExpired;
+  const trialDaysLeft = trialEndsAt && !isTrialExpired ? Math.max(0, differenceInDays(trialEndsAt, now)) : 0;
+
+  // If pro trial expired, effective plan is freemium
+  const effectivePlan: SubscriptionPlan =
+    sub?.plan === "pro" && isTrialExpired ? "freemium" : (sub?.plan ?? "freemium");
+
+  return {
+    ...query,
+    subscription: sub,
+    plan: effectivePlan,
+    isTrialing,
+    trialDaysLeft,
+    isFreemium: effectivePlan === "freemium",
+    isPro: effectivePlan === "pro" || effectivePlan === "enterprise",
+  };
+}
+
+export function useUpdateSubscription() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  return useMutation({
+    mutationFn: async (updates: { plan: SubscriptionPlan; billing_period?: string; trial_ends_at?: string | null }) => {
+      const { data, error } = await supabase
+        .from("subscriptions" as any)
+        .update(updates)
+        .eq("user_id", user!.id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subscription"] });
+    },
+  });
+}

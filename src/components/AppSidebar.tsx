@@ -1,8 +1,10 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Lock, Crown } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";
+import { useSubscription } from "@/hooks/useSubscription";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
+import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
   SidebarContent,
@@ -19,12 +21,12 @@ import {
 import { Button } from "@/components/ui/button";
 
 const navItems = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Clients", url: "/clients", icon: Users },
-  { title: "Deadlines", url: "/deadlines", icon: CalendarClock },
-  { title: "Time Tracking", url: "/time", icon: Timer },
-  { title: "Invoices", url: "/invoices", icon: Receipt },
-  { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
+  { title: "Clients", url: "/clients", icon: Users, requiresPro: false },
+  { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: false },
+  { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: true },
+  { title: "Invoices", url: "/invoices", icon: Receipt, requiresPro: false },
+  { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },
 ];
 
 export function AppSidebar() {
@@ -32,6 +34,7 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { signOut, user } = useAuth();
   const { data: role } = useUserRole();
+  const { isFreemium, isTrialing, trialDaysLeft } = useSubscription();
 
   return (
     <Sidebar collapsible="icon">
@@ -46,21 +49,30 @@ export function AppSidebar() {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink
-                      to={item.url}
-                      end={item.url === "/dashboard"}
-                      className="hover:bg-sidebar-accent"
-                      activeClassName="bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                    >
-                      <item.icon className="h-4 w-4" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.map((item) => {
+                const locked = item.requiresPro && isFreemium;
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild>
+                      <NavLink
+                        to={locked ? "#" : item.url}
+                        end={item.url === "/dashboard"}
+                        className={locked ? "opacity-50 cursor-not-allowed hover:bg-transparent" : "hover:bg-sidebar-accent"}
+                        activeClassName={locked ? "" : "bg-sidebar-accent text-sidebar-accent-foreground font-medium"}
+                        onClick={locked ? (e: React.MouseEvent) => e.preventDefault() : undefined}
+                      >
+                        <item.icon className="h-4 w-4" />
+                        {!collapsed && (
+                          <span className="flex items-center gap-2">
+                            {item.title}
+                            {locked && <Lock className="h-3 w-3 text-muted-foreground" />}
+                          </span>
+                        )}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
               {role === "admin" && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild>
@@ -80,6 +92,17 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-2">
+        {!collapsed && isTrialing && (
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-accent/10 px-2 py-1.5">
+            <Crown className="h-3.5 w-3.5 text-accent" />
+            <span className="text-xs text-accent font-medium">Essai Pro — {trialDaysLeft}j restants</span>
+          </div>
+        )}
+        {!collapsed && isFreemium && (
+          <div className="mb-2 flex items-center gap-1.5 rounded-md bg-muted px-2 py-1.5">
+            <span className="text-xs text-muted-foreground">Plan Freemium</span>
+          </div>
+        )}
         {!collapsed && user && (
           <p className="mb-1 truncate px-2 text-xs text-sidebar-foreground/60">{user.email}</p>
         )}

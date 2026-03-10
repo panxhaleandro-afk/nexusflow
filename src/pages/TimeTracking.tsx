@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { FeatureGate } from "@/components/FeatureGate";
 import {
   useTimeEntries,
   useCreateTimeEntry,
@@ -466,6 +467,7 @@ export default function TimeTracking() {
   }, {});
 
   return (
+    <FeatureGate requiredPlan="pro">
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
@@ -638,5 +640,6 @@ export default function TimeTracking() {
 
       <ManualEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
     </div>
+    </FeatureGate>
   );
 }

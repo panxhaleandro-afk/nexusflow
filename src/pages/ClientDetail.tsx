@@ -26,7 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil } from "lucide-react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil, AlertTriangle, CalendarClock } from "lucide-react";
 import ClientEditDialog from "@/components/ClientEditDialog";
 import FiscalPortalsCard from "@/components/FiscalPortalsCard";
 import BceLookupButton from "@/components/BceLookupButton";

@@ -70,7 +70,21 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     }
   }, [client, open]);
 
-  const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
+  const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");
+
+  const update = (field: string, value: string) => setForm((prev) => {
+    const next = { ...prev, [field]: value };
+    if (field === "company_number" && value) {
+      next.vat_number = deriveVat(value);
+    }
+    if (field === "vat_number" && value && !next.company_number) {
+      const digits = value.replace(/^BE/i, "").replace(/[\.\s-]/g, "");
+      if (digits.length >= 9) {
+        next.company_number = digits.replace(/(\d{4})(\d{3})(\d{3})/, "$1.$2.$3");
+      }
+    }
+    return next;
+  });
   const isBusiness = form.client_type === "business";
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -60,11 +60,27 @@ export function useCreateInvoice() {
       lines: { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
     }) => {
       const { lines, ...invoiceData } = invoice;
-      const { data: inv, error } = await supabase
-        .from("invoices")
-        .insert({ ...invoiceData, created_by: user!.id } as any)
-        .select()
-        .single();
+
+      const attemptInsert = async (invoiceNumber: string) => {
+        const { data: inv, error } = await supabase
+          .from("invoices")
+          .insert({ ...invoiceData, invoice_number: invoiceNumber, created_by: user!.id } as any)
+          .select()
+          .single();
+        return { inv, error };
+      };
+
+      let { inv, error } = await attemptInsert(invoice.invoice_number);
+
+      // Retry once on unique constraint violation (race condition safety net)
+      if (error && error.code === "23505" && error.message?.includes("invoice_number")) {
+        const { data: newNum, error: rpcErr } = await supabase.rpc("next_invoice_number", { _user_id: user!.id });
+        if (rpcErr) throw rpcErr;
+        const result = await attemptInsert(newNum as string);
+        inv = result.inv;
+        error = result.error;
+      }
+
       if (error) throw error;
 
       if (lines.length > 0) {

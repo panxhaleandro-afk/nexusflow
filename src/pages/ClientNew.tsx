@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Building2, User } from "lucide-react";
 import ClientAIExtractor from "@/components/ClientAIExtractor";
+import BceLookupButton from "@/components/BceLookupButton";
 
 export default function ClientNew() {
   const navigate = useNavigate();
@@ -90,6 +91,10 @@ export default function ClientNew() {
         <ArrowLeft className="h-4 w-4" /> Back to clients
       </Button>
 
+      <BceLookupButton
+        onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))}
+        initialNumber={form.company_number}
+      />
       <ClientAIExtractor onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))} />
 
       <form onSubmit={handleSubmit} className="space-y-6">

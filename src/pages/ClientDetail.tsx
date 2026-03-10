@@ -29,6 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil } from "lucide-react";
 import ClientEditDialog from "@/components/ClientEditDialog";
 import FiscalPortalsCard from "@/components/FiscalPortalsCard";
+import BceLookupButton from "@/components/BceLookupButton";
 import { useState, useMemo } from "react";
 import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
@@ -307,6 +308,20 @@ export default function ClientDetail() {
               </CardContent>
             </Card>
           )}
+
+          {/* BCE Lookup */}
+          <BceLookupButton
+            initialNumber={(client as any).company_number || ""}
+            onExtracted={async (data) => {
+              try {
+                const { legal_form, start_date, ...updateData } = data;
+                await updateClient.mutateAsync({ id: client.id, ...updateData });
+                toast({ title: "Données BCE importées", description: "La fiche client a été mise à jour." });
+              } catch (err: any) {
+                toast({ title: "Erreur", description: err.message, variant: "destructive" });
+              }
+            }}
+          />
 
           {/* Fiscal Portals */}
           <FiscalPortalsCard

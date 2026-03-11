@@ -109,8 +109,8 @@ export function AppSidebar() {
         {!collapsed && user && (
           <p className="mb-1 truncate px-2 text-xs text-sidebar-foreground/60">{user.email}</p>
         )}
-        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut}>
-          <LogOut className="h-4 w-4" />
+        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut} aria-label="Se déconnecter">
+          <LogOut className="h-4 w-4" aria-hidden="true" />
           {!collapsed && "Sign out"}
         </Button>
       </SidebarFooter>

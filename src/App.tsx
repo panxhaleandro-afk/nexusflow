@@ -57,7 +57,7 @@ const App = () => (
               <Route path="/time" element={<TimeTracking />} />
               <Route path="/invoices" element={<Invoices />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -71,6 +71,8 @@ export function useNotifications() {
     if (deadlines) {
       for (const d of deadlines) {
         if (d.status === "completed") continue;
+        // Skip AGO deadlines — handled separately with 30-day window
+        if (d.title?.toLowerCase().includes("assemblée générale")) continue;
         const due = parseISO(d.due_date);
         const clientName = (d as any).clients?.company_name;
 

@@ -14,6 +14,7 @@ export default function PublicFooter() {
           <Link to="/about" className="hover:text-foreground">À propos</Link>
           <Link to="/pricing" className="hover:text-foreground">Tarifs</Link>
           <Link to="/contact" className="hover:text-foreground">Contact</Link>
+          <Link to="/status" className="hover:text-foreground">Statut</Link>
           <Link to="/login" className="hover:text-foreground">Connexion</Link>
         </div>
         <div className="flex flex-wrap gap-5 text-xs text-muted-foreground">

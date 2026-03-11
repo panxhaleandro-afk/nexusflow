@@ -27,6 +27,11 @@ export default function Signup() {
     e.preventDefault();
     setErrors({});
 
+    if (!acceptTerms) {
+      setErrors({ terms: "Vous devez accepter les CGU et la politique de confidentialité." });
+      return;
+    }
+
     const result = signupSchema.safeParse({ fullName, email, password });
     if (!result.success) {
       const fieldErrors: Record<string, string> = {};

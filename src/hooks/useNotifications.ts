@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAfter, isBefore, addDays, parseISO, startOfDay } from "date-fns";
 
-export type NotificationType = "overdue" | "upcoming" | "compliance";
+export type NotificationType = "overdue" | "upcoming" | "compliance" | "ago";
 
 export interface Notification {
   id: string;
@@ -71,6 +71,8 @@ export function useNotifications() {
     if (deadlines) {
       for (const d of deadlines) {
         if (d.status === "completed") continue;
+        // Skip AGO deadlines — handled separately with 30-day window
+        if (d.title?.toLowerCase().includes("assemblée générale")) continue;
         const due = parseISO(d.due_date);
         const clientName = (d as any).clients?.company_name;
 
@@ -90,6 +92,39 @@ export function useNotifications() {
             type: "upcoming",
             title: d.title,
             description: `Due ${d.due_date}`,
+            clientName,
+            clientId: d.client_id ?? undefined,
+            dueDate: d.due_date,
+          });
+        }
+      }
+    }
+
+    // AGO-specific notifications (30-day window)
+    if (deadlines) {
+      for (const d of deadlines) {
+        if (d.status === "completed" || d.status === "filed") continue;
+        if (!d.title?.toLowerCase().includes("assemblée générale")) continue;
+        const due = parseISO(d.due_date);
+        const clientName = (d as any).clients?.company_name;
+        const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+        if (diffDays < 0) {
+          items.push({
+            id: `ago-overdue-${d.id}`,
+            type: "overdue",
+            title: `AGO en retard — ${clientName ?? "Client"}`,
+            description: `L'assemblée générale devait se tenir avant le ${d.due_date}`,
+            clientName,
+            clientId: d.client_id ?? undefined,
+            dueDate: d.due_date,
+          });
+        } else if (diffDays <= 30) {
+          items.push({
+            id: `ago-upcoming-${d.id}`,
+            type: "ago",
+            title: `AGO dans ${diffDays} jour${diffDays > 1 ? "s" : ""}`,
+            description: `${clientName ?? "Client"} — échéance le ${d.due_date}`,
             clientName,
             clientId: d.client_id ?? undefined,
             dueDate: d.due_date,
@@ -128,8 +163,8 @@ export function useNotifications() {
       }
     }
 
-    // Sort: overdue first, then upcoming, then compliance
-    const order: Record<NotificationType, number> = { overdue: 0, upcoming: 1, compliance: 2 };
+    // Sort: overdue first, then ago, then upcoming, then compliance
+    const order: Record<NotificationType, number> = { overdue: 0, ago: 1, upcoming: 2, compliance: 3 };
     items.sort((a, b) => order[a.type] - order[b.type]);
 
     return items.filter((n) => !dismissed.includes(n.id));

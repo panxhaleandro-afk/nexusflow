@@ -49,6 +49,7 @@ const categoryLabels: Record<string, string> = {
 };
 
 export default function Dashboard() {
+  usePageMeta({ title: "Tableau de bord — NexusFlow", description: "Vue d'ensemble de votre cabinet comptable." });
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();

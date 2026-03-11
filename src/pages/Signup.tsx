@@ -10,9 +10,10 @@ import { signupSchema, useClientRateLimit } from "@/lib/validation";
 import { Checkbox } from "@/components/ui/checkbox";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
-
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function Signup() {
+  usePageMeta({ title: "Inscription — NexusFlow", description: "Créez votre compte NexusFlow gratuitement et commencez à gérer votre cabinet comptable." });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");

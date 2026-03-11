@@ -1,7 +1,9 @@
 import PublicNavbar from "@/components/PublicNavbar";
 import PublicFooter from "@/components/PublicFooter";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function CookiesPage() {
+  usePageMeta({ title: "Politique Cookies — NexusFlow", description: "Informations sur les cookies utilisés par NexusFlow et comment gérer vos préférences." });
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <PublicNavbar />

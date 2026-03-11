@@ -1,7 +1,9 @@
 import PublicNavbar from "@/components/PublicNavbar";
 import PublicFooter from "@/components/PublicFooter";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function PrivacyPage() {
+  usePageMeta({ title: "Politique de confidentialité — NexusFlow", description: "Comment NexusFlow collecte, utilise et protège vos données personnelles conformément au RGPD." });
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <PublicNavbar />

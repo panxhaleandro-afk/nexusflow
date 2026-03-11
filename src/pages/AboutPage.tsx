@@ -6,6 +6,7 @@ import { Target, Heart, Users, ShieldCheck, ArrowRight } from "lucide-react";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
 import PublicNavbar from "@/components/PublicNavbar";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const values = [
   {
@@ -38,6 +39,7 @@ const team = [
 ];
 
 export default function AboutPage() {
+  usePageMeta({ title: "À propos — NexusFlow", description: "Découvrez l'histoire, les valeurs et l'équipe derrière NexusFlow, la plateforme pour cabinets comptables belges." });
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <PublicNavbar />

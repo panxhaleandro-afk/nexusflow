@@ -16,6 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DeadlineCharts } from "@/components/DeadlineCharts";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());
@@ -49,6 +50,7 @@ const categoryLabels: Record<string, string> = {
 };
 
 export default function Dashboard() {
+  usePageMeta({ title: "Tableau de bord — NexusFlow", description: "Vue d'ensemble de votre cabinet comptable." });
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();

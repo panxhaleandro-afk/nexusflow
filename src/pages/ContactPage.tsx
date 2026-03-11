@@ -10,8 +10,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { contactSchema, useClientRateLimit } from "@/lib/validation";
 import PublicFooter from "@/components/PublicFooter";
 import PublicNavbar from "@/components/PublicNavbar";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function ContactPage() {
+  usePageMeta({ title: "Contact — NexusFlow", description: "Contactez l'équipe NexusFlow pour une démo, une question ou un partenariat." });
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");

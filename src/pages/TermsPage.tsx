@@ -1,7 +1,9 @@
 import PublicNavbar from "@/components/PublicNavbar";
 import PublicFooter from "@/components/PublicFooter";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function TermsPage() {
+  usePageMeta({ title: "CGU — NexusFlow", description: "Conditions Générales d'Utilisation de la plateforme NexusFlow." });
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <PublicNavbar />

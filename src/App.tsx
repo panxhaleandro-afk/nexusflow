@@ -31,6 +31,8 @@ import PrivacyPage from "./pages/PrivacyPage";
 import TermsPage from "./pages/TermsPage";
 import CookiesPage from "./pages/CookiesPage";
 import CookieConsent from "./components/CookieConsent";
+import StatusPage from "./pages/StatusPage";
+import MaintenanceBanner from "./components/MaintenanceBanner";
 
 const queryClient = new QueryClient();
 
@@ -41,8 +43,10 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <MaintenanceBanner />
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/pricing" element={<Pricing />} />

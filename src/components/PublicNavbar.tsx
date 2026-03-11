@@ -9,6 +9,7 @@ const navLinks = [
   { to: "/about", label: "À propos" },
   { to: "/pricing", label: "Tarifs" },
   { to: "/contact", label: "Contact" },
+  { to: "/status", label: "Statut" },
 ];
 
 export default function PublicNavbar() {

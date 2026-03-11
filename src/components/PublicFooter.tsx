@@ -16,6 +16,12 @@ export default function PublicFooter() {
           <Link to="/contact" className="hover:text-foreground">Contact</Link>
           <Link to="/login" className="hover:text-foreground">Connexion</Link>
         </div>
+        <div className="flex flex-wrap gap-5 text-xs text-muted-foreground">
+          <Link to="/privacy" className="hover:text-foreground">Confidentialité</Link>
+          <Link to="/terms" className="hover:text-foreground">CGU</Link>
+          <Link to="/cookies" className="hover:text-foreground">Cookies</Link>
+          <button onClick={() => { import("@/components/CookieConsent").then(m => m.resetCookieConsent()); }} className="hover:text-foreground">Gérer les cookies</button>
+        </div>
         <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} NexusFlow</p>
       </div>
     </footer>

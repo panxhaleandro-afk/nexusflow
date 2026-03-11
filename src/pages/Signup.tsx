@@ -91,6 +91,21 @@ export default function Signup() {
               <Input id="password" type="password" placeholder="Min. 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} aria-invalid={!!errors.password} />
               {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
             </div>
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="accept-terms"
+                checked={acceptTerms}
+                onCheckedChange={(v) => setAcceptTerms(v === true)}
+                aria-invalid={!!errors.terms}
+              />
+              <label htmlFor="accept-terms" className="text-sm text-muted-foreground leading-tight">
+                J'accepte les{" "}
+                <Link to="/terms" className="text-primary hover:underline" target="_blank">CGU</Link>{" "}
+                et la{" "}
+                <Link to="/privacy" className="text-primary hover:underline" target="_blank">politique de confidentialité</Link>.
+              </label>
+            </div>
+            {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>

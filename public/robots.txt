@@ -12,3 +12,15 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /clients
+Disallow: /deadlines
+Disallow: /time
+Disallow: /invoices
+Disallow: /settings
+Disallow: /admin
+Disallow: /onboarding
+Disallow: /select-plan
+Disallow: /reset-password
+
+Sitemap: https://nexusflow.be/sitemap.xml

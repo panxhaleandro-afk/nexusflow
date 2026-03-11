@@ -10,101 +10,75 @@ import {
   ShieldCheck,
   BrainCircuit,
   ArrowRight,
-  CheckCircle2 } from
-"lucide-react";
-import nexusflowLogo from "@/assets/nexusflow-logo.png";
+  CheckCircle2,
+} from "lucide-react";
+import PublicNavbar from "@/components/PublicNavbar";
+import PublicFooter from "@/components/PublicFooter";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const features = [
-{
-  icon: Users,
-  title: "Gestion des clients",
-  description: "Centralisez vos dossiers clients, contacts, mandats et notes en un seul endroit."
-},
-{
-  icon: Receipt,
-  title: "Facturation & e‑invoicing",
-  description: "Créez des factures UBL 2.1, générez des PDF et suivez les paiements facilement."
-},
-{
-  icon: CalendarClock,
-  title: "Deadlines fiscales",
-  description: "Ne manquez plus aucune échéance TVA, IPP ou ISOC grâce aux rappels automatiques."
-},
-{
-  icon: Timer,
-  title: "Time tracking",
-  description: "Enregistrez vos heures par client et mandat pour une facturation précise."
-},
-{
-  icon: ShieldCheck,
-  title: "Compliance AML/KYC",
-  description: "Évaluations anti-blanchiment, registre UBO et documents KYC intégrés."
-},
-{
-  icon: BrainCircuit,
-  title: "Conseiller IA",
-  description: "Obtenez des conseils fiscaux belges personnalisés grâce à l'intelligence artificielle."
-}];
-
+  {
+    icon: Users,
+    title: "Gestion des clients",
+    description: "Centralisez vos dossiers clients, contacts, mandats et notes en un seul endroit.",
+  },
+  {
+    icon: Receipt,
+    title: "Facturation & e‑invoicing",
+    description: "Créez des factures UBL 2.1, générez des PDF et suivez les paiements facilement.",
+  },
+  {
+    icon: CalendarClock,
+    title: "Deadlines fiscales",
+    description: "Ne manquez plus aucune échéance TVA, IPP ou ISOC grâce aux rappels automatiques.",
+  },
+  {
+    icon: Timer,
+    title: "Time tracking",
+    description: "Enregistrez vos heures par client et mandat pour une facturation précise.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Compliance AML/KYC",
+    description: "Évaluations anti-blanchiment, registre UBO et documents KYC intégrés.",
+  },
+  {
+    icon: BrainCircuit,
+    title: "Conseiller IA",
+    description: "Obtenez des conseils fiscaux belges personnalisés grâce à l'intelligence artificielle.",
+  },
+];
 
 const testimonials = [
-{
-  name: "Sophie Dupont",
-  role: "Expert-comptable, Bruxelles",
-  initials: "SD",
-  quote: "NexusFlow a transformé notre façon de gérer les deadlines fiscales. Nous n'avons plus jamais manqué une échéance depuis."
-},
-{
-  name: "Marc Janssens",
-  role: "Comptable indépendant, Anvers",
-  initials: "MJ",
-  quote: "La facturation avec e‑invoicing UBL m'a fait gagner des heures chaque semaine. Interface claire et intuitive."
-},
-{
-  name: "Isabelle Leroy",
-  role: "Associée, Cabinet Leroy & Partners",
-  initials: "IL",
-  quote: "Le module compliance AML/KYC nous assure une conformité totale avec la réglementation belge. Indispensable."
-}];
-
+  {
+    name: "Sophie Dupont",
+    role: "Expert-comptable, Bruxelles",
+    initials: "SD",
+    quote: "NexusFlow a transformé notre façon de gérer les deadlines fiscales. Nous n'avons plus jamais manqué une échéance depuis.",
+  },
+  {
+    name: "Marc Janssens",
+    role: "Comptable indépendant, Anvers",
+    initials: "MJ",
+    quote: "La facturation avec e‑invoicing UBL m'a fait gagner des heures chaque semaine. Interface claire et intuitive.",
+  },
+  {
+    name: "Isabelle Leroy",
+    role: "Associée, Cabinet Leroy & Partners",
+    initials: "IL",
+    quote: "Le module compliance AML/KYC nous assure une conformité totale avec la réglementation belge. Indispensable.",
+  },
+];
 
 export default function LandingPage() {
+  usePageMeta({
+    title: "NexusFlow — Gestion de cabinet comptable belge",
+    description: "Gérez vos clients, factures, deadlines fiscales et obligations de compliance depuis une seule interface moderne conçue pour le droit comptable belge.",
+  });
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Navbar */}
-      <header className="sticky top-0 z-50 border-b bg-card/80 backdrop-blur-md">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-          <Link to="/" className="flex items-center gap-2">
-            <img src={nexusflowLogo} alt="NexusFlow" className="h-10 w-10 rounded-lg object-contain" />
-            <span className="text-xl font-bold text-foreground">NexusFlow</span>
-          </Link>
-          <div className="hidden items-center gap-6 md:flex">
-            <a href="#features" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Fonctionnalités
-            </a>
-            <a href="#testimonials" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Témoignages
-            </a>
-            <Link to="/about" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              À propos
-            </Link>
-            <Link to="/pricing" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Tarifs
-            </Link>
-            <Link to="/contact" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-              Contact
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/login">Connexion</Link>
-            </Button>
-            <Button size="sm" asChild>
-              <Link to="/signup">Essai gratuit</Link>
-            </Button>
-          </div>
-        </nav>
-      </header>
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <PublicNavbar />
 
       {/* Hero */}
       <section className="relative overflow-hidden py-24 md:py-36">
@@ -155,8 +129,8 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((f) =>
-            <Card key={f.title} className="group border bg-card transition-shadow hover:shadow-lg">
+            {features.map((f) => (
+              <Card key={f.title} className="group border bg-card transition-shadow hover:shadow-lg">
                 <CardContent className="flex flex-col gap-3 p-6">
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
                     <f.icon className="h-6 w-6" />
@@ -165,7 +139,7 @@ export default function LandingPage() {
                   <p className="text-sm leading-relaxed text-muted-foreground">{f.description}</p>
                 </CardContent>
               </Card>
-            )}
+            ))}
           </div>
         </div>
       </section>
@@ -182,8 +156,8 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="grid gap-8 md:grid-cols-3">
-            {testimonials.map((t) =>
-            <Card key={t.name} className="border bg-card">
+            {testimonials.map((t) => (
+              <Card key={t.name} className="border bg-card">
                 <CardContent className="flex flex-col gap-4 p-6">
                   <p className="flex-1 text-sm italic leading-relaxed text-muted-foreground">
                     "{t.quote}"
@@ -201,7 +175,7 @@ export default function LandingPage() {
                   </div>
                 </CardContent>
               </Card>
-            )}
+            ))}
           </div>
         </div>
       </section>
@@ -229,23 +203,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t bg-card py-12">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-6 md:flex-row">
-          <div className="flex items-center gap-2">
-            <img src={nexusflowLogo} alt="NexusFlow" className="h-8 w-8 rounded object-contain" />
-            <span className="text-sm font-semibold text-foreground">NexusFlow</span>
-          </div>
-          <div className="flex gap-6 text-sm text-muted-foreground">
-            <Link to="/pricing" className="hover:text-foreground">Tarifs</Link>
-            <Link to="/login" className="hover:text-foreground">Connexion</Link>
-            <Link to="/signup" className="hover:text-foreground">Inscription</Link>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} NexusFlow. Tous droits réservés.
-          </p>
-        </div>
-      </footer>
-    </div>);
-
+      <PublicFooter />
+    </div>
+  );
 }

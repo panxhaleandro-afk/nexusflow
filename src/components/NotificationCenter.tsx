@@ -47,7 +47,7 @@ export function NotificationCenter() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="end">
+      <PopoverContent className="w-96 p-0" align="end" aria-live="polite">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h4 className="font-semibold text-sm">Notifications</h4>
           {count > 0 && (

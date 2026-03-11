@@ -27,6 +27,10 @@ import AboutPage from "./pages/AboutPage";
 import ContactPage from "./pages/ContactPage";
 import Onboarding from "./pages/Onboarding";
 import SelectPlan from "./pages/SelectPlan";
+import PrivacyPage from "./pages/PrivacyPage";
+import TermsPage from "./pages/TermsPage";
+import CookiesPage from "./pages/CookiesPage";
+import CookieConsent from "./components/CookieConsent";
 
 const queryClient = new QueryClient();
 

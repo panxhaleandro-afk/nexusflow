@@ -1,4 +1,4 @@
-import { Bell, X, AlertTriangle, Clock, ShieldAlert } from "lucide-react";
+import { Bell, X, AlertTriangle, Clock, ShieldAlert, Landmark } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,18 +10,21 @@ const iconMap: Record<NotificationType, typeof AlertTriangle> = {
   overdue: AlertTriangle,
   upcoming: Clock,
   compliance: ShieldAlert,
+  ago: Landmark,
 };
 
 const colorMap: Record<NotificationType, string> = {
   overdue: "text-destructive",
   upcoming: "text-amber-500",
   compliance: "text-primary",
+  ago: "text-orange-500",
 };
 
 const labelMap: Record<NotificationType, string> = {
   overdue: "Overdue",
   upcoming: "Due Soon",
   compliance: "Compliance",
+  ago: "AGO",
 };
 
 export function NotificationCenter() {

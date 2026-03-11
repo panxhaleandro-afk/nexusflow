@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { MfaChallenge } from "@/components/MfaChallenge";
+import { loginSchema, useClientRateLimit } from "@/lib/validation";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
 
@@ -15,11 +16,12 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [needsMfa, setNeedsMfa] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
   const { toast } = useToast();
+  const canProceed = useClientRateLimit(2000);
 
   const goAfterLogin = async () => {
-    // Check subscription plan
     const { data: sub } = await supabase
       .from("subscriptions" as any)
       .select("plan")
@@ -27,8 +29,6 @@ export default function Login() {
       .maybeSingle();
     
     if (!sub || (sub as any).plan === "freemium") {
-      // Check if this is a brand new user who hasn't selected a plan yet
-      // If plan is still default freemium AND no company profile, send to select-plan
       const { data: profile } = await supabase
         .from("company_profiles")
         .select("id")
@@ -40,7 +40,6 @@ export default function Login() {
       }
     }
 
-    // Check onboarding
     const { data: companyProfile } = await supabase
       .from("company_profiles")
       .select("id")
@@ -51,14 +50,30 @@ export default function Login() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrors({});
+
+    const result = loginSchema.safeParse({ email, password });
+    if (!result.success) {
+      const fieldErrors: Record<string, string> = {};
+      result.error.errors.forEach((err) => {
+        if (err.path[0]) fieldErrors[String(err.path[0])] = err.message;
+      });
+      setErrors(fieldErrors);
+      return;
+    }
+
+    if (!canProceed()) {
+      toast({ title: "Trop rapide", description: "Veuillez patienter avant de réessayer.", variant: "destructive" });
+      return;
+    }
+
     setLoading(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: result.data.email, password: result.data.password });
     if (error) {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
       setLoading(false);
       return;
     }
-    // Check if user has MFA enrolled
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const hasVerifiedTotp = factors?.totp?.some((f) => f.status === "verified");
     if (hasVerifiedTotp) {
@@ -83,18 +98,20 @@ export default function Login() {
           <CardTitle className="text-2xl">Welcome back</CardTitle>
           <CardDescription>Sign in to your NexusFlow account</CardDescription>
         </CardHeader>
-        <form onSubmit={handleLogin}>
+        <form onSubmit={handleLogin} noValidate>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required aria-invalid={!!errors.email} />
+              {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
                 <Link to="/forgot-password" className="text-sm text-muted-foreground hover:text-primary">Forgot password?</Link>
               </div>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-invalid={!!errors.password} />
+              {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">

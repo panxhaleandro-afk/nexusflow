@@ -40,7 +40,7 @@ export function AppSidebar() {
   const upgradeModal = useUpgradeModal();
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" aria-label="Menu principal">
       <SidebarHeader className="border-b border-sidebar-border p-4">
         <div className="flex items-center gap-2">
           <img src={nexusflowLogo} alt="NexusFlow" className="h-10 w-10 rounded-lg object-contain" />
@@ -109,8 +109,8 @@ export function AppSidebar() {
         {!collapsed && user && (
           <p className="mb-1 truncate px-2 text-xs text-sidebar-foreground/60">{user.email}</p>
         )}
-        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut}>
-          <LogOut className="h-4 w-4" />
+        <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut} aria-label="Se déconnecter">
+          <LogOut className="h-4 w-4" aria-hidden="true" />
           {!collapsed && "Sign out"}
         </Button>
       </SidebarFooter>

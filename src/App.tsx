@@ -20,6 +20,7 @@ import TimeTracking from "./pages/TimeTracking";
 import Invoices from "./pages/Invoices";
 import SettingsPage from "./pages/SettingsPage";
 import AdminPage from "./pages/AdminPage";
+import { AdminRoute } from "./components/AdminRoute";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
 import AboutPage from "./pages/AboutPage";
@@ -56,7 +57,7 @@ const App = () => (
               <Route path="/time" element={<TimeTracking />} />
               <Route path="/invoices" element={<Invoices />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

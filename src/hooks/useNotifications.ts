@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { isAfter, isBefore, addDays, parseISO, startOfDay } from "date-fns";
 
-export type NotificationType = "overdue" | "upcoming" | "compliance";
+export type NotificationType = "overdue" | "upcoming" | "compliance" | "ago";
 
 export interface Notification {
   id: string;

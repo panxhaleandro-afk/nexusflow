@@ -20,6 +20,7 @@ import TimeTracking from "./pages/TimeTracking";
 import Invoices from "./pages/Invoices";
 import SettingsPage from "./pages/SettingsPage";
 import AdminPage from "./pages/AdminPage";
+import { AdminRoute } from "./components/AdminRoute";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
 import AboutPage from "./pages/AboutPage";

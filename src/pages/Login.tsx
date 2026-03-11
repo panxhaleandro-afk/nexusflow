@@ -10,8 +10,10 @@ import { MfaChallenge } from "@/components/MfaChallenge";
 import { loginSchema, useClientRateLimit } from "@/lib/validation";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 export default function Login() {
+  usePageMeta({ title: "Connexion — NexusFlow", description: "Connectez-vous à votre compte NexusFlow." });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);

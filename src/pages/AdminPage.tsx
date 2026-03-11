@@ -5,7 +5,67 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Shield } from "lucide-react";
+import { Shield, Wrench } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+function MaintenanceToggle() {
+  const [active, setActive] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "maintenance_mode")
+      .maybeSingle()
+      .then(({ data }) => {
+        setActive(data?.value === "true");
+        setLoading(false);
+      });
+  }, []);
+
+  const toggle = async (checked: boolean) => {
+    setActive(checked);
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ value: checked ? "true" : "false" })
+      .eq("key", "maintenance_mode");
+    if (error) {
+      setActive(!checked);
+      toast({ title: "Erreur", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: checked ? "Mode maintenance activé" : "Mode maintenance désactivé" });
+    }
+  };
+
+  if (loading) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Wrench className="h-4 w-4" />
+          Mode maintenance
+        </CardTitle>
+        <CardDescription>
+          Affiche un bandeau d'avertissement sur toutes les pages pour les utilisateurs
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center gap-3">
+          <Switch id="maintenance" checked={active} onCheckedChange={toggle} />
+          <Label htmlFor="maintenance" className="cursor-pointer">
+            {active ? "Maintenance activée" : "Maintenance désactivée"}
+          </Label>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function AdminPage() {
   const { data: role } = useUserRole();
@@ -16,7 +76,7 @@ export default function AdminPage() {
   if (role !== "admin") {
     return (
       <div className="flex items-center justify-center py-20">
-        <p className="text-muted-foreground">Access denied. Admin role required.</p>
+        <p className="text-muted-foreground">Accès refusé. Rôle administrateur requis.</p>
       </div>
     );
   }
@@ -24,9 +84,9 @@ export default function AdminPage() {
   const handleRoleChange = async (userId: string, newRole: string) => {
     try {
       await assignRole.mutateAsync({ userId, role: newRole });
-      toast({ title: "Role updated" });
+      toast({ title: "Rôle mis à jour" });
     } catch (err: any) {
-      toast({ title: "Failed to update role", description: err.message, variant: "destructive" });
+      toast({ title: "Échec de la mise à jour", description: err.message, variant: "destructive" });
     }
   };
 
@@ -37,13 +97,15 @@ export default function AdminPage() {
           <Shield className="h-6 w-6" />
           Administration
         </h1>
-        <p className="text-sm text-muted-foreground">Manage user roles and access control</p>
+        <p className="text-sm text-muted-foreground">Gestion des utilisateurs et paramètres système</p>
       </div>
+
+      <MaintenanceToggle />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">User Management</CardTitle>
-          <CardDescription>Assign roles to control access levels across the platform</CardDescription>
+          <CardTitle className="text-base">Gestion des utilisateurs</CardTitle>
+          <CardDescription>Attribuez des rôles pour contrôler les niveaux d'accès</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -55,8 +117,8 @@ export default function AdminPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Email</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead>Role</TableHead>
+                  <TableHead>Inscription</TableHead>
+                  <TableHead>Rôle</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -64,7 +126,7 @@ export default function AdminPage() {
                   <TableRow key={u.id}>
                     <TableCell className="font-medium">{u.email}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">
-                      {new Date(u.created_at).toLocaleDateString()}
+                      {new Date(u.created_at).toLocaleDateString("fr-BE")}
                     </TableCell>
                     <TableCell>
                       <Select value={u.role} onValueChange={(v) => handleRoleChange(u.id, v)}>

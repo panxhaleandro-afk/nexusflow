@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { signupSchema, useClientRateLimit } from "@/lib/validation";
+import { Checkbox } from "@/components/ui/checkbox";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
+import { Link } from "react-router-dom";
 
 export default function Signup() {
   const [email, setEmail] = useState("");

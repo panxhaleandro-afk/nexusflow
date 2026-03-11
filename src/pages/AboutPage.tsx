@@ -6,6 +6,7 @@ import { Target, Heart, Users, ShieldCheck, ArrowRight } from "lucide-react";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
 import PublicNavbar from "@/components/PublicNavbar";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const values = [
   {

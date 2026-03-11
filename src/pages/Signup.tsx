@@ -7,14 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { signupSchema, useClientRateLimit } from "@/lib/validation";
+import { Checkbox } from "@/components/ui/checkbox";
 import nexusflowLogo from "@/assets/nexusflow-logo.png";
 import PublicFooter from "@/components/PublicFooter";
+
 
 export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -23,6 +26,11 @@ export default function Signup() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+
+    if (!acceptTerms) {
+      setErrors({ terms: "Vous devez accepter les CGU et la politique de confidentialité." });
+      return;
+    }
 
     const result = signupSchema.safeParse({ fullName, email, password });
     if (!result.success) {
@@ -83,6 +91,21 @@ export default function Signup() {
               <Input id="password" type="password" placeholder="Min. 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} aria-invalid={!!errors.password} />
               {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
             </div>
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="accept-terms"
+                checked={acceptTerms}
+                onCheckedChange={(v) => setAcceptTerms(v === true)}
+                aria-invalid={!!errors.terms}
+              />
+              <label htmlFor="accept-terms" className="text-sm text-muted-foreground leading-tight">
+                J'accepte les{" "}
+                <Link to="/terms" className="text-primary hover:underline" target="_blank">CGU</Link>{" "}
+                et la{" "}
+                <Link to="/privacy" className="text-primary hover:underline" target="_blank">politique de confidentialité</Link>.
+              </label>
+            </div>
+            {errors.terms && <p className="text-sm text-destructive">{errors.terms}</p>}
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>

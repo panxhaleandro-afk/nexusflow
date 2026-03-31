@@ -367,8 +367,8 @@ export default function ClientDetail() {
             initialNumber={(client as any).company_number || ""}
             onExtracted={async (data) => {
               try {
-                const { legal_form, start_date, ...updateData } = data;
-                await updateClient.mutateAsync({ id: client.id, ...updateData });
+              const { start_date, ...updateData } = data;
+              await updateClient.mutateAsync({ id: client.id, ...updateData });
                 toast({ title: "Données BCE importées", description: "La fiche client a été mise à jour." });
               } catch (err: any) {
                 toast({ title: "Erreur", description: err.message, variant: "destructive" });

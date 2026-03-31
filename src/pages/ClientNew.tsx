@@ -81,6 +81,7 @@ export default function ClientNew() {
     payment_delay_days: "30",
     ago_month: "",
     legal_form: "",
+    start_date: "",
   });
 
   const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");

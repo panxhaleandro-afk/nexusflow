@@ -79,7 +79,7 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, legal_form, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
@@ -90,7 +90,8 @@ export default function ClientNew() {
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
         payment_delay_days: parseInt(payment_delay_days) || 30,
-        ago_month: form.ago_month || null,
+        ago_month: ago_month || null,
+        legal_form: legal_form || null,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });

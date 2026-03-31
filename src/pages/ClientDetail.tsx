@@ -329,6 +329,13 @@ export default function ClientDetail() {
                   <span className="text-muted-foreground">Délai paiement:</span>
                   <span>{(client as any).payment_delay_days ?? 30} jours</span>
                 </div>
+                {(client as any).start_date && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">Début:</span>
+                    <span>{new Date((client as any).start_date).toLocaleDateString("fr-BE")}</span>
+                  </div>
+                )}
                 {clientType === "business" && (client as any).ago_month && (
                   <div className="flex items-center gap-2 text-sm">
                     <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -367,8 +374,11 @@ export default function ClientDetail() {
             initialNumber={(client as any).company_number || ""}
             onExtracted={async (data) => {
               try {
-              const { start_date, legal_form: rawLf, ...updateData } = data;
+              const { legal_form: rawLf, ...updateData } = data;
               const updatePayload: Record<string, any> = { ...updateData };
+              if (updatePayload.start_date) {
+                updatePayload.start_date = updatePayload.start_date;
+              }
               if (rawLf) {
                 const normMap: Record<string, string> = {
                   "société à responsabilité limitée": "SRL", "société anonyme": "SA",

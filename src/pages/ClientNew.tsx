@@ -81,6 +81,7 @@ export default function ClientNew() {
     payment_delay_days: "30",
     ago_month: "",
     legal_form: "",
+    start_date: "",
   });
 
   const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");
@@ -109,7 +110,7 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, legal_form, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, legal_form, start_date, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
@@ -122,6 +123,7 @@ export default function ClientNew() {
         payment_delay_days: parseInt(payment_delay_days) || 30,
         ago_month: ago_month || null,
         legal_form: legal_form || null,
+        start_date: start_date || null,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
@@ -264,6 +266,10 @@ export default function ClientNew() {
                   <Label>Date of birth (representative)</Label>
                   <Input type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
                 </div>
+                <div className="space-y-2">
+                  <Label>Date de début d'activité</Label>
+                  <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
+                </div>
               </div>
             )}
             {!isBusiness && (
@@ -271,6 +277,10 @@ export default function ClientNew() {
                 <div className="space-y-2">
                   <Label>Company number (if applicable)</Label>
                   <Input placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Date de début d'activité</Label>
+                  <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
                 </div>
               </div>
             )}

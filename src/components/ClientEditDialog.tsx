@@ -41,6 +41,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     peppol_endpoint_id: "",
     ago_month: "",
     legal_form: "",
+    start_date: "",
   });
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         peppol_endpoint_id: client.peppol_endpoint_id || "",
         ago_month: (client as any).ago_month || "",
         legal_form: (client as any).legal_form || "",
+        start_date: (client as any).start_date || "",
       });
     }
   }, [client, open]);
@@ -116,6 +118,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         peppol_endpoint_id: form.peppol_endpoint_id || null,
         ago_month: form.ago_month || null,
         legal_form: form.legal_form || null,
+        start_date: form.start_date || null,
       });
       toast({ title: "Client mis à jour" });
       onOpenChange(false);
@@ -207,6 +210,12 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
               <div className="space-y-2">
                 <Label>Peppol Endpoint ID</Label>
                 <Input placeholder="0208:0123456789" value={form.peppol_endpoint_id} onChange={(e) => update("peppol_endpoint_id", e.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Date de début d'activité</Label>
+                <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
               </div>
             </div>
           </div>

@@ -422,6 +422,7 @@ export type Database = {
           email: string | null
           id: string
           intervat_access: string | null
+          legal_form: string | null
           linked_client_id: string | null
           myminfin_access: string | null
           nace_codes: string[] | null
@@ -450,6 +451,7 @@ export type Database = {
           email?: string | null
           id?: string
           intervat_access?: string | null
+          legal_form?: string | null
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
@@ -478,6 +480,7 @@ export type Database = {
           email?: string | null
           id?: string
           intervat_access?: string | null
+          legal_form?: string | null
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null

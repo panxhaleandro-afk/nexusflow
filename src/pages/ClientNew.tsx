@@ -50,6 +50,7 @@ export default function ClientNew() {
     myminfin_access: "",
     payment_delay_days: "30",
     ago_month: "",
+    legal_form: "",
   });
 
   const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");
@@ -78,7 +79,7 @@ export default function ClientNew() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, ...rest } = form;
+      const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, legal_form, ...rest } = form;
       const client = await createClient.mutateAsync({
         ...rest,
         linked_client_id: linked_client_id || null,
@@ -89,7 +90,8 @@ export default function ClientNew() {
         intervat_access: rest.intervat_access || null,
         myminfin_access: rest.myminfin_access || null,
         payment_delay_days: parseInt(payment_delay_days) || 30,
-        ago_month: form.ago_month || null,
+        ago_month: ago_month || null,
+        legal_form: legal_form || null,
       });
       if (linked_client_id) {
         await updateClient.mutateAsync({ id: linked_client_id, linked_client_id: client.id });
@@ -175,6 +177,33 @@ export default function ClientNew() {
                 </div>
               )}
             </div>
+
+            {isBusiness && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Forme juridique</Label>
+                  <Select value={form.legal_form || "none"} onValueChange={(v) => update("legal_form", v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Non définie" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Non définie</SelectItem>
+                      <SelectItem value="SRL">SRL</SelectItem>
+                      <SelectItem value="SA">SA</SelectItem>
+                      <SelectItem value="SC">SC</SelectItem>
+                      <SelectItem value="SNC">SNC</SelectItem>
+                      <SelectItem value="SCS">SCS</SelectItem>
+                      <SelectItem value="SCA">SCA</SelectItem>
+                      <SelectItem value="ASBL">ASBL</SelectItem>
+                      <SelectItem value="AISBL">AISBL</SelectItem>
+                      <SelectItem value="Fondation">Fondation</SelectItem>
+                      <SelectItem value="Entreprise individuelle">Entreprise individuelle</SelectItem>
+                      <SelectItem value="Société simple">Société simple</SelectItem>
+                      <SelectItem value="GIE">GIE</SelectItem>
+                      <SelectItem value="SE">SE (Société Européenne)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">

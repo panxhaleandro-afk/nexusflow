@@ -1,0 +1,1 @@
+ALTER TABLE public.clients ADD COLUMN legal_form text;

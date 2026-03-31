@@ -115,6 +115,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         payment_delay_days: parseInt(form.payment_delay_days) || 30,
         peppol_endpoint_id: form.peppol_endpoint_id || null,
         ago_month: form.ago_month || null,
+        legal_form: form.legal_form || null,
       });
       toast({ title: "Client mis à jour" });
       onOpenChange(false);

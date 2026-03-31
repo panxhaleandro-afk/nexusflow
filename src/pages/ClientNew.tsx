@@ -142,6 +142,9 @@ export default function ClientNew() {
       <BceLookupButton
         onExtracted={(data) => setForm((prev) => {
           const next = { ...prev, ...data };
+          if (data.legal_form) {
+            next.legal_form = normalizeLegalForm(data.legal_form);
+          }
           // Sync company_number ↔ vat_number
           if (data.company_number && !data.vat_number) {
             next.vat_number = "BE" + data.company_number.replace(/[\.\s-]/g, "");

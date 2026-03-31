@@ -367,8 +367,23 @@ export default function ClientDetail() {
             initialNumber={(client as any).company_number || ""}
             onExtracted={async (data) => {
               try {
-              const { start_date, ...updateData } = data;
-              await updateClient.mutateAsync({ id: client.id, ...updateData });
+              const { start_date, legal_form: rawLf, ...updateData } = data;
+              const updatePayload: Record<string, any> = { ...updateData };
+              if (rawLf) {
+                const normMap: Record<string, string> = {
+                  "société à responsabilité limitée": "SRL", "société anonyme": "SA",
+                  "société coopérative": "SC", "société en nom collectif": "SNC",
+                  "société en commandite simple": "SCS", "société en commandite par actions": "SCA",
+                  "association sans but lucratif": "ASBL", "association internationale sans but lucratif": "AISBL",
+                  "fondation": "Fondation", "entreprise individuelle": "Entreprise individuelle",
+                  "société simple": "Société simple", "groupement d'intérêt économique": "GIE",
+                  "société européenne": "SE",
+                };
+                const lower = rawLf.toLowerCase().trim();
+                const matched = Object.entries(normMap).find(([k]) => lower.includes(k));
+                updatePayload.legal_form = matched ? matched[1] : rawLf.trim();
+              }
+              await updateClient.mutateAsync({ id: client.id, ...updatePayload });
                 toast({ title: "Données BCE importées", description: "La fiche client a été mise à jour." });
               } catch (err: any) {
                 toast({ title: "Erreur", description: err.message, variant: "destructive" });

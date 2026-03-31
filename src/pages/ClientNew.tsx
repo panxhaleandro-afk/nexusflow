@@ -178,6 +178,33 @@ export default function ClientNew() {
               )}
             </div>
 
+            {isBusiness && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Forme juridique</Label>
+                  <Select value={form.legal_form || "none"} onValueChange={(v) => update("legal_form", v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Non définie" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Non définie</SelectItem>
+                      <SelectItem value="SRL">SRL</SelectItem>
+                      <SelectItem value="SA">SA</SelectItem>
+                      <SelectItem value="SC">SC</SelectItem>
+                      <SelectItem value="SNC">SNC</SelectItem>
+                      <SelectItem value="SCS">SCS</SelectItem>
+                      <SelectItem value="SCA">SCA</SelectItem>
+                      <SelectItem value="ASBL">ASBL</SelectItem>
+                      <SelectItem value="AISBL">AISBL</SelectItem>
+                      <SelectItem value="Fondation">Fondation</SelectItem>
+                      <SelectItem value="Entreprise individuelle">Entreprise individuelle</SelectItem>
+                      <SelectItem value="Société simple">Société simple</SelectItem>
+                      <SelectItem value="GIE">GIE</SelectItem>
+                      <SelectItem value="SE">SE (Société Européenne)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>{isBusiness ? "VAT number" : "National register / VAT"}</Label>

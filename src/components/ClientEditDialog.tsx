@@ -212,6 +212,12 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
                 <Input placeholder="0208:0123456789" value={form.peppol_endpoint_id} onChange={(e) => update("peppol_endpoint_id", e.target.value)} />
               </div>
             </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Date de début d'activité</Label>
+                <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
+              </div>
+            </div>
           </div>
 
           <Separator />

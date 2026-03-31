@@ -278,6 +278,10 @@ export default function ClientNew() {
                   <Label>Company number (if applicable)</Label>
                   <Input placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
                 </div>
+                <div className="space-y-2">
+                  <Label>Date de début d'activité</Label>
+                  <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
+                </div>
               </div>
             )}
           </CardContent>

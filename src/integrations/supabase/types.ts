@@ -430,6 +430,7 @@ export type Database = {
           peppol_endpoint_id: string | null
           phone: string | null
           postal_code: string | null
+          start_date: string | null
           status: string
           tax_regime: string | null
           updated_at: string
@@ -459,6 +460,7 @@ export type Database = {
           peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null
+          start_date?: string | null
           status?: string
           tax_regime?: string | null
           updated_at?: string
@@ -488,6 +490,7 @@ export type Database = {
           peppol_endpoint_id?: string | null
           phone?: string | null
           postal_code?: string | null
+          start_date?: string | null
           status?: string
           tax_regime?: string | null
           updated_at?: string

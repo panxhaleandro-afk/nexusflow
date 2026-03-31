@@ -40,6 +40,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     payment_delay_days: "30",
     peppol_endpoint_id: "",
     ago_month: "",
+    legal_form: "",
   });
 
   useEffect(() => {

@@ -196,6 +196,9 @@ export default function ClientDetail() {
             <Badge variant="outline" className="text-xs">
               VAT: {(client as any).vat_frequency === "monthly" ? "Monthly" : (client as any).vat_frequency === "none" ? "None" : "Quarterly"}
             </Badge>
+            {(client as any).legal_form && (
+              <Badge variant="outline" className="text-xs">{(client as any).legal_form}</Badge>
+            )}
             {(client as any).tax_regime && (
               <Badge variant="outline" className="text-xs">{(client as any).tax_regime}</Badge>
             )}

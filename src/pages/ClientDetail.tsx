@@ -374,8 +374,11 @@ export default function ClientDetail() {
             initialNumber={(client as any).company_number || ""}
             onExtracted={async (data) => {
               try {
-              const { start_date, legal_form: rawLf, ...updateData } = data;
+              const { legal_form: rawLf, ...updateData } = data;
               const updatePayload: Record<string, any> = { ...updateData };
+              if (updatePayload.start_date) {
+                updatePayload.start_date = updatePayload.start_date;
+              }
               if (rawLf) {
                 const normMap: Record<string, string> = {
                   "société à responsabilité limitée": "SRL", "société anonyme": "SA",

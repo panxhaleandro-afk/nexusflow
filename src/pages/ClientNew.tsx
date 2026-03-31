@@ -13,6 +13,36 @@ import { ArrowLeft, Building2, User } from "lucide-react";
 import ClientAIExtractor from "@/components/ClientAIExtractor";
 import BceLookupButton from "@/components/BceLookupButton";
 
+const LEGAL_FORM_MAP: Record<string, string> = {
+  "société à responsabilité limitée": "SRL",
+  "société anonyme": "SA",
+  "société coopérative": "SC",
+  "société en nom collectif": "SNC",
+  "société en commandite simple": "SCS",
+  "société en commandite par actions": "SCA",
+  "association sans but lucratif": "ASBL",
+  "association internationale sans but lucratif": "AISBL",
+  "fondation": "Fondation",
+  "entreprise individuelle": "Entreprise individuelle",
+  "société simple": "Société simple",
+  "groupement d'intérêt économique": "GIE",
+  "société européenne": "SE",
+};
+
+function normalizeLegalForm(raw: string | undefined): string {
+  if (!raw) return "";
+  const known = Object.keys(LEGAL_FORM_MAP);
+  const lower = raw.toLowerCase().trim();
+  for (const k of known) {
+    if (lower.includes(k)) return LEGAL_FORM_MAP[k];
+  }
+  // If already a short form like "SA", "SRL", return as-is if it matches
+  const upper = raw.trim().toUpperCase();
+  const values = Object.values(LEGAL_FORM_MAP);
+  const match = values.find(v => v.toUpperCase() === upper);
+  return match || raw.trim();
+}
+
 export default function ClientNew() {
   const navigate = useNavigate();
   const createClient = useCreateClient();
@@ -112,6 +142,9 @@ export default function ClientNew() {
       <BceLookupButton
         onExtracted={(data) => setForm((prev) => {
           const next = { ...prev, ...data };
+          if (data.legal_form) {
+            next.legal_form = normalizeLegalForm(data.legal_form);
+          }
           // Sync company_number ↔ vat_number
           if (data.company_number && !data.vat_number) {
             next.vat_number = "BE" + data.company_number.replace(/[\.\s-]/g, "");

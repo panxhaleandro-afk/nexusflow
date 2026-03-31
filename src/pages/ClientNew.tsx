@@ -266,6 +266,10 @@ export default function ClientNew() {
                   <Label>Date of birth (representative)</Label>
                   <Input type="date" value={form.date_of_birth} onChange={(e) => update("date_of_birth", e.target.value)} />
                 </div>
+                <div className="space-y-2">
+                  <Label>Date de début d'activité</Label>
+                  <Input type="date" value={form.start_date} onChange={(e) => update("start_date", e.target.value)} />
+                </div>
               </div>
             )}
             {!isBusiness && (

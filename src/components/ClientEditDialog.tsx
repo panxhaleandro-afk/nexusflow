@@ -67,6 +67,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         payment_delay_days: String(client.payment_delay_days ?? 30),
         peppol_endpoint_id: client.peppol_endpoint_id || "",
         ago_month: (client as any).ago_month || "",
+        legal_form: (client as any).legal_form || "",
       });
     }
   }, [client, open]);

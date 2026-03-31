@@ -89,23 +89,18 @@ export default function ClientDetail() {
   });
   const [editOpen, setEditOpen] = useState(false);
 
-  if (isLoading) {
-    return <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
-  }
-
-  if (!client) {
-    return <div className="py-12 text-center text-muted-foreground">Client not found</div>;
-  }
-
-  const clientType = (client as any).client_type || "business";
+  const clientType = (client as any)?.client_type || "business";
   const isBusiness = clientType === "business";
 
   // Deadlines for both entities
-  const clientDeadlines = allDeadlines.filter((d: any) => allClientIds.includes(d.client_id));
+  const clientDeadlines = useMemo(() => 
+    allDeadlines.filter((d: any) => allClientIds.includes(d.client_id)),
+    [allDeadlines, allClientIds]
+  );
 
   // AGO deadline indicator
   const agoDeadline = useMemo(() => {
-    if (!isBusiness || !(client as any).ago_month) return null;
+    if (!client || !isBusiness || !(client as any).ago_month) return null;
     const ago = clientDeadlines.find(
       (d: any) => d.title?.toLowerCase().includes("assemblée générale") && d.status !== "completed" && d.status !== "filed"
     );
@@ -115,6 +110,14 @@ export default function ClientDetail() {
     const diffDays = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     return { ...ago, diffDays, isOverdue: diffDays < 0, isClose: diffDays >= 0 && diffDays <= 30 };
   }, [clientDeadlines, isBusiness, client]);
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
+  }
+
+  if (!client) {
+    return <div className="py-12 text-center text-muted-foreground">Client not found</div>;
+  }
 
   const getEntityLabel = (entityClientId: string) => {
     if (entityClientId === id) return isBusiness ? "Business" : "Person";

@@ -41,6 +41,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     peppol_endpoint_id: "",
     ago_month: "",
     legal_form: "",
+    start_date: "",
   });
 
   useEffect(() => {

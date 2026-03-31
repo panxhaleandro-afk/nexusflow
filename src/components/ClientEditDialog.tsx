@@ -118,6 +118,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         peppol_endpoint_id: form.peppol_endpoint_id || null,
         ago_month: form.ago_month || null,
         legal_form: form.legal_form || null,
+        start_date: form.start_date || null,
       });
       toast({ title: "Client mis à jour" });
       onOpenChange(false);

@@ -50,6 +50,7 @@ export default function ClientNew() {
     myminfin_access: "",
     payment_delay_days: "30",
     ago_month: "",
+    legal_form: "",
   });
 
   const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");

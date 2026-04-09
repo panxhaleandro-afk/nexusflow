@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSuppliers, useCreateSupplier } from "@/hooks/useSuppliers";
+import { useClients } from "@/hooks/useClients";
 import { useCreatePurchaseOrder, useNextPoNumber } from "@/hooks/usePurchaseOrders";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -35,6 +36,7 @@ interface Props {
 
 export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
   const { data: suppliers = [] } = useSuppliers();
+  const { data: clients = [] } = useClients();
   const createSupplier = useCreateSupplier();
   const createPO = useCreatePurchaseOrder();
   const getNextPoNumber = useNextPoNumber();
@@ -65,6 +67,26 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
     if (!canSubmit) return;
     try {
       let finalSupplierId = supplierId;
+
+      // If selecting a client (prefixed with "client_"), create a supplier from that client
+      if (finalSupplierId.startsWith("client_")) {
+        const clientId = finalSupplierId.replace("client_", "");
+        const client = (clients as any[]).find((c: any) => c.id === clientId);
+        if (client) {
+          const created = await createSupplier.mutateAsync({
+            company_name: client.company_name,
+            vat_number: client.vat_number || undefined,
+            address: client.address || undefined,
+            postal_code: client.postal_code || undefined,
+            city: client.city || undefined,
+            country: client.country || undefined,
+            email: client.email || undefined,
+            phone: client.phone || undefined,
+            contact_person: client.contact_person || undefined,
+          });
+          finalSupplierId = created.id;
+        }
+      }
 
       if (showNewSupplier && newSupplierName.trim()) {
         const created = await createSupplier.mutateAsync({
@@ -141,11 +163,24 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
               </div>
             ) : (
               <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger><SelectValue placeholder="Sélectionner un fournisseur…" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un fournisseur ou client…" /></SelectTrigger>
                 <SelectContent>
-                  {(suppliers as any[]).map((s: any) => (
-                    <SelectItem key={s.id} value={s.id}>{s.company_name}</SelectItem>
-                  ))}
+                  {(suppliers as any[]).length > 0 && (
+                    <>
+                      <SelectItem value="_label_suppliers" disabled className="text-xs font-semibold text-muted-foreground">— Fournisseurs —</SelectItem>
+                      {(suppliers as any[]).map((s: any) => (
+                        <SelectItem key={s.id} value={s.id}>{s.company_name}</SelectItem>
+                      ))}
+                    </>
+                  )}
+                  {(clients as any[]).length > 0 && (
+                    <>
+                      <SelectItem value="_label_clients" disabled className="text-xs font-semibold text-muted-foreground">— Clients (utiliser comme fournisseur) —</SelectItem>
+                      {(clients as any[]).map((c: any) => (
+                        <SelectItem key={`client_${c.id}`} value={`client_${c.id}`}>{c.company_name}</SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             )}

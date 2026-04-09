@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList, ArrowRightLeft } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { generateCreditNotePdf } from "@/lib/generateCreditNotePdf";
 import { generatePurchaseOrderPdf } from "@/lib/generatePurchaseOrderPdf";
@@ -39,6 +39,7 @@ import PurchaseOrderDialog from "@/components/PurchaseOrderDialog";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";
+import { useSuppliers } from "@/hooks/useSuppliers";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -58,25 +59,25 @@ const statusDots: Record<string, string> = {
 const poStatusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
   sent: "bg-sky-50 text-sky-700 border-sky-200",
-  accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  rejected: "bg-rose-50 text-rose-700 border-rose-200",
-  invoiced: "bg-violet-50 text-violet-700 border-violet-200",
+  confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  received: "bg-teal-50 text-teal-700 border-teal-200",
+  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 const poStatusDots: Record<string, string> = {
   draft: "bg-slate-400",
   sent: "bg-sky-500",
-  accepted: "bg-emerald-500",
-  rejected: "bg-rose-500",
-  invoiced: "bg-violet-500",
+  confirmed: "bg-emerald-500",
+  received: "bg-teal-500",
+  cancelled: "bg-rose-500",
 };
 
 const poStatusLabels: Record<string, string> = {
   draft: "Brouillon",
   sent: "Envoyé",
-  accepted: "Accepté",
-  rejected: "Rejeté",
-  invoiced: "Facturé",
+  confirmed: "Confirmé",
+  received: "Reçu",
+  cancelled: "Annulé",
 };
 
 const einvoiceStatusColors: Record<string, string> = {
@@ -114,6 +115,7 @@ export default function Invoices() {
   const { data: expenses = [] } = useExpenses();
   const { data: clients = [] } = useClients();
   const { data: companyProfile } = useCompanyProfile();
+  const { data: suppliers = [] } = useSuppliers();
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
@@ -415,7 +417,7 @@ export default function Invoices() {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
-        .from("purchase_order_lines" as any)
+        .from("purchase_order_lines")
         .select("*")
         .eq("purchase_order_id", po.id);
       if (error) throw error;
@@ -433,7 +435,7 @@ export default function Invoices() {
         } catch { /* skip */ }
       }
 
-      const clientData = (clients as any[]).find((c: any) => c.id === po.client_id);
+      const supplierData = (suppliers as any[]).find((s: any) => s.id === po.supplier_id);
       await generatePurchaseOrderPdf(
         {
           po_number: po.po_number,
@@ -443,7 +445,7 @@ export default function Invoices() {
           vat_amount: Number(po.vat_amount),
           total: Number(po.total),
           notes: po.notes,
-          clients: clientData ? { company_name: clientData.company_name, vat_number: clientData.vat_number, address: clientData.address, postal_code: clientData.postal_code, city: clientData.city } : null,
+          supplier: supplierData ? { company_name: supplierData.company_name, vat_number: supplierData.vat_number, address: supplierData.address, postal_code: supplierData.postal_code, city: supplierData.city } : null,
           purchase_order_lines: ((data as any[]) || []).map((l: any) => ({
             description: l.description,
             quantity: Number(l.quantity),
@@ -459,45 +461,7 @@ export default function Invoices() {
     }
   };
 
-  const handleConvertToInvoice = async (po: any) => {
-    try {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data: poLines, error } = await supabase
-        .from("purchase_order_lines" as any)
-        .select("*")
-        .eq("purchase_order_id", po.id);
-      if (error) throw error;
 
-      const selectedClient = (clients as any[]).find((c: any) => c.id === po.client_id);
-      const delayDays = selectedClient?.payment_delay_days ?? 30;
-      const issueDate = new Date();
-      const dueDate = new Date(issueDate);
-      dueDate.setDate(dueDate.getDate() + delayDays);
-
-      await createInvoice.mutateAsync({
-        client_id: po.client_id,
-        invoice_number: await getNextInvoiceNumber(),
-        issue_date: format(issueDate, "yyyy-MM-dd"),
-        due_date: format(dueDate, "yyyy-MM-dd"),
-        subtotal: Number(po.subtotal),
-        vat_amount: Number(po.vat_amount),
-        total: Number(po.total),
-        notes: po.notes || undefined,
-        lines: ((poLines as any[]) || []).map((l: any) => ({
-          description: l.description,
-          quantity: Number(l.quantity),
-          unit_price: Number(l.unit_price),
-          vat_rate: Number(l.vat_rate),
-          line_total: Number(l.line_total),
-        })),
-      });
-
-      await updatePO.mutateAsync({ id: po.id, status: "invoiced" });
-      toast({ title: "Facture créée depuis le bon de commande" });
-    } catch (err: any) {
-      toast({ title: "Erreur conversion", description: err.message, variant: "destructive" });
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -726,9 +690,9 @@ export default function Invoices() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>N° BC</TableHead>
-                    <TableHead>Client</TableHead>
+                    <TableHead>Fournisseur</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Validité</TableHead>
+                    <TableHead>Livraison souhaitée</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Total</TableHead>
                     <TableHead className="w-[120px]" />
@@ -738,11 +702,11 @@ export default function Invoices() {
                   {(purchaseOrders as any[]).map((po: any) => (
                     <TableRow key={po.id}>
                       <TableCell className="font-mono text-sm">{po.po_number}</TableCell>
-                      <TableCell>{po.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{po.suppliers?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(po.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>{po.validity_date ? format(new Date(po.validity_date), "dd/MM/yyyy") : "—"}</TableCell>
                       <TableCell>
-                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "invoiced"}>
+                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "received"}>
                           <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm">
                             <span className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full ${poStatusDots[po.status]}`} />
@@ -750,7 +714,7 @@ export default function Invoices() {
                             </span>
                           </SelectTrigger>
                           <SelectContent>
-                            {["draft", "sent", "accepted", "rejected", "invoiced"].map((s) => (
+                            {["draft", "sent", "confirmed", "received", "cancelled"].map((s) => (
                               <SelectItem key={s} value={s}>
                                 <span className="flex items-center gap-1.5">
                                   <span className={`h-2 w-2 rounded-full ${poStatusDots[s]}`} />
@@ -767,12 +731,7 @@ export default function Invoices() {
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPoPdf(po)} title="Télécharger PDF">
                             <Download className="h-4 w-4" />
                           </Button>
-                          {po.status === "accepted" && (
-                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleConvertToInvoice(po)} title="Convertir en facture">
-                              <ArrowRightLeft className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {po.status !== "invoiced" && (
+                          {po.status !== "received" && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>

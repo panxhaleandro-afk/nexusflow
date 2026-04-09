@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 export function useNextPoNumber() {
   const { user } = useAuth();
   return async () => {
-    const { data, error } = await supabase.rpc("next_po_number", { _user_id: user!.id } as any);
+    const { data, error } = await supabase.rpc("next_po_number", { _user_id: user!.id });
     if (error) throw error;
     return data as string;
   };
@@ -17,8 +17,8 @@ export function usePurchaseOrders() {
     queryKey: ["purchase_orders"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("purchase_orders" as any)
-        .select("*, clients(company_name)")
+        .from("purchase_orders")
+        .select("*, suppliers(company_name)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data as any[];
@@ -32,7 +32,7 @@ export function useCreatePurchaseOrder() {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (po: {
-      client_id: string;
+      supplier_id: string;
       po_number: string;
       issue_date?: string;
       validity_date?: string | null;
@@ -44,7 +44,7 @@ export function useCreatePurchaseOrder() {
     }) => {
       const { lines, ...poData } = po;
       const { data: created, error } = await supabase
-        .from("purchase_orders" as any)
+        .from("purchase_orders")
         .insert({ ...poData, created_by: user!.id } as any)
         .select()
         .single();
@@ -52,8 +52,8 @@ export function useCreatePurchaseOrder() {
 
       if (lines.length > 0) {
         const { error: lineErr } = await supabase
-          .from("purchase_order_lines" as any)
-          .insert(lines.map((l) => ({ ...l, purchase_order_id: (created as any).id })) as any);
+          .from("purchase_order_lines")
+          .insert(lines.map((l) => ({ ...l, purchase_order_id: (created as any).id })));
         if (lineErr) throw lineErr;
       }
       return created;
@@ -69,7 +69,7 @@ export function useUpdatePurchaseOrder() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: { id: string; [key: string]: any }) => {
       const { data, error } = await supabase
-        .from("purchase_orders" as any)
+        .from("purchase_orders")
         .update(updates as any)
         .eq("id", id)
         .select()
@@ -85,7 +85,7 @@ export function useDeletePurchaseOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("purchase_orders" as any).delete().eq("id", id);
+      const { error } = await supabase.from("purchase_orders").delete().eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase_orders"] }),

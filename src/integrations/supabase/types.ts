@@ -1376,7 +1376,7 @@ export type Database = {
       }
       purchase_orders: {
         Row: {
-          client_id: string
+          client_id: string | null
           created_at: string
           created_by: string
           id: string
@@ -1385,13 +1385,14 @@ export type Database = {
           po_number: string
           status: string
           subtotal: number
+          supplier_id: string | null
           total: number
           updated_at: string
           validity_date: string | null
           vat_amount: number
         }
         Insert: {
-          client_id: string
+          client_id?: string | null
           created_at?: string
           created_by: string
           id?: string
@@ -1400,13 +1401,14 @@ export type Database = {
           po_number: string
           status?: string
           subtotal?: number
+          supplier_id?: string | null
           total?: number
           updated_at?: string
           validity_date?: string | null
           vat_amount?: number
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           created_by?: string
           id?: string
@@ -1415,6 +1417,7 @@ export type Database = {
           po_number?: string
           status?: string
           subtotal?: number
+          supplier_id?: string | null
           total?: number
           updated_at?: string
           validity_date?: string | null
@@ -1422,10 +1425,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "purchase_orders_client_id_fkey"
-            columns: ["client_id"]
+            foreignKeyName: "purchase_orders_supplier_id_fkey"
+            columns: ["supplier_id"]
             isOneToOne: false
-            referencedRelation: "clients"
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -1457,6 +1460,57 @@ export type Database = {
           trial_ends_at?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      suppliers: {
+        Row: {
+          address: string | null
+          city: string | null
+          company_name: string
+          contact_person: string | null
+          country: string | null
+          created_at: string
+          created_by: string
+          email: string | null
+          id: string
+          notes: string | null
+          phone: string | null
+          postal_code: string | null
+          updated_at: string
+          vat_number: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          company_name: string
+          contact_person?: string | null
+          country?: string | null
+          created_at?: string
+          created_by: string
+          email?: string | null
+          id?: string
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          updated_at?: string
+          vat_number?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          company_name?: string
+          contact_person?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string
+          email?: string | null
+          id?: string
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          updated_at?: string
+          vat_number?: string | null
         }
         Relationships: []
       }

@@ -48,6 +48,13 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
+const statusDots: Record<string, string> = {
+  draft: "bg-slate-400",
+  sent: "bg-sky-500",
+  paid: "bg-emerald-500",
+  cancelled: "bg-rose-500",
+};
+
 const poStatusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
   sent: "bg-sky-50 text-sky-700 border-sky-200",

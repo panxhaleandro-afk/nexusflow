@@ -47,7 +47,7 @@ export function useUpdateGdprRequest() {
       const updates: Record<string, any> = { status };
       if (status === "completed") updates.completion_date = new Date().toISOString().split("T")[0];
       if (notes !== undefined) updates.notes = notes;
-      const { error } = await supabase.from("gdpr_data_requests").update(updates).eq("id", id);
+      const { error } = await supabase.from("gdpr_data_requests").update(updates as any).eq("id", id);
       if (error) throw error;
     },
     onSuccess: (_, vars) =>

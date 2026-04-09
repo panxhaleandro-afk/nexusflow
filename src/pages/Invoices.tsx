@@ -875,6 +875,7 @@ export default function Invoices() {
         onOpenChange={(open) => { if (!open) setCreditNoteInvoiceId(null); }}
         invoiceId={creditNoteInvoiceId}
       />
+      <PurchaseOrderDialog open={poDialogOpen} onOpenChange={setPoDialogOpen} />
     </div>
   );
 }

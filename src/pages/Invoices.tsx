@@ -39,6 +39,7 @@ import PurchaseOrderDialog from "@/components/PurchaseOrderDialog";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";
+import { useSuppliers } from "@/hooks/useSuppliers";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {

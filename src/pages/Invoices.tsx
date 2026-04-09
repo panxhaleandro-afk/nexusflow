@@ -461,45 +461,7 @@ export default function Invoices() {
     }
   };
 
-  const handleConvertToInvoice = async (po: any) => {
-    try {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data: poLines, error } = await supabase
-        .from("purchase_order_lines" as any)
-        .select("*")
-        .eq("purchase_order_id", po.id);
-      if (error) throw error;
 
-      const selectedClient = (clients as any[]).find((c: any) => c.id === po.client_id);
-      const delayDays = selectedClient?.payment_delay_days ?? 30;
-      const issueDate = new Date();
-      const dueDate = new Date(issueDate);
-      dueDate.setDate(dueDate.getDate() + delayDays);
-
-      await createInvoice.mutateAsync({
-        client_id: po.client_id,
-        invoice_number: await getNextInvoiceNumber(),
-        issue_date: format(issueDate, "yyyy-MM-dd"),
-        due_date: format(dueDate, "yyyy-MM-dd"),
-        subtotal: Number(po.subtotal),
-        vat_amount: Number(po.vat_amount),
-        total: Number(po.total),
-        notes: po.notes || undefined,
-        lines: ((poLines as any[]) || []).map((l: any) => ({
-          description: l.description,
-          quantity: Number(l.quantity),
-          unit_price: Number(l.unit_price),
-          vat_rate: Number(l.vat_rate),
-          line_total: Number(l.line_total),
-        })),
-      });
-
-      await updatePO.mutateAsync({ id: po.id, status: "invoiced" });
-      toast({ title: "Facture créée depuis le bon de commande" });
-    } catch (err: any) {
-      toast({ title: "Erreur conversion", description: err.message, variant: "destructive" });
-    }
-  };
 
   return (
     <div className="space-y-6">

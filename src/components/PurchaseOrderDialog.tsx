@@ -163,11 +163,24 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
               </div>
             ) : (
               <Select value={supplierId} onValueChange={setSupplierId}>
-                <SelectTrigger><SelectValue placeholder="Sélectionner un fournisseur…" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un fournisseur ou client…" /></SelectTrigger>
                 <SelectContent>
-                  {(suppliers as any[]).map((s: any) => (
-                    <SelectItem key={s.id} value={s.id}>{s.company_name}</SelectItem>
-                  ))}
+                  {(suppliers as any[]).length > 0 && (
+                    <>
+                      <SelectItem value="_label_suppliers" disabled className="text-xs font-semibold text-muted-foreground">— Fournisseurs —</SelectItem>
+                      {(suppliers as any[]).map((s: any) => (
+                        <SelectItem key={s.id} value={s.id}>{s.company_name}</SelectItem>
+                      ))}
+                    </>
+                  )}
+                  {(clients as any[]).length > 0 && (
+                    <>
+                      <SelectItem value="_label_clients" disabled className="text-xs font-semibold text-muted-foreground">— Clients (utiliser comme fournisseur) —</SelectItem>
+                      {(clients as any[]).map((c: any) => (
+                        <SelectItem key={`client_${c.id}`} value={`client_${c.id}`}>{c.company_name}</SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             )}

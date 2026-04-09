@@ -543,6 +543,9 @@ export default function Invoices() {
       <Tabs defaultValue="invoices">
         <TabsList>
           <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="purchase_orders" className="gap-1">
+            <ClipboardList className="h-4 w-4" /> Bons de commande
+          </TabsTrigger>
           <TabsTrigger value="expenses" className="gap-1" disabled={isFreemium}>
             <Wallet className="h-4 w-4" /> Dépenses
             {isFreemium && <ProBadge className="ml-1" />}
@@ -705,6 +708,90 @@ export default function Invoices() {
                         </Button>
                       </TableCell>
                      </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="purchase_orders" className="mt-4">
+          {poLoading ? (
+            <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+          ) : (purchaseOrders as any[]).length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-muted-foreground">Aucun bon de commande. Créez-en un avec le bouton ci-dessus.</CardContent></Card>
+          ) : (
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N° BC</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Validité</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="w-[120px]" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(purchaseOrders as any[]).map((po: any) => (
+                    <TableRow key={po.id}>
+                      <TableCell className="font-mono text-sm">{po.po_number}</TableCell>
+                      <TableCell>{po.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{format(new Date(po.issue_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell>{po.validity_date ? format(new Date(po.validity_date), "dd/MM/yyyy") : "—"}</TableCell>
+                      <TableCell>
+                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "invoiced"}>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${poStatusDots[po.status]}`} />
+                              <span className="font-medium">{poStatusLabels[po.status]}</span>
+                            </span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["draft", "sent", "accepted", "rejected", "invoiced"].map((s) => (
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${poStatusDots[s]}`} />
+                                  {poStatusLabels[s]}
+                                </span>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{formatCurrency(Number(po.total))}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPoPdf(po)} title="Télécharger PDF">
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          {po.status === "accepted" && (
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleConvertToInvoice(po)} title="Convertir en facture">
+                              <ArrowRightLeft className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {po.status !== "invoiced" && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Supprimer le bon de commande ?</AlertDialogTitle>
+                                  <AlertDialogDescription>Ceci supprimera définitivement {po.po_number}.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDeletePo(po.id)}>Supprimer</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   ))}
                 </TableBody>
               </Table>

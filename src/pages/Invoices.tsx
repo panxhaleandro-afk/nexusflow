@@ -115,6 +115,7 @@ export default function Invoices() {
   const { data: expenses = [] } = useExpenses();
   const { data: clients = [] } = useClients();
   const { data: companyProfile } = useCompanyProfile();
+  const { data: suppliers = [] } = useSuppliers();
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();

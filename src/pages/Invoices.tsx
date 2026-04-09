@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList, ArrowRightLeft } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { generateCreditNotePdf } from "@/lib/generateCreditNotePdf";
 import { generatePurchaseOrderPdf } from "@/lib/generatePurchaseOrderPdf";
@@ -59,25 +59,25 @@ const statusDots: Record<string, string> = {
 const poStatusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
   sent: "bg-sky-50 text-sky-700 border-sky-200",
-  accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  rejected: "bg-rose-50 text-rose-700 border-rose-200",
-  invoiced: "bg-violet-50 text-violet-700 border-violet-200",
+  confirmed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  received: "bg-teal-50 text-teal-700 border-teal-200",
+  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 const poStatusDots: Record<string, string> = {
   draft: "bg-slate-400",
   sent: "bg-sky-500",
-  accepted: "bg-emerald-500",
-  rejected: "bg-rose-500",
-  invoiced: "bg-violet-500",
+  confirmed: "bg-emerald-500",
+  received: "bg-teal-500",
+  cancelled: "bg-rose-500",
 };
 
 const poStatusLabels: Record<string, string> = {
   draft: "Brouillon",
   sent: "Envoyé",
-  accepted: "Accepté",
-  rejected: "Rejeté",
-  invoiced: "Facturé",
+  confirmed: "Confirmé",
+  received: "Reçu",
+  cancelled: "Annulé",
 };
 
 const einvoiceStatusColors: Record<string, string> = {

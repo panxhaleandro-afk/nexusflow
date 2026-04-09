@@ -125,6 +125,10 @@ export default function Invoices() {
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();
+  const { data: purchaseOrders = [], isLoading: poLoading } = usePurchaseOrders();
+  const updatePO = useUpdatePurchaseOrder();
+  const deletePO = useDeletePurchaseOrder();
+  const [poDialogOpen, setPoDialogOpen] = useState(false);
 
   const handleExportCreditNotePdf = async (cn: any) => {
     try {

@@ -690,9 +690,9 @@ export default function Invoices() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>N° BC</TableHead>
-                    <TableHead>Client</TableHead>
+                    <TableHead>Fournisseur</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Validité</TableHead>
+                    <TableHead>Livraison souhaitée</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Total</TableHead>
                     <TableHead className="w-[120px]" />
@@ -702,11 +702,11 @@ export default function Invoices() {
                   {(purchaseOrders as any[]).map((po: any) => (
                     <TableRow key={po.id}>
                       <TableCell className="font-mono text-sm">{po.po_number}</TableCell>
-                      <TableCell>{po.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{po.suppliers?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(po.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>{po.validity_date ? format(new Date(po.validity_date), "dd/MM/yyyy") : "—"}</TableCell>
                       <TableCell>
-                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "invoiced"}>
+                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "received"}>
                           <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm">
                             <span className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full ${poStatusDots[po.status]}`} />
@@ -714,7 +714,7 @@ export default function Invoices() {
                             </span>
                           </SelectTrigger>
                           <SelectContent>
-                            {["draft", "sent", "accepted", "rejected", "invoiced"].map((s) => (
+                            {["draft", "sent", "confirmed", "received", "cancelled"].map((s) => (
                               <SelectItem key={s} value={s}>
                                 <span className="flex items-center gap-1.5">
                                   <span className={`h-2 w-2 rounded-full ${poStatusDots[s]}`} />
@@ -731,12 +731,7 @@ export default function Invoices() {
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPoPdf(po)} title="Télécharger PDF">
                             <Download className="h-4 w-4" />
                           </Button>
-                          {po.status === "accepted" && (
-                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleConvertToInvoice(po)} title="Convertir en facture">
-                              <ArrowRightLeft className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {po.status !== "invoiced" && (
+                          {po.status !== "received" && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>

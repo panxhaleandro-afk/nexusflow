@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSuppliers, useCreateSupplier } from "@/hooks/useSuppliers";
+import { useClients } from "@/hooks/useClients";
 import { useCreatePurchaseOrder, useNextPoNumber } from "@/hooks/usePurchaseOrders";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";

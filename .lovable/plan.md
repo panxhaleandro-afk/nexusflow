@@ -1,100 +1,92 @@
 
 
-# Ajouter les Bons de Commande (Purchase Orders)
+# Refonte du module Bon de Commande — Sémantique achat
 
-## Objectif
-Ajouter la possibilité de créer des bons de commande (BC) dans l'application, avec une structure similaire aux factures mais un cycle de vie propre. Un bon de commande peut ensuite être converti en facture.
+## Problème actuel
+Le module traite le bon de commande comme une facture envoyée à un client. En réalité, un bon de commande est un document d'**achat** : l'utilisateur (acheteur) l'envoie à un **fournisseur** pour commander des biens/services. C'est l'utilisateur qui paiera une fois le BC confirmé par le fournisseur.
 
-## Database
+## Ce qui change
 
-### Migration SQL
+### Sémantique
+- "Client" → "Fournisseur" dans tout le module BC
+- Le PDF affiche l'émetteur (vous) et le destinataire (fournisseur), sans IBAN, sans communication structurée, sans QR code de paiement, sans conditions de retard
+- Les statuts deviennent : `draft` → `sent` → `confirmed` → `received` (ou `cancelled`)
+- Suppression de la conversion BC → Facture (un BC n'est pas une facture de vente)
+
+### Database
+Nouvelle table `suppliers` pour stocker les fournisseurs séparément des clients :
 ```sql
--- Table bons de commande
-CREATE TABLE public.purchase_orders (
+CREATE TABLE public.suppliers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   created_by uuid NOT NULL,
-  client_id uuid NOT NULL,
-  po_number text NOT NULL,
-  issue_date date NOT NULL DEFAULT CURRENT_DATE,
-  validity_date date,
-  status text NOT NULL DEFAULT 'draft',
-  subtotal numeric NOT NULL DEFAULT 0,
-  vat_amount numeric NOT NULL DEFAULT 0,
-  total numeric NOT NULL DEFAULT 0,
+  company_name text NOT NULL,
+  vat_number text,
+  address text,
+  postal_code text,
+  city text,
+  country text DEFAULT 'Belgium',
+  contact_person text,
+  email text,
+  phone text,
   notes text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
-ALTER TABLE public.purchase_orders ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage own purchase orders" ON public.purchase_orders FOR ALL USING (auth.uid() = created_by) WITH CHECK (auth.uid() = created_by);
-
--- Lignes de bon de commande
-CREATE TABLE public.purchase_order_lines (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  purchase_order_id uuid NOT NULL,
-  description text NOT NULL,
-  quantity numeric NOT NULL DEFAULT 1,
-  unit_price numeric NOT NULL DEFAULT 0,
-  vat_rate numeric NOT NULL DEFAULT 21,
-  line_total numeric NOT NULL DEFAULT 0,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-ALTER TABLE public.purchase_order_lines ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Users can manage own po lines" ON public.purchase_order_lines FOR ALL
-  USING (EXISTS (SELECT 1 FROM purchase_orders WHERE purchase_orders.id = purchase_order_lines.purchase_order_id AND purchase_orders.created_by = auth.uid()))
-  WITH CHECK (EXISTS (SELECT 1 FROM purchase_orders WHERE purchase_orders.id = purchase_order_lines.purchase_order_id AND purchase_orders.created_by = auth.uid()));
-
--- Fonction numéro auto
-CREATE OR REPLACE FUNCTION public.next_po_number(_user_id uuid)
-RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE current_year text := extract(year from now())::text; last_seq integer;
-BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext('po_number_' || _user_id::text));
-  SELECT max(CASE WHEN po_number ~ ('^BC-' || current_year || '-\d+$')
-    THEN substring(po_number from length('BC-' || current_year || '-') + 1)::integer ELSE 0 END)
-  INTO last_seq FROM public.purchase_orders WHERE created_by = _user_id AND po_number LIKE 'BC-' || current_year || '-%';
-  last_seq := coalesce(last_seq, 0) + 1;
-  RETURN 'BC-' || current_year || '-' || lpad(last_seq::text, 3, '0');
-END; $$;
+-- RLS owner-based
+-- Modifier purchase_orders : remplacer client_id par supplier_id (FK vers suppliers)
 ```
 
-## Fichiers à créer
+Migration pour adapter `purchase_orders` :
+```sql
+ALTER TABLE public.purchase_orders ADD COLUMN supplier_id uuid;
+ALTER TABLE public.purchase_orders DROP COLUMN client_id;
+-- + FK vers suppliers
+```
 
-### 1. `src/hooks/usePurchaseOrders.ts`
-Hook CRUD identique au pattern `useInvoices.ts` : `usePurchaseOrders`, `useCreatePurchaseOrder`, `useUpdatePurchaseOrder`, `useDeletePurchaseOrder`, `useNextPoNumber`.
+### Fichiers à créer
 
-### 2. `src/components/PurchaseOrderDialog.tsx`
-Dialog de création de BC — même structure que `ManualInvoiceDialog` : sélecteur client, lignes (description, quantité, prix, TVA), notes, totaux, date de validité.
+1. **`src/hooks/useSuppliers.ts`** — Hook CRUD pour les fournisseurs
+2. **`src/components/SupplierDialog.tsx`** — Dialog de création/édition fournisseur (inline dans le dialog BC ou séparé)
 
-### 3. `src/components/PurchaseOrderPreviewDialog.tsx`
-Aperçu du BC similaire à `InvoicePreviewDialog`.
+### Fichiers à modifier
 
-### 4. `src/lib/generatePurchaseOrderPdf.ts`
-Générateur PDF basé sur `generateInvoicePdf.ts`, adapté avec le titre "Bon de commande" et le numéro BC.
+3. **`src/components/PurchaseOrderDialog.tsx`**
+   - Sélecteur "Fournisseur" au lieu de "Client"
+   - Option de créer un fournisseur à la volée
+   - Label "Date de livraison souhaitée" au lieu de "Date de validité"
 
-## Fichiers à modifier
+4. **`src/hooks/usePurchaseOrders.ts`**
+   - Requête avec `suppliers(company_name)` au lieu de `clients(company_name)`
+   - `supplier_id` au lieu de `client_id`
 
-### 5. `src/pages/Invoices.tsx`
-- Ajouter un onglet "Bons de commande" dans les Tabs existants
-- Table listant les BC avec colonnes : N° BC, Client, Date, Validité, Statut, Total, Actions
-- Statuts BC : `draft`, `sent`, `accepted`, `rejected`, `invoiced`
-- Bouton "Créer un BC" dans le header
-- Action "Convertir en facture" sur les BC acceptés (copie les lignes vers une nouvelle facture)
-- Export PDF
+5. **`src/lib/generatePurchaseOrderPdf.ts`**
+   - Ne plus réutiliser le template facture tel quel
+   - Créer une fonction PDF dédiée sans section paiement (pas d'IBAN, pas de QR, pas de communication structurée, pas de pénalités de retard)
+   - En-tête : émetteur (votre société) + destinataire (fournisseur)
+   - Métadonnées : date d'émission, date de livraison souhaitée, n° BC
+   - Tableau des lignes, totaux, notes
+   - Mention "Ce bon de commande ne constitue pas une facture"
 
-## Conversion BC → Facture
-Bouton sur chaque BC au statut `accepted` qui crée automatiquement une facture avec les mêmes lignes et passe le BC au statut `invoiced`.
+6. **`src/pages/Invoices.tsx`** (onglet Bons de commande)
+   - Colonne "Fournisseur" au lieu de "Client"
+   - Statuts : `draft`, `sent`, `confirmed`, `received`, `cancelled`
+   - Supprimer le bouton "Convertir en facture"
+   - Labels FR mis à jour
 
-## Résumé technique
+### Statuts du BC
 
-| Elément | Détail |
-|---------|--------|
-| Tables | `purchase_orders`, `purchase_order_lines` |
-| RLS | Même pattern owner-based que les factures |
-| Numérotation | `BC-2026-001` via `next_po_number()` |
-| Statuts | draft → sent → accepted → invoiced (ou rejected) |
-| PDF | Basé sur le template facture existant |
-| Conversion | BC accepted → nouvelle facture en un clic |
+| Statut | Label FR | Signification |
+|--------|----------|---------------|
+| draft | Brouillon | En préparation |
+| sent | Envoyé | Envoyé au fournisseur |
+| confirmed | Confirmé | Fournisseur a accepté |
+| received | Reçu | Marchandise/service reçu |
+| cancelled | Annulé | BC annulé |
+
+### PDF — Sections supprimées vs facture
+- Pas de section "CONDITIONS DE PAIEMENT"
+- Pas de section "PÉNALITÉS DE RETARD"
+- Pas de section "COMMUNICATION STRUCTURÉE" / IBAN / BIC / QR code
+- Pas de "FACTURER À" → remplacé par "FOURNISSEUR"
+- Footer : "Bon de commande — Ce document ne constitue pas une facture"
 

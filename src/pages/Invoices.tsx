@@ -23,9 +23,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell } from "lucide-react";
+import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList, ArrowRightLeft } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import { generateCreditNotePdf } from "@/lib/generateCreditNotePdf";
+import { generatePurchaseOrderPdf } from "@/lib/generatePurchaseOrderPdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
@@ -34,8 +35,10 @@ import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
 import CreditNoteDialog from "@/components/CreditNoteDialog";
+import PurchaseOrderDialog from "@/components/PurchaseOrderDialog";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
+import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";
 import { Wallet } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -50,6 +53,30 @@ const statusDots: Record<string, string> = {
   sent: "bg-sky-500",
   paid: "bg-emerald-500",
   cancelled: "bg-rose-500",
+};
+
+const poStatusColors: Record<string, string> = {
+  draft: "bg-slate-100 text-slate-600 border-slate-200",
+  sent: "bg-sky-50 text-sky-700 border-sky-200",
+  accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  invoiced: "bg-violet-50 text-violet-700 border-violet-200",
+};
+
+const poStatusDots: Record<string, string> = {
+  draft: "bg-slate-400",
+  sent: "bg-sky-500",
+  accepted: "bg-emerald-500",
+  rejected: "bg-rose-500",
+  invoiced: "bg-violet-500",
+};
+
+const poStatusLabels: Record<string, string> = {
+  draft: "Brouillon",
+  sent: "Envoyé",
+  accepted: "Accepté",
+  rejected: "Rejeté",
+  invoiced: "Facturé",
 };
 
 const einvoiceStatusColors: Record<string, string> = {
@@ -98,6 +125,10 @@ export default function Invoices() {
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();
+  const { data: purchaseOrders = [], isLoading: poLoading } = usePurchaseOrders();
+  const updatePO = useUpdatePurchaseOrder();
+  const deletePO = useDeletePurchaseOrder();
+  const [poDialogOpen, setPoDialogOpen] = useState(false);
 
   const handleExportCreditNotePdf = async (cn: any) => {
     try {
@@ -362,14 +393,123 @@ export default function Invoices() {
   const totalSent = invoices.filter((i: any) => i.status === "sent").reduce((s: number, i: any) => s + Number(i.total), 0);
   const totalPaid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total), 0);
 
+  const handlePoStatusChange = async (id: string, status: string) => {
+    try {
+      await updatePO.mutateAsync({ id, status });
+      toast({ title: `BC marqué ${poStatusLabels[status]}` });
+    } catch {
+      toast({ title: "Erreur mise à jour", variant: "destructive" });
+    }
+  };
+
+  const handleDeletePo = async (id: string) => {
+    try {
+      await deletePO.mutateAsync(id);
+      toast({ title: "Bon de commande supprimé" });
+    } catch {
+      toast({ title: "Erreur suppression", variant: "destructive" });
+    }
+  };
+
+  const handleExportPoPdf = async (po: any) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data, error } = await supabase
+        .from("purchase_order_lines" as any)
+        .select("*")
+        .eq("purchase_order_id", po.id);
+      if (error) throw error;
+
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      const clientData = (clients as any[]).find((c: any) => c.id === po.client_id);
+      await generatePurchaseOrderPdf(
+        {
+          po_number: po.po_number,
+          issue_date: po.issue_date,
+          validity_date: po.validity_date,
+          subtotal: Number(po.subtotal),
+          vat_amount: Number(po.vat_amount),
+          total: Number(po.total),
+          notes: po.notes,
+          clients: clientData ? { company_name: clientData.company_name, vat_number: clientData.vat_number, address: clientData.address, postal_code: clientData.postal_code, city: clientData.city } : null,
+          purchase_order_lines: ((data as any[]) || []).map((l: any) => ({
+            description: l.description,
+            quantity: Number(l.quantity),
+            unit_price: Number(l.unit_price),
+            vat_rate: Number(l.vat_rate),
+            line_total: Number(l.line_total),
+          })),
+        },
+        { ...companyProfile, logoBase64 }
+      );
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleConvertToInvoice = async (po: any) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: poLines, error } = await supabase
+        .from("purchase_order_lines" as any)
+        .select("*")
+        .eq("purchase_order_id", po.id);
+      if (error) throw error;
+
+      const selectedClient = (clients as any[]).find((c: any) => c.id === po.client_id);
+      const delayDays = selectedClient?.payment_delay_days ?? 30;
+      const issueDate = new Date();
+      const dueDate = new Date(issueDate);
+      dueDate.setDate(dueDate.getDate() + delayDays);
+
+      await createInvoice.mutateAsync({
+        client_id: po.client_id,
+        invoice_number: await getNextInvoiceNumber(),
+        issue_date: format(issueDate, "yyyy-MM-dd"),
+        due_date: format(dueDate, "yyyy-MM-dd"),
+        subtotal: Number(po.subtotal),
+        vat_amount: Number(po.vat_amount),
+        total: Number(po.total),
+        notes: po.notes || undefined,
+        lines: ((poLines as any[]) || []).map((l: any) => ({
+          description: l.description,
+          quantity: Number(l.quantity),
+          unit_price: Number(l.unit_price),
+          vat_rate: Number(l.vat_rate),
+          line_total: Number(l.line_total),
+        })),
+      });
+
+      await updatePO.mutateAsync({ id: po.id, status: "invoiced" });
+      toast({ title: "Facture créée depuis le bon de commande" });
+    } catch (err: any) {
+      toast({ title: "Erreur conversion", description: err.message, variant: "destructive" });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
-          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Facturation</h1>
+          <p className="text-sm text-muted-foreground">Gérez vos factures et bons de commande</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setPoDialogOpen(true)} className="gap-2">
+            <ClipboardList className="h-4 w-4" /> Bon de commande
+          </Button>
           <Button variant="outline" onClick={handleSendReminders} disabled={sendingReminders || overdueCount === 0} className="gap-2">
             <Bell className="h-4 w-4" />
             {sendingReminders ? "Envoi…" : `Rappels${overdueCount > 0 ? ` (${overdueCount})` : ""}`}
@@ -403,6 +543,9 @@ export default function Invoices() {
       <Tabs defaultValue="invoices">
         <TabsList>
           <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="purchase_orders" className="gap-1">
+            <ClipboardList className="h-4 w-4" /> Bons de commande
+          </TabsTrigger>
           <TabsTrigger value="expenses" className="gap-1" disabled={isFreemium}>
             <Wallet className="h-4 w-4" /> Dépenses
             {isFreemium && <ProBadge className="ml-1" />}
@@ -572,6 +715,90 @@ export default function Invoices() {
           )}
         </TabsContent>
 
+        <TabsContent value="purchase_orders" className="mt-4">
+          {poLoading ? (
+            <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+          ) : (purchaseOrders as any[]).length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-muted-foreground">Aucun bon de commande. Créez-en un avec le bouton ci-dessus.</CardContent></Card>
+          ) : (
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N° BC</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Validité</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="w-[120px]" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(purchaseOrders as any[]).map((po: any) => (
+                    <TableRow key={po.id}>
+                      <TableCell className="font-mono text-sm">{po.po_number}</TableCell>
+                      <TableCell>{po.clients?.company_name || "—"}</TableCell>
+                      <TableCell>{format(new Date(po.issue_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell>{po.validity_date ? format(new Date(po.validity_date), "dd/MM/yyyy") : "—"}</TableCell>
+                      <TableCell>
+                        <Select value={po.status} onValueChange={(v) => handlePoStatusChange(po.id, v)} disabled={po.status === "invoiced"}>
+                          <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm">
+                            <span className="flex items-center gap-1.5">
+                              <span className={`h-2 w-2 rounded-full ${poStatusDots[po.status]}`} />
+                              <span className="font-medium">{poStatusLabels[po.status]}</span>
+                            </span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["draft", "sent", "accepted", "rejected", "invoiced"].map((s) => (
+                              <SelectItem key={s} value={s}>
+                                <span className="flex items-center gap-1.5">
+                                  <span className={`h-2 w-2 rounded-full ${poStatusDots[s]}`} />
+                                  {poStatusLabels[s]}
+                                </span>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{formatCurrency(Number(po.total))}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPoPdf(po)} title="Télécharger PDF">
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          {po.status === "accepted" && (
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleConvertToInvoice(po)} title="Convertir en facture">
+                              <ArrowRightLeft className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {po.status !== "invoiced" && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Supprimer le bon de commande ?</AlertDialogTitle>
+                                  <AlertDialogDescription>Ceci supprimera définitivement {po.po_number}.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDeletePo(po.id)}>Supprimer</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
+        </TabsContent>
+
         <TabsContent value="expenses" className="mt-4">
           <FeatureGate requiredPlan="pro">
             <ExpensesTab />
@@ -648,6 +875,7 @@ export default function Invoices() {
         onOpenChange={(open) => { if (!open) setCreditNoteInvoiceId(null); }}
         invoiceId={creditNoteInvoiceId}
       />
+      <PurchaseOrderDialog open={poDialogOpen} onOpenChange={setPoDialogOpen} />
     </div>
   );
 }

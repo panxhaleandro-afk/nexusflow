@@ -1333,6 +1333,95 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_order_lines: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          line_total: number
+          purchase_order_id: string
+          quantity: number
+          unit_price: number
+          vat_rate: number
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          line_total?: number
+          purchase_order_id: string
+          quantity?: number
+          unit_price?: number
+          vat_rate?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          line_total?: number
+          purchase_order_id?: string
+          quantity?: number
+          unit_price?: number
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_lines_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_orders: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          id: string
+          issue_date: string
+          notes: string | null
+          po_number: string
+          status: string
+          subtotal: number
+          total: number
+          updated_at: string
+          validity_date: string | null
+          vat_amount: number
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          issue_date?: string
+          notes?: string | null
+          po_number: string
+          status?: string
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          validity_date?: string | null
+          vat_amount?: number
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          issue_date?: string
+          notes?: string | null
+          po_number?: string
+          status?: string
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          validity_date?: string | null
+          vat_amount?: number
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           billing_period: string
@@ -1613,6 +1702,7 @@ export type Database = {
       }
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
+      next_po_number: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       aml_risk: "low" | "medium" | "high"

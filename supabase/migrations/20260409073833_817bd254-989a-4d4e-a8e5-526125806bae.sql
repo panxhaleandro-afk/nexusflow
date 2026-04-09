@@ -1,0 +1,1 @@
+ALTER TABLE public.purchase_orders ADD CONSTRAINT purchase_orders_client_id_fkey FOREIGN KEY (client_id) REFERENCES public.clients(id);

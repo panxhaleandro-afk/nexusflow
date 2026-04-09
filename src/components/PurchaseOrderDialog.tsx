@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useClients } from "@/hooks/useClients";
+import { useSuppliers, useCreateSupplier } from "@/hooks/useSuppliers";
 import { useCreatePurchaseOrder, useNextPoNumber } from "@/hooks/usePurchaseOrders";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -34,15 +34,20 @@ interface Props {
 }
 
 export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
-  const { data: clients = [] } = useClients();
+  const { data: suppliers = [] } = useSuppliers();
+  const createSupplier = useCreateSupplier();
   const createPO = useCreatePurchaseOrder();
   const getNextPoNumber = useNextPoNumber();
   const { toast } = useToast();
 
-  const [clientId, setClientId] = useState("");
+  const [supplierId, setSupplierId] = useState("");
   const [lines, setLines] = useState<Line[]>([newLine()]);
   const [notes, setNotes] = useState("");
-  const [validityDate, setValidityDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [showNewSupplier, setShowNewSupplier] = useState(false);
+  const [newSupplierName, setNewSupplierName] = useState("");
+  const [newSupplierVat, setNewSupplierVat] = useState("");
+  const [newSupplierEmail, setNewSupplierEmail] = useState("");
 
   const updateLine = (key: number, field: keyof Line, value: string | number) => {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, [field]: value } : l)));
@@ -54,16 +59,27 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
   const vatAmount = lines.reduce((s, l) => s + l.quantity * l.unit_price * (l.vat_rate / 100), 0);
   const total = subtotal + vatAmount;
 
-  const canSubmit = clientId && lines.length > 0 && lines.every((l) => l.description.trim() && l.quantity > 0 && l.unit_price > 0);
+  const canSubmit = (supplierId || (showNewSupplier && newSupplierName.trim())) && lines.length > 0 && lines.every((l) => l.description.trim() && l.quantity > 0 && l.unit_price > 0);
 
   const handleCreate = async () => {
     if (!canSubmit) return;
     try {
+      let finalSupplierId = supplierId;
+
+      if (showNewSupplier && newSupplierName.trim()) {
+        const created = await createSupplier.mutateAsync({
+          company_name: newSupplierName.trim(),
+          vat_number: newSupplierVat.trim() || undefined,
+          email: newSupplierEmail.trim() || undefined,
+        });
+        finalSupplierId = created.id;
+      }
+
       await createPO.mutateAsync({
-        client_id: clientId,
+        supplier_id: finalSupplierId,
         po_number: await getNextPoNumber(),
         issue_date: format(new Date(), "yyyy-MM-dd"),
-        validity_date: validityDate || null,
+        validity_date: deliveryDate || null,
         subtotal,
         vat_amount: vatAmount,
         total,
@@ -78,22 +94,25 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
       });
       toast({ title: "Bon de commande créé" });
       onOpenChange(false);
-      setClientId("");
-      setLines([newLine()]);
-      setNotes("");
-      setValidityDate("");
+      resetForm();
     } catch (err: any) {
       toast({ title: "Erreur", description: err.message, variant: "destructive" });
     }
   };
 
+  const resetForm = () => {
+    setSupplierId("");
+    setLines([newLine()]);
+    setNotes("");
+    setDeliveryDate("");
+    setShowNewSupplier(false);
+    setNewSupplierName("");
+    setNewSupplierVat("");
+    setNewSupplierEmail("");
+  };
+
   const handleOpenChange = (open: boolean) => {
-    if (!open) {
-      setClientId("");
-      setLines([newLine()]);
-      setNotes("");
-      setValidityDate("");
-    }
+    if (!open) resetForm();
     onOpenChange(open);
   };
 
@@ -102,26 +121,39 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Créer un bon de commande</DialogTitle>
-          <DialogDescription>Créez un bon de commande à envoyer à votre client pour approbation.</DialogDescription>
+          <DialogDescription>Créez un bon de commande à envoyer à un fournisseur pour commander des biens ou services.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Client</Label>
-              <Select value={clientId} onValueChange={setClientId}>
-                <SelectTrigger><SelectValue placeholder="Sélectionner un client…" /></SelectTrigger>
+          {/* Supplier selection */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Fournisseur</Label>
+              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setShowNewSupplier(!showNewSupplier)}>
+                {showNewSupplier ? "Sélectionner un existant" : "+ Nouveau fournisseur"}
+              </Button>
+            </div>
+            {showNewSupplier ? (
+              <div className="grid grid-cols-3 gap-2">
+                <Input placeholder="Nom du fournisseur *" value={newSupplierName} onChange={(e) => setNewSupplierName(e.target.value)} />
+                <Input placeholder="N° TVA" value={newSupplierVat} onChange={(e) => setNewSupplierVat(e.target.value)} />
+                <Input placeholder="Email" value={newSupplierEmail} onChange={(e) => setNewSupplierEmail(e.target.value)} />
+              </div>
+            ) : (
+              <Select value={supplierId} onValueChange={setSupplierId}>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un fournisseur…" /></SelectTrigger>
                 <SelectContent>
-                  {(clients as any[]).map((c: any) => (
-                    <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
+                  {(suppliers as any[]).map((s: any) => (
+                    <SelectItem key={s.id} value={s.id}>{s.company_name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Date de validité</Label>
-              <Input type="date" value={validityDate} onChange={(e) => setValidityDate(e.target.value)} />
-            </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Date de livraison souhaitée</Label>
+            <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
           </div>
 
           <div className="space-y-3">
@@ -166,7 +198,7 @@ export default function PurchaseOrderDialog({ open, onOpenChange }: Props) {
 
           <div className="space-y-2">
             <Label>Notes (optionnel)</Label>
-            <Textarea placeholder="Conditions, remarques…" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+            <Textarea placeholder="Conditions de livraison, remarques…" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
           </div>
 
           <div className="space-y-1 text-sm border-t pt-3">

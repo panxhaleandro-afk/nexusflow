@@ -416,7 +416,7 @@ export default function Invoices() {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
-        .from("purchase_order_lines" as any)
+        .from("purchase_order_lines")
         .select("*")
         .eq("purchase_order_id", po.id);
       if (error) throw error;
@@ -434,7 +434,7 @@ export default function Invoices() {
         } catch { /* skip */ }
       }
 
-      const clientData = (clients as any[]).find((c: any) => c.id === po.client_id);
+      const supplierData = (suppliers as any[]).find((s: any) => s.id === po.supplier_id);
       await generatePurchaseOrderPdf(
         {
           po_number: po.po_number,
@@ -444,7 +444,7 @@ export default function Invoices() {
           vat_amount: Number(po.vat_amount),
           total: Number(po.total),
           notes: po.notes,
-          clients: clientData ? { company_name: clientData.company_name, vat_number: clientData.vat_number, address: clientData.address, postal_code: clientData.postal_code, city: clientData.city } : null,
+          supplier: supplierData ? { company_name: supplierData.company_name, vat_number: supplierData.vat_number, address: supplierData.address, postal_code: supplierData.postal_code, city: supplierData.city } : null,
           purchase_order_lines: ((data as any[]) || []).map((l: any) => ({
             description: l.description,
             quantity: Number(l.quantity),

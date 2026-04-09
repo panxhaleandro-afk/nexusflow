@@ -48,11 +48,28 @@ const statusColors: Record<string, string> = {
   cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
-const statusDots: Record<string, string> = {
+const poStatusColors: Record<string, string> = {
+  draft: "bg-slate-100 text-slate-600 border-slate-200",
+  sent: "bg-sky-50 text-sky-700 border-sky-200",
+  accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  invoiced: "bg-violet-50 text-violet-700 border-violet-200",
+};
+
+const poStatusDots: Record<string, string> = {
   draft: "bg-slate-400",
   sent: "bg-sky-500",
-  paid: "bg-emerald-500",
-  cancelled: "bg-rose-500",
+  accepted: "bg-emerald-500",
+  rejected: "bg-rose-500",
+  invoiced: "bg-violet-500",
+};
+
+const poStatusLabels: Record<string, string> = {
+  draft: "Brouillon",
+  sent: "Envoyé",
+  accepted: "Accepté",
+  rejected: "Rejeté",
+  invoiced: "Facturé",
 };
 
 const einvoiceStatusColors: Record<string, string> = {

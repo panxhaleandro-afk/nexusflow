@@ -393,14 +393,123 @@ export default function Invoices() {
   const totalSent = invoices.filter((i: any) => i.status === "sent").reduce((s: number, i: any) => s + Number(i.total), 0);
   const totalPaid = invoices.filter((i: any) => i.status === "paid").reduce((s: number, i: any) => s + Number(i.total), 0);
 
+  const handlePoStatusChange = async (id: string, status: string) => {
+    try {
+      await updatePO.mutateAsync({ id, status });
+      toast({ title: `BC marqué ${poStatusLabels[status]}` });
+    } catch {
+      toast({ title: "Erreur mise à jour", variant: "destructive" });
+    }
+  };
+
+  const handleDeletePo = async (id: string) => {
+    try {
+      await deletePO.mutateAsync(id);
+      toast({ title: "Bon de commande supprimé" });
+    } catch {
+      toast({ title: "Erreur suppression", variant: "destructive" });
+    }
+  };
+
+  const handleExportPoPdf = async (po: any) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data, error } = await supabase
+        .from("purchase_order_lines" as any)
+        .select("*")
+        .eq("purchase_order_id", po.id);
+      if (error) throw error;
+
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      const clientData = (clients as any[]).find((c: any) => c.id === po.client_id);
+      await generatePurchaseOrderPdf(
+        {
+          po_number: po.po_number,
+          issue_date: po.issue_date,
+          validity_date: po.validity_date,
+          subtotal: Number(po.subtotal),
+          vat_amount: Number(po.vat_amount),
+          total: Number(po.total),
+          notes: po.notes,
+          clients: clientData ? { company_name: clientData.company_name, vat_number: clientData.vat_number, address: clientData.address, postal_code: clientData.postal_code, city: clientData.city } : null,
+          purchase_order_lines: ((data as any[]) || []).map((l: any) => ({
+            description: l.description,
+            quantity: Number(l.quantity),
+            unit_price: Number(l.unit_price),
+            vat_rate: Number(l.vat_rate),
+            line_total: Number(l.line_total),
+          })),
+        },
+        { ...companyProfile, logoBase64 }
+      );
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleConvertToInvoice = async (po: any) => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: poLines, error } = await supabase
+        .from("purchase_order_lines" as any)
+        .select("*")
+        .eq("purchase_order_id", po.id);
+      if (error) throw error;
+
+      const selectedClient = (clients as any[]).find((c: any) => c.id === po.client_id);
+      const delayDays = selectedClient?.payment_delay_days ?? 30;
+      const issueDate = new Date();
+      const dueDate = new Date(issueDate);
+      dueDate.setDate(dueDate.getDate() + delayDays);
+
+      await createInvoice.mutateAsync({
+        client_id: po.client_id,
+        invoice_number: await getNextInvoiceNumber(),
+        issue_date: format(issueDate, "yyyy-MM-dd"),
+        due_date: format(dueDate, "yyyy-MM-dd"),
+        subtotal: Number(po.subtotal),
+        vat_amount: Number(po.vat_amount),
+        total: Number(po.total),
+        notes: po.notes || undefined,
+        lines: ((poLines as any[]) || []).map((l: any) => ({
+          description: l.description,
+          quantity: Number(l.quantity),
+          unit_price: Number(l.unit_price),
+          vat_rate: Number(l.vat_rate),
+          line_total: Number(l.line_total),
+        })),
+      });
+
+      await updatePO.mutateAsync({ id: po.id, status: "invoiced" });
+      toast({ title: "Facture créée depuis le bon de commande" });
+    } catch (err: any) {
+      toast({ title: "Erreur conversion", description: err.message, variant: "destructive" });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Factures</h1>
-          <p className="text-sm text-muted-foreground">Gérez vos factures clients</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Facturation</h1>
+          <p className="text-sm text-muted-foreground">Gérez vos factures et bons de commande</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setPoDialogOpen(true)} className="gap-2">
+            <ClipboardList className="h-4 w-4" /> Bon de commande
+          </Button>
           <Button variant="outline" onClick={handleSendReminders} disabled={sendingReminders || overdueCount === 0} className="gap-2">
             <Bell className="h-4 w-4" />
             {sendingReminders ? "Envoi…" : `Rappels${overdueCount > 0 ? ` (${overdueCount})` : ""}`}

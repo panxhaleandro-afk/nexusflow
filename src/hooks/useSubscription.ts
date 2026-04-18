@@ -15,8 +15,11 @@ export interface Subscription {
   updated_at: string;
 }
 
+const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
+
 export function useSubscription() {
   const { user } = useAuth();
+  const hasFullAccessOverride = !!user?.email && FULL_ACCESS_EMAILS.includes(user.email.toLowerCase());
 
   const query = useQuery({
     queryKey: ["subscription", user?.id],
@@ -46,11 +49,11 @@ export function useSubscription() {
   return {
     ...query,
     subscription: sub,
-    plan: effectivePlan,
-    isTrialing,
-    trialDaysLeft,
-    isFreemium: effectivePlan === "freemium",
-    isPro: effectivePlan === "pro" || effectivePlan === "enterprise",
+    plan: hasFullAccessOverride ? ("enterprise" as SubscriptionPlan) : effectivePlan,
+    isTrialing: hasFullAccessOverride ? false : isTrialing,
+    trialDaysLeft: hasFullAccessOverride ? 0 : trialDaysLeft,
+    isFreemium: hasFullAccessOverride ? false : effectivePlan === "freemium",
+    isPro: hasFullAccessOverride ? true : (effectivePlan === "pro" || effectivePlan === "enterprise"),
   };
 }
 

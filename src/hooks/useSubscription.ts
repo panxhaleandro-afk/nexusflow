@@ -49,11 +49,11 @@ export function useSubscription() {
   return {
     ...query,
     subscription: sub,
-    plan: effectivePlan,
-    isTrialing,
-    trialDaysLeft,
-    isFreemium: effectivePlan === "freemium",
-    isPro: effectivePlan === "pro" || effectivePlan === "enterprise",
+    plan: hasFullAccessOverride ? ("enterprise" as SubscriptionPlan) : effectivePlan,
+    isTrialing: hasFullAccessOverride ? false : isTrialing,
+    trialDaysLeft: hasFullAccessOverride ? 0 : trialDaysLeft,
+    isFreemium: hasFullAccessOverride ? false : effectivePlan === "freemium",
+    isPro: hasFullAccessOverride ? true : (effectivePlan === "pro" || effectivePlan === "enterprise"),
   };
 }
 

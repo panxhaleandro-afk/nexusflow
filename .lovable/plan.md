@@ -1,92 +1,50 @@
 
 
-# Refonte du module Bon de Commande — Sémantique achat
+L'utilisateur demande à ce que son compte `lpanxha@gmail.com` ait toujours un accès complet (full access) à toutes les fonctionnalités, sans restriction liée au plan d'abonnement (Freemium/Pro/Enterprise).
 
-## Problème actuel
-Le module traite le bon de commande comme une facture envoyée à un client. En réalité, un bon de commande est un document d'**achat** : l'utilisateur (acheteur) l'envoie à un **fournisseur** pour commander des biens/services. C'est l'utilisateur qui paiera une fois le BC confirmé par le fournisseur.
+## Analyse
 
-## Ce qui change
+Actuellement, l'accès aux fonctionnalités est contrôlé par `useSubscription` qui lit la table `subscriptions`. Le plan détermine ce qui est verrouillé via `FeatureGate`, `AppSidebar` (icône Pro), etc.
 
-### Sémantique
-- "Client" → "Fournisseur" dans tout le module BC
-- Le PDF affiche l'émetteur (vous) et le destinataire (fournisseur), sans IBAN, sans communication structurée, sans QR code de paiement, sans conditions de retard
-- Les statuts deviennent : `draft` → `sent` → `confirmed` → `received` (ou `cancelled`)
-- Suppression de la conversion BC → Facture (un BC n'est pas une facture de vente)
+Pour donner un accès permanent à `lpanxha@gmail.com`, deux approches possibles :
 
-### Database
-Nouvelle table `suppliers` pour stocker les fournisseurs séparément des clients :
+1. **Mettre à jour la souscription en base** : passer son plan à `enterprise` directement via une migration SQL ciblée par user_id.
+2. **Bypass au niveau du hook `useSubscription`** : détecter l'email et forcer `plan = 'enterprise'`, `isPro = true`.
+
+L'approche **#1 (DB)** est plus propre et plus sûre (pas de hardcode email côté client, pas de contournement visible). L'approche **#2** garantit que même si la souscription change, le compte reste débloqué.
+
+Je propose de combiner :
+- Mise à jour SQL immédiate du plan à `enterprise` pour ce compte.
+- Petit garde-fou dans `useSubscription` : si l'email correspond à `lpanxha@gmail.com`, retourner toujours `plan = 'enterprise'`, `isPro = true`, `isFreemium = false`. Cela protège contre tout retour accidentel à freemium.
+
+## Plan d'implémentation
+
+### 1. Migration SQL
+Mettre à jour la souscription du compte cible :
 ```sql
-CREATE TABLE public.suppliers (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  created_by uuid NOT NULL,
-  company_name text NOT NULL,
-  vat_number text,
-  address text,
-  postal_code text,
-  city text,
-  country text DEFAULT 'Belgium',
-  contact_person text,
-  email text,
-  phone text,
-  notes text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
--- RLS owner-based
--- Modifier purchase_orders : remplacer client_id par supplier_id (FK vers suppliers)
+UPDATE public.subscriptions
+SET plan = 'enterprise', trial_ends_at = NULL
+WHERE user_id = (SELECT id FROM auth.users WHERE email = 'lpanxha@gmail.com');
 ```
 
-Migration pour adapter `purchase_orders` :
-```sql
-ALTER TABLE public.purchase_orders ADD COLUMN supplier_id uuid;
-ALTER TABLE public.purchase_orders DROP COLUMN client_id;
--- + FK vers suppliers
-```
+### 2. Modifier `src/hooks/useSubscription.ts`
+Ajouter un override email-based :
+- Importer `useAuth` pour récupérer l'email courant.
+- Si `user.email === 'lpanxha@gmail.com'`, retourner systématiquement :
+  - `plan: 'enterprise'`
+  - `isPro: true`
+  - `isFreemium: false`
+  - `isTrialing: false`
 
-### Fichiers à créer
+Aucun autre fichier ne doit être touché — `FeatureGate`, `AppSidebar`, `SettingsPage` consomment tous `useSubscription` et hériteront automatiquement de l'accès complet.
 
-1. **`src/hooks/useSuppliers.ts`** — Hook CRUD pour les fournisseurs
-2. **`src/components/SupplierDialog.tsx`** — Dialog de création/édition fournisseur (inline dans le dialog BC ou séparé)
+## Résumé
 
-### Fichiers à modifier
+| Élément | Action |
+|---------|--------|
+| `subscriptions` (DB) | UPDATE plan='enterprise' pour lpanxha@gmail.com |
+| `useSubscription.ts` | Override : email cible → toujours enterprise/Pro |
+| Autres fichiers | Aucun changement nécessaire |
 
-3. **`src/components/PurchaseOrderDialog.tsx`**
-   - Sélecteur "Fournisseur" au lieu de "Client"
-   - Option de créer un fournisseur à la volée
-   - Label "Date de livraison souhaitée" au lieu de "Date de validité"
-
-4. **`src/hooks/usePurchaseOrders.ts`**
-   - Requête avec `suppliers(company_name)` au lieu de `clients(company_name)`
-   - `supplier_id` au lieu de `client_id`
-
-5. **`src/lib/generatePurchaseOrderPdf.ts`**
-   - Ne plus réutiliser le template facture tel quel
-   - Créer une fonction PDF dédiée sans section paiement (pas d'IBAN, pas de QR, pas de communication structurée, pas de pénalités de retard)
-   - En-tête : émetteur (votre société) + destinataire (fournisseur)
-   - Métadonnées : date d'émission, date de livraison souhaitée, n° BC
-   - Tableau des lignes, totaux, notes
-   - Mention "Ce bon de commande ne constitue pas une facture"
-
-6. **`src/pages/Invoices.tsx`** (onglet Bons de commande)
-   - Colonne "Fournisseur" au lieu de "Client"
-   - Statuts : `draft`, `sent`, `confirmed`, `received`, `cancelled`
-   - Supprimer le bouton "Convertir en facture"
-   - Labels FR mis à jour
-
-### Statuts du BC
-
-| Statut | Label FR | Signification |
-|--------|----------|---------------|
-| draft | Brouillon | En préparation |
-| sent | Envoyé | Envoyé au fournisseur |
-| confirmed | Confirmé | Fournisseur a accepté |
-| received | Reçu | Marchandise/service reçu |
-| cancelled | Annulé | BC annulé |
-
-### PDF — Sections supprimées vs facture
-- Pas de section "CONDITIONS DE PAIEMENT"
-- Pas de section "PÉNALITÉS DE RETARD"
-- Pas de section "COMMUNICATION STRUCTURÉE" / IBAN / BIC / QR code
-- Pas de "FACTURER À" → remplacé par "FOURNISSEUR"
-- Footer : "Bon de commande — Ce document ne constitue pas une facture"
+Le compte `lpanxha@gmail.com` aura accès à 100% des fonctionnalités (Deadlines, Time Tracking, Compliance, etc.) de manière permanente.
 

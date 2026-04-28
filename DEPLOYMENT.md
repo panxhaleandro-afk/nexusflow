@@ -429,7 +429,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 - Impossible de supprimer une facture `sent` ou `paid` (trigger `prevent_delete_sent_invoices`)
 - Conservation 7 ans des documents comptables
 
-## 10. Support et escalation
+## 11. Support et escalation
 
 | Canal | Usage | Temps de réponse cible |
 |-------|-------|------------------------|
@@ -443,7 +443,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 4. Correction selon procédure standard (sections 1–2)
 5. Confirmation au rapporteur par email
 
-## 11. Archivage & gouvernance
+## 12. Archivage & gouvernance
 
 - **Code** : versionné automatiquement par Lovable
 - **Base de données** : backups automatiques + exports mensuels recommandés

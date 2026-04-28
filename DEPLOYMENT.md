@@ -603,7 +603,159 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 - [ ] Aucun module Pro accessible via URL directe pour un compte freemium
 - [ ] Logs auth Cloud sans erreur récurrente
 
-## 10. Conformité légale belge
+## 10. Vérification des cron jobs (post-déploiement)
+
+Procédure obligatoire après tout déploiement touchant : une edge function planifiée, une migration `pg_cron`, ou un changement d'`anon_key`/URL de fonction.
+
+### 10.1 Inventaire des cron jobs actifs
+
+NexusFlow s'appuie sur les jobs suivants (`pg_cron` + `pg_net`) :
+
+| jobname (convention) | Fonction edge | Schedule | Rôle métier |
+|----------------------|---------------|----------|-------------|
+| `invoice-reminders-daily` | `invoice-reminders` | `0 7 * * *` (07:00 UTC) | Relances factures niveau 1 + mise en demeure |
+| `compliance-reminders-daily` | `compliance-reminders` | `0 7 * * *` | Alertes KYC/UBO/AML expirants |
+| `ago-deadlines-yearly` | `ago-deadlines` | `0 2 1 1 *` (1er jan 02:00) | Génération AGO annuelle |
+
+> ⚠️ Les cron jobs sont créés via le **insert tool** (pas via migrations) car ils contiennent l'URL projet et l'anon key — ils ne doivent pas être propagés sur les remix.
+
+### 10.2 Vérification immédiate (à faire après chaque déploiement)
+
+#### Étape 1 — Confirmer l'existence et l'état actif des jobs
+```sql
+SELECT jobid, jobname, schedule, active, command
+FROM cron.job
+ORDER BY jobname;
+```
+- [ ] Les 3 jobs ci-dessus sont présents
+- [ ] `active = true` pour chacun
+- [ ] Le `schedule` correspond au tableau §10.1
+- [ ] L'URL dans `command` pointe bien vers le projet courant (`fkkvnjsgiendzuwpimol`)
+
+#### Étape 2 — Contrôler les dernières exécutions
+```sql
+SELECT
+  j.jobname,
+  jrd.start_time,
+  jrd.end_time,
+  jrd.status,
+  jrd.return_message
+FROM cron.job j
+LEFT JOIN cron.job_run_details jrd ON jrd.jobid = j.jobid
+WHERE jrd.start_time > now() - interval '7 days'
+ORDER BY jrd.start_time DESC
+LIMIT 30;
+```
+- [ ] Au moins une exécution récente par job quotidien (≤ 24h)
+- [ ] `status = 'succeeded'` (pas `failed`)
+- [ ] `return_message` ne contient pas d'erreur HTTP (4xx/5xx)
+
+#### Étape 3 — Vérifier les logs côté edge function
+Pour chaque function :
+- `invoice-reminders` → tool `supabase--edge_function_logs`
+- `compliance-reminders` → idem
+- `ago-deadlines` → idem (uniquement en janvier)
+
+À rechercher :
+- [ ] Une invocation récente avec status 200
+- [ ] Aucun stack trace d'erreur dans les 24h
+- [ ] Le payload reçu contient bien le timestamp envoyé par `pg_net`
+
+#### Étape 4 — Vérifier les effets métier
+| Job | Effet attendu | Requête de vérification |
+|-----|---------------|--------------------------|
+| `invoice-reminders` | Lignes ajoutées dans `invoice_reminders` | `SELECT count(*) FROM invoice_reminders WHERE sent_at::date = CURRENT_DATE;` |
+| `compliance-reminders` | Notifications envoyées (logs) | Vérifier logs + emails reçus si applicable |
+| `ago-deadlines` | Deadlines `category = 'ago'` créées | `SELECT count(*) FROM deadlines WHERE category = 'ago' AND created_at::date = CURRENT_DATE;` |
+
+### 10.3 Test manuel d'un cron (sans attendre l'horaire)
+
+Pour valider qu'un job fonctionne **sans attendre 07:00 UTC** :
+
+#### Option A — Invocation directe de la fonction
+Via le tool `supabase--curl_edge_functions` ou depuis le frontend (compte admin) :
+```bash
+curl -X POST 'https://fkkvnjsgiendzuwpimol.supabase.co/functions/v1/invoice-reminders' \
+  -H "Authorization: Bearer <ANON_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"time": "manual-test"}'
+```
+- [ ] Réponse 200
+- [ ] Effet métier observé (voir §10.2 étape 4)
+
+#### Option B — Déclencher le job pg_cron immédiatement
+```sql
+-- Récupérer la commande
+SELECT command FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+
+-- Exécuter manuellement le SELECT net.http_post(...) retourné
+-- (copier-coller le contenu entre $$ ... $$)
+```
+
+### 10.4 Reprogrammer un cron (déploiement d'une nouvelle version)
+
+Si l'URL/anon_key change, ou pour modifier le schedule :
+
+```sql
+-- 1. Supprimer l'ancien job
+SELECT cron.unschedule('invoice-reminders-daily');
+
+-- 2. Recréer (via insert tool — contient anon_key, ne PAS mettre en migration)
+SELECT cron.schedule(
+  'invoice-reminders-daily',
+  '0 7 * * *',
+  $$
+  SELECT net.http_post(
+    url := 'https://fkkvnjsgiendzuwpimol.supabase.co/functions/v1/invoice-reminders',
+    headers := '{"Content-Type": "application/json", "apikey": "<ANON_KEY>"}'::jsonb,
+    body := concat('{"time": "', now(), '"}')::jsonb
+  ) AS request_id;
+  $$
+);
+
+-- 3. Vérifier
+SELECT * FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+```
+
+### 10.5 Désactiver temporairement un cron
+
+Utile pendant une maintenance ou pour stopper une boucle d'erreur :
+```sql
+-- Désactiver sans supprimer
+UPDATE cron.job SET active = false WHERE jobname = 'invoice-reminders-daily';
+
+-- Réactiver
+UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
+```
+
+### 10.6 Troubleshooting
+
+| Symptôme | Cause probable | Action |
+|----------|----------------|--------|
+| `cron.job` vide | Extension `pg_cron` non activée | Activer via Cloud → Database → Extensions |
+| Job présent mais aucun `job_run_details` | Schedule jamais déclenché OU `active = false` | Vérifier `active`, attendre prochain trigger ou tester manuel §10.3 |
+| `status = 'failed'` répété | URL/anon_key invalide, fonction down | Vérifier logs edge + recréer job (§10.4) |
+| HTTP 401 dans les logs | Anon key obsolète après rotation | Recréer job avec nouvelle clé (§10.4) |
+| HTTP 404 | Fonction supprimée ou renommée | Redéployer la fonction OU recréer job avec nouvelle URL |
+| HTTP 500 | Erreur dans la fonction | Lire `supabase--edge_function_logs`, corriger code, redéployer |
+| Job s'exécute mais aucun effet métier | Bug dans la fonction (ex : filtre SQL trop strict) | Ajouter logs `console.log` dans la fonction, redéployer, retester |
+| Double exécution | Deux jobs avec même `command` | `SELECT jobname FROM cron.job WHERE command LIKE '%invoice-reminders%';` puis unschedule le doublon |
+| Décalage horaire suspect | `pg_cron` utilise UTC, pas Europe/Brussels | 07:00 UTC = 08:00 BE hiver / 09:00 BE été — ajuster si besoin métier |
+
+### 10.7 Checklist post-déploiement (cron)
+
+À cocher après tout déploiement impactant les fonctions planifiées :
+
+- [ ] `SELECT count(*) FROM cron.job;` retourne le nombre attendu (3 minimum)
+- [ ] Tous les jobs ont `active = true`
+- [ ] Aucun `job_run_details.status = 'failed'` dans les 7 derniers jours
+- [ ] Logs edge functions : pas de stack trace récent
+- [ ] Test manuel §10.3 OK pour les fonctions modifiées
+- [ ] Effets métier vérifiés (§10.2 étape 4)
+- [ ] Si l'anon key a tourné : tous les jobs recréés avec la nouvelle clé
+- [ ] Document inventaire §10.1 à jour si nouveau job ajouté
+
+## 11. Conformité légale belge
 
 ### Pages obligatoires (publiques)
 - `/terms` — Conditions Générales
@@ -623,7 +775,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 - Impossible de supprimer une facture `sent` ou `paid` (trigger `prevent_delete_sent_invoices`)
 - Conservation 7 ans des documents comptables
 
-## 11. Support et escalation
+## 12. Support et escalation
 
 | Canal | Usage | Temps de réponse cible |
 |-------|-------|------------------------|
@@ -637,7 +789,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 4. Correction selon procédure standard (sections 1–2)
 5. Confirmation au rapporteur par email
 
-## 12. Archivage & gouvernance
+## 13. Archivage & gouvernance
 
 - **Code** : versionné automatiquement par Lovable
 - **Base de données** : backups automatiques + exports mensuels recommandés

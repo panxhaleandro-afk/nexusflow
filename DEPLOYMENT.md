@@ -686,7 +686,7 @@ curl -X POST 'https://fkkvnjsgiendzuwpimol.supabase.co/functions/v1/invoice-remi
 #### Option B — Déclencher le job pg_cron immédiatement
 ```sql
 -- Récupérer la commande
-SELECT command FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+SELECT command FROM cron.job WHERE jobname = 'daily-invoice-reminders';
 
 -- Exécuter manuellement le SELECT net.http_post(...) retourné
 -- (copier-coller le contenu entre $$ ... $$)
@@ -698,11 +698,11 @@ Si l'URL/anon_key change, ou pour modifier le schedule :
 
 ```sql
 -- 1. Supprimer l'ancien job
-SELECT cron.unschedule('invoice-reminders-daily');
+SELECT cron.unschedule('daily-invoice-reminders');
 
 -- 2. Recréer (via insert tool — contient anon_key, ne PAS mettre en migration)
 SELECT cron.schedule(
-  'invoice-reminders-daily',
+  'daily-invoice-reminders',
   '0 7 * * *',
   $$
   SELECT net.http_post(
@@ -714,7 +714,7 @@ SELECT cron.schedule(
 );
 
 -- 3. Vérifier
-SELECT * FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+SELECT * FROM cron.job WHERE jobname = 'daily-invoice-reminders';
 ```
 
 ### 10.5 Désactiver temporairement un cron
@@ -722,10 +722,10 @@ SELECT * FROM cron.job WHERE jobname = 'invoice-reminders-daily';
 Utile pendant une maintenance ou pour stopper une boucle d'erreur :
 ```sql
 -- Désactiver sans supprimer
-UPDATE cron.job SET active = false WHERE jobname = 'invoice-reminders-daily';
+UPDATE cron.job SET active = false WHERE jobname = 'daily-invoice-reminders';
 
 -- Réactiver
-UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
+UPDATE cron.job SET active = true WHERE jobname = 'daily-invoice-reminders';
 ```
 
 ### 10.6 Troubleshooting

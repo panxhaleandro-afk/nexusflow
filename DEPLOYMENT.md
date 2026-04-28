@@ -269,7 +269,147 @@ Ces deux mécanismes sont **indépendants**. Un compte peut avoir l'un, l'autre,
 - Via UI : page `/admin` → changer le rôle de l'utilisateur
 - Via SQL (premier admin uniquement) : `INSERT INTO user_roles (user_id, role) VALUES ('<uuid>', 'admin');`
 
-## 9. Conformité légale belge
+## 9. MFA & accès par abonnement (configuration + tests)
+
+Cette section couvre la configuration et la validation de l'authentification multi-facteurs (MFA/TOTP) et du contrôle d'accès basé sur le plan d'abonnement, y compris l'override email full-access.
+
+### 9.1 MFA (TOTP) — Configuration
+
+NexusFlow utilise le MFA TOTP natif de Lovable Cloud (Auth → Factors).
+
+**Configuration côté Cloud (une seule fois)**
+1. Cloud → Users → Auth Settings → onglet **MFA**
+2. Activer **TOTP factor** (Time-based One-Time Password)
+3. Vérifier que le **Password HIBP Check** est activé (recommandé)
+4. Sauvegarder
+
+**Composants frontend impliqués**
+- `src/components/MfaEnroll.tsx` — enrôlement (QR code + saisie code TOTP)
+- `src/components/MfaChallenge.tsx` — challenge à la connexion
+- `src/pages/SettingsPage.tsx` — section MFA accessible à l'utilisateur
+
+### 9.2 MFA — Test pas-à-pas
+
+**Test enrôlement (compte sans MFA)**
+1. Se connecter avec un compte de test
+2. Aller dans **Settings** → section **Sécurité / MFA**
+3. Cliquer **Activer MFA** → un QR code s'affiche
+4. Scanner avec une app TOTP (Google Authenticator, Authy, 1Password)
+5. Saisir le code à 6 chiffres généré
+6. Vérifier le toast "MFA activé"
+7. ✅ Vérifier en base : `SELECT * FROM auth.mfa_factors WHERE user_id = '<uuid>';` retourne 1 ligne `verified`
+
+**Test challenge (compte avec MFA)**
+1. Se déconnecter
+2. Reconnecter avec email/password
+3. ✅ Vérifier que `MfaChallenge` s'affiche après le mot de passe
+4. Saisir le code TOTP courant → connexion finalisée
+5. ✅ Tenter avec un mauvais code → erreur affichée, pas de session créée
+
+**Test désactivation**
+1. Settings → MFA → **Désactiver**
+2. Confirmer avec mot de passe
+3. ✅ Reconnexion ne demande plus le code TOTP
+
+### 9.3 Plans d'abonnement — Architecture
+
+| Plan | Accès | Trial |
+|------|-------|-------|
+| `freemium` | Modules de base (Clients, Time, Invoices, Settings) | — |
+| `pro` | + Deadlines, Compliance, Expenses, Financial Advisor | 14 jours auto |
+| `enterprise` | Tout (réservé full-access overrides) | — |
+
+**Sources de vérité**
+- Table `subscriptions` (`plan`, `trial_ends_at`)
+- Hook `src/hooks/useSubscription.ts` (calcul plan effectif + override)
+- Composant `src/components/FeatureGate.tsx` (verrou par plan requis)
+- Sidebar `src/components/AppSidebar.tsx` (icône Pro sur items verrouillés)
+
+### 9.4 Configurer un changement de plan utilisateur
+
+**Via UI (utilisateur final)**
+1. `/select-plan` ou Settings → Billing
+2. Sélectionner Pro → trial 14j démarre automatiquement (`trial_ends_at = now() + 14d`)
+3. À l'expiration, retombe en `freemium` (calcul dans `useSubscription`)
+
+**Via SQL (admin/support)**
+```sql
+-- Promouvoir en Pro avec trial
+UPDATE public.subscriptions
+SET plan = 'pro', trial_ends_at = now() + interval '14 days'
+WHERE user_id = '<uuid>';
+
+-- Promouvoir en Enterprise (illimité)
+UPDATE public.subscriptions
+SET plan = 'enterprise', trial_ends_at = NULL
+WHERE user_id = '<uuid>';
+
+-- Rétrograder
+UPDATE public.subscriptions
+SET plan = 'freemium', trial_ends_at = NULL
+WHERE user_id = '<uuid>';
+```
+
+### 9.5 Full-access override par email — Configuration
+
+Mécanisme indépendant de la table `subscriptions` qui force `plan = 'enterprise'` côté client pour des emails listés en dur.
+
+**Localisation** : `src/hooks/useSubscription.ts`
+
+```ts
+const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
+```
+
+**Ajouter un compte full-access**
+1. Éditer `FULL_ACCESS_EMAILS` (ajouter l'email en minuscules)
+2. (Recommandé) Aligner la base : `UPDATE subscriptions SET plan = 'enterprise' WHERE user_id = (SELECT id FROM auth.users WHERE email = '<email>');`
+3. Documenter dans §8 (Comptes spéciaux)
+4. L'utilisateur doit se reconnecter (ou refresh) pour que l'override s'applique
+
+**Retirer un compte full-access**
+1. Retirer l'email de `FULL_ACCESS_EMAILS`
+2. (Optionnel) Repasser le plan en base : `UPDATE subscriptions SET plan = 'freemium' WHERE user_id = ...`
+3. L'utilisateur revient au plan réel de la table `subscriptions` au prochain refresh
+
+> ⚠️ Ne **jamais** vérifier le full-access côté serveur (RLS) avec ce mécanisme — c'est un override UI uniquement. Pour un accès admin réel, utiliser le rôle `admin` (table `user_roles` + `has_role()`).
+
+### 9.6 Tests de l'accès par plan
+
+À exécuter avec **3 comptes de test** (un par plan) :
+
+**Compte freemium**
+- [ ] Sidebar : items `Deadlines`, `Compliance` affichent l'icône `ProBadge` et sont grisés
+- [ ] Clic sur un item verrouillé → `UpgradeModal` s'ouvre
+- [ ] `/deadlines` accédé via URL directe → `FeatureGate` affiche le mur "Fonctionnalité Pro"
+- [ ] Bandeau "Plan Freemium" visible en bas de sidebar
+- [ ] Création d'une dépense (`/expenses`) → bloquée par FeatureGate
+
+**Compte pro (en trial)**
+- [ ] Bandeau "Essai Pro — Xj restants" visible en sidebar
+- [ ] Tous les modules Pro accessibles sans mur
+- [ ] Avancer manuellement `trial_ends_at` à hier → refresh → l'accès Pro est révoqué
+
+**Compte pro (post-trial)**
+- [ ] `trial_ends_at < now()` ET `plan = 'pro'` → comporte comme freemium (vérifier dans `useSubscription` : `effectivePlan = 'freemium'`)
+
+**Compte enterprise / full-access**
+- [ ] Aucun bandeau de trial ni de freemium
+- [ ] Tous les modules accessibles, aucun `ProBadge` sur les items
+- [ ] Si full-access via email override : retirer l'email de `FULL_ACCESS_EMAILS` → refresh → vérifier que l'accès revient au plan réel de la base
+
+### 9.7 Checklist post-déploiement (auth & accès)
+
+À cocher après tout changement touchant `useSubscription`, `FeatureGate`, `AppSidebar` ou les composants MFA :
+
+- [ ] MFA enrollment + challenge testés sur compte de test
+- [ ] Création de compte par défaut → `plan = 'freemium'` (trigger `handle_new_user`)
+- [ ] FeatureGate bloque correctement les 3 plans
+- [ ] Trial Pro de 14j s'initialise correctement
+- [ ] Override `FULL_ACCESS_EMAILS` toujours actif pour `lpanxha@gmail.com`
+- [ ] Aucun module Pro accessible via URL directe pour un compte freemium
+- [ ] Logs auth Cloud sans erreur récurrente
+
+## 10. Conformité légale belge
 
 ### Pages obligatoires (publiques)
 - `/terms` — Conditions Générales
@@ -289,7 +429,7 @@ Ces deux mécanismes sont **indépendants**. Un compte peut avoir l'un, l'autre,
 - Impossible de supprimer une facture `sent` ou `paid` (trigger `prevent_delete_sent_invoices`)
 - Conservation 7 ans des documents comptables
 
-## 10. Support et escalation
+## 11. Support et escalation
 
 | Canal | Usage | Temps de réponse cible |
 |-------|-------|------------------------|
@@ -303,7 +443,7 @@ Ces deux mécanismes sont **indépendants**. Un compte peut avoir l'un, l'autre,
 4. Correction selon procédure standard (sections 1–2)
 5. Confirmation au rapporteur par email
 
-## 11. Archivage & gouvernance
+## 12. Archivage & gouvernance
 
 - **Code** : versionné automatiquement par Lovable
 - **Base de données** : backups automatiques + exports mensuels recommandés

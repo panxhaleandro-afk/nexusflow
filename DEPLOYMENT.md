@@ -775,7 +775,7 @@ UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
 - Impossible de supprimer une facture `sent` ou `paid` (trigger `prevent_delete_sent_invoices`)
 - Conservation 7 ans des documents comptables
 
-## 11. Support et escalation
+## 12. Support et escalation
 
 | Canal | Usage | Temps de réponse cible |
 |-------|-------|------------------------|
@@ -789,7 +789,7 @@ UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
 4. Correction selon procédure standard (sections 1–2)
 5. Confirmation au rapporteur par email
 
-## 12. Archivage & gouvernance
+## 13. Archivage & gouvernance
 
 - **Code** : versionné automatiquement par Lovable
 - **Base de données** : backups automatiques + exports mensuels recommandés

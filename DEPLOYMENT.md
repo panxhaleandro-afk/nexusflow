@@ -1368,3 +1368,225 @@ Le déploiement est cassé.
 ```
 
 > 📌 **Règle d'or** : en cas de doute, **restore**. Une heure de downtime supplémentaire est moins coûteuse qu'une perte de donnée client (factures, KYC, audit log).
+
+---
+
+## Annexe G — Vérification DB post-migration (RLS & policies)
+
+À exécuter **systématiquement** après chaque migration pour confirmer que RLS est actif partout et que les policies attendues existent. Toutes les requêtes sont en lecture seule.
+
+### G.1 Toutes les tables `public` ont RLS activée
+
+```sql
+-- 🛑 Doit retourner 0 ligne
+SELECT schemaname, tablename, rowsecurity
+FROM pg_tables
+WHERE schemaname = 'public'
+  AND rowsecurity = false;
+```
+
+> Si une ligne sort → `ALTER TABLE public.<table> ENABLE ROW LEVEL SECURITY;` via migration immédiate.
+
+### G.2 Toutes les tables ont au moins une policy
+
+```sql
+-- 🛑 Doit retourner 0 ligne (RLS active sans policy = tout bloqué)
+SELECT t.tablename
+FROM pg_tables t
+LEFT JOIN pg_policies p
+  ON p.schemaname = t.schemaname AND p.tablename = t.tablename
+WHERE t.schemaname = 'public'
+  AND t.rowsecurity = true
+  AND p.policyname IS NULL;
+```
+
+### G.3 Inventaire complet des policies par table
+
+```sql
+SELECT tablename, policyname, cmd AS command, roles,
+       qual AS using_expression, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+ORDER BY tablename, cmd;
+```
+
+### G.4 Détection de policies trop permissives
+
+```sql
+-- ⚠️ Lignes suspectes : USING/CHECK = 'true' sans rôle restreint
+SELECT tablename, policyname, cmd, roles, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND (qual = 'true' OR with_check = 'true')
+  AND NOT (
+    -- Exceptions documentées :
+    (tablename = 'app_settings' AND cmd = 'SELECT') OR
+    (tablename = 'contact_messages' AND cmd = 'INSERT')
+  );
+```
+
+### G.5 Tables sensibles — checklist obligatoire
+
+Toutes ces tables **DOIVENT** avoir RLS active + policy `auth.uid() = created_by` (ou équivalent has_role pour admin).
+
+```sql
+SELECT t.tablename, t.rowsecurity,
+       count(p.policyname) AS policy_count
+FROM pg_tables t
+LEFT JOIN pg_policies p ON p.tablename = t.tablename AND p.schemaname = t.schemaname
+WHERE t.schemaname = 'public'
+  AND t.tablename IN (
+    'clients','client_compliance','client_correspondence','client_notes',
+    'invoices','invoice_lines','credit_notes','credit_note_lines',
+    'purchase_orders','purchase_order_lines','suppliers',
+    'kyc_documents','aml_assessments','ubo_records','client_acceptance',
+    'audit_log','gdpr_data_requests','expenses','time_entries',
+    'tasks','deadlines','documents','contact_persons',
+    'subscriptions','user_roles','profiles','company_profiles'
+  )
+GROUP BY t.tablename, t.rowsecurity
+ORDER BY t.tablename;
+-- ✅ Attendu : rowsecurity = true ET policy_count >= 1 pour CHAQUE table
+```
+
+### G.6 Tables append-only (audit/legal hold)
+
+`audit_log`, `invoice_reminders`, `contact_messages` ne doivent **JAMAIS** avoir de policy UPDATE ou DELETE.
+
+```sql
+-- 🛑 Doit retourner 0 ligne
+SELECT tablename, policyname, cmd
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('audit_log','invoice_reminders','contact_messages')
+  AND cmd IN ('UPDATE','DELETE');
+```
+
+### G.7 Aucune colonne `role` hors `user_roles`
+
+```sql
+-- 🛑 Doit retourner 0 ligne (les rôles ne se stockent que dans user_roles)
+SELECT table_schema, table_name, column_name
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND column_name = 'role'
+  AND table_name <> 'user_roles';
+```
+
+### G.8 Triggers critiques présents
+
+```sql
+SELECT event_object_table AS table, trigger_name, event_manipulation, action_timing
+FROM information_schema.triggers
+WHERE trigger_schema = 'public'
+ORDER BY event_object_table;
+-- Vérifier la présence de :
+--  • prevent_delete_sent_invoices sur invoices (BEFORE DELETE)
+--  • on_auth_user_created sur auth.users → handle_new_user (AFTER INSERT)
+--  • update_updated_at_column sur tables avec updated_at
+```
+
+### G.9 Functions SECURITY DEFINER ont `search_path` fixé
+
+```sql
+-- 🛑 Toute function SECURITY DEFINER doit avoir SET search_path
+SELECT n.nspname AS schema, p.proname AS function,
+       pg_get_function_identity_arguments(p.oid) AS args,
+       p.prosecdef AS security_definer,
+       p.proconfig AS config
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.prosecdef = true
+  AND (p.proconfig IS NULL
+       OR NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%'));
+-- Doit retourner 0 ligne
+```
+
+### G.10 Storage buckets — privacité
+
+```sql
+-- 🛑 Buckets contenant des données client doivent rester privés
+SELECT id, name, public
+FROM storage.buckets
+WHERE id IN ('kyc-documents','deadline-documents','client-documents','expense-documents');
+-- Attendu : public = false partout
+-- Seul company-logos peut être public = true
+```
+
+### G.11 Index uniques sur les numéros séquentiels
+
+```sql
+-- Vérifier l'unicité par utilisateur des numéros invoice/credit-note/PO
+SELECT indexrelname AS index_name, idx_scan AS scans
+FROM pg_stat_user_indexes
+WHERE schemaname = 'public'
+  AND relname IN ('invoices','credit_notes','purchase_orders');
+```
+
+### G.12 Cron jobs actifs
+
+```sql
+SELECT jobname, schedule, active, command
+FROM cron.job
+ORDER BY jobname;
+-- Attendu : daily-invoice-reminders, daily-compliance-reminders, ago-deadlines-daily
+-- Tous active = true
+```
+
+### G.13 Script complet — exécution rapide
+
+Pour une vérification "tout-en-un", lancer ce one-shot :
+
+```sql
+DO $$
+DECLARE
+  v_no_rls int;
+  v_no_policy int;
+  v_role_leak int;
+  v_perm int;
+  v_audit_writable int;
+BEGIN
+  SELECT count(*) INTO v_no_rls
+    FROM pg_tables WHERE schemaname='public' AND rowsecurity=false;
+
+  SELECT count(*) INTO v_no_policy
+    FROM pg_tables t LEFT JOIN pg_policies p
+      ON p.schemaname=t.schemaname AND p.tablename=t.tablename
+    WHERE t.schemaname='public' AND t.rowsecurity=true AND p.policyname IS NULL;
+
+  SELECT count(*) INTO v_role_leak
+    FROM information_schema.columns
+    WHERE table_schema='public' AND column_name='role' AND table_name<>'user_roles';
+
+  SELECT count(*) INTO v_perm
+    FROM pg_policies
+    WHERE schemaname='public' AND (qual='true' OR with_check='true')
+      AND NOT (tablename IN ('app_settings','contact_messages'));
+
+  SELECT count(*) INTO v_audit_writable
+    FROM pg_policies
+    WHERE schemaname='public'
+      AND tablename IN ('audit_log','invoice_reminders','contact_messages')
+      AND cmd IN ('UPDATE','DELETE');
+
+  RAISE NOTICE '── DB Verification ──';
+  RAISE NOTICE 'Tables sans RLS         : % (attendu 0)', v_no_rls;
+  RAISE NOTICE 'Tables sans policy      : % (attendu 0)', v_no_policy;
+  RAISE NOTICE 'Colonnes role leak      : % (attendu 0)', v_role_leak;
+  RAISE NOTICE 'Policies trop permissives: % (attendu 0)', v_perm;
+  RAISE NOTICE 'Audit log mutable       : % (attendu 0)', v_audit_writable;
+
+  IF v_no_rls + v_no_policy + v_role_leak + v_perm + v_audit_writable > 0 THEN
+    RAISE EXCEPTION '❌ Verification FAILED — voir messages ci-dessus';
+  ELSE
+    RAISE NOTICE '✅ All checks passed';
+  END IF;
+END $$;
+```
+
+### G.14 Linter automatique
+
+Compléter cette vérification manuelle par le linter Supabase intégré (Lovable Cloud → Database → Linter) qui détecte automatiquement RLS désactivée, functions sans `search_path`, vues `SECURITY DEFINER`, etc.
+
+> 📌 Toute migration **doit** passer §G.13 (exit sans exception) **ET** §G.14 (linter sans warning critique) avant de tagger la release dans `RELEASES.md` (cf. Annexe D.3).

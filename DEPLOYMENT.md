@@ -1162,3 +1162,76 @@ ORDER BY version DESC LIMIT 5;
 ```
 
 > 📌 Le fichier `RELEASES.md` est la **source de vérité unique** en cas d'incident : version courante, version précédente saine, et restore point associé doivent y être lisibles en < 30 secondes.
+
+---
+
+## Annexe E — Preflight automatisé (env vars & secrets)
+
+Script Node natif (zéro dépendance) qui valide l'environnement **avant** toute migration ou déploiement edge function. À intégrer dans la CI ou à exécuter manuellement.
+
+### E.1 Localisation
+
+`scripts/preflight.mjs` — exécuté avec Node 18+ (déjà disponible dans le sandbox Lovable).
+
+### E.2 Lancer le check
+
+```bash
+node scripts/preflight.mjs              # mode humain (couleurs + emoji)
+node scripts/preflight.mjs --json       # sortie machine pour CI / Slack
+node scripts/preflight.mjs --strict     # warnings = échec (exit 3)
+```
+
+Codes de sortie :
+- `0` → ✅ Tout est OK, **migration autorisée**
+- `1` → ❌ Secret/env var requis manquant ou format invalide
+- `2` → 🌐 Backend injoignable ou unhealthy (cf. Annexe B.1)
+- `3` → ⚠️ Warning(s) en mode `--strict`
+
+### E.3 Ce que le script vérifie
+
+| Catégorie | Vérification | Source |
+|-----------|--------------|--------|
+| Frontend env | `VITE_SUPABASE_URL` présent et au format `https://*.supabase.co` | `.env` |
+| Frontend env | `VITE_SUPABASE_PUBLISHABLE_KEY` au format JWT 3-segments | `.env` |
+| Frontend env | `VITE_SUPABASE_PROJECT_ID` (ref) ≥ 20 chars alphanum | `.env` |
+| Runtime | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `SUPABASE_PUBLISHABLE_KEY` | Edge runtime |
+| Runtime | `LOVABLE_API_KEY` (AI Gateway) | Edge runtime |
+| Runtime | `FIRECRAWL_API_KEY` (connecteur BCE/KBO) | Edge runtime |
+| Backend | `GET /auth/v1/health` → 200 | Lovable Cloud |
+| Migrations | `supabase/migrations/*.sql` listés (3 derniers affichés) | repo |
+| Config | `supabase/config.toml` présent et contient `project_id` | repo |
+
+### E.4 Intégration dans le workflow de déploiement
+
+Insérer **avant l'étape 4** du cycle de déploiement (cf. Annexe D.6) :
+
+```
+1. PR mergée → CI verte
+2. Restore point DB
+3. Snapshot Lovable
+3.5 ▶ node scripts/preflight.mjs   ← AJOUT (bloque si exit ≠ 0)
+4. Appliquer migrations
+5. Déployer edge functions
+...
+```
+
+### E.5 Étendre le script
+
+Pour ajouter un nouveau secret requis (ex: `SENDGRID_API_KEY`), éditer la constante `RUNTIME_SECRETS` en haut de `scripts/preflight.mjs` :
+
+```js
+const RUNTIME_SECRETS = [
+  // ...existants
+  { name: "SENDGRID_API_KEY", required: true, managed: false, purpose: "envoi email transactionnel" },
+];
+```
+
+Pour ajouter un nouveau pattern de validation frontend, étendre `FRONTEND_ENV` avec une `pattern` regex.
+
+### E.6 Source de vérité
+
+Toute liste de secrets ajoutée à l'app **DOIT** être reflétée dans :
+1. `scripts/preflight.mjs` (validation automatique)
+2. §2.2 (Required env vars) de ce DEPLOYMENT.md (documentation humaine)
+
+Sans cette double mise à jour, un secret manquant en prod ne sera détecté qu'**après** déploiement.

@@ -305,7 +305,7 @@ SET status = 'completed',
 WHERE id = $1;
 ```
 5. Logger l'opération dans `audit_log` (voir §6.5)
-6. Notifier le client par email (template `gdpr-completion`)
+6. Notifier le client par email (composer manuel via `EmailComposer` — aucun template `gdpr-completion` n'est seedé à ce jour)
 
 ### 6.3 Suppression d'un compte utilisateur (collaborateur)
 
@@ -576,7 +576,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 - [ ] Clic sur un item verrouillé → `UpgradeModal` s'ouvre
 - [ ] `/deadlines` accédé via URL directe → `FeatureGate` affiche le mur "Fonctionnalité Pro"
 - [ ] Bandeau "Plan Freemium" visible en bas de sidebar
-- [ ] Création d'une dépense (`/expenses`) → bloquée par FeatureGate
+- [ ] Onglet **Dépenses** dans `/invoices` (composant `ExpensesTab`) → bloqué par FeatureGate
 
 **Compte pro (en trial)**
 - [ ] Bandeau "Essai Pro — Xj restants" visible en sidebar

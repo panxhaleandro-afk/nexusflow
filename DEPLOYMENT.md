@@ -305,7 +305,7 @@ SET status = 'completed',
 WHERE id = $1;
 ```
 5. Logger l'opération dans `audit_log` (voir §6.5)
-6. Notifier le client par email (template `gdpr-completion`)
+6. Notifier le client par email (composer manuel via `EmailComposer` — aucun template `gdpr-completion` n'est seedé à ce jour)
 
 ### 6.3 Suppression d'un compte utilisateur (collaborateur)
 
@@ -576,7 +576,7 @@ const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
 - [ ] Clic sur un item verrouillé → `UpgradeModal` s'ouvre
 - [ ] `/deadlines` accédé via URL directe → `FeatureGate` affiche le mur "Fonctionnalité Pro"
 - [ ] Bandeau "Plan Freemium" visible en bas de sidebar
-- [ ] Création d'une dépense (`/expenses`) → bloquée par FeatureGate
+- [ ] Onglet **Dépenses** dans `/invoices` (composant `ExpensesTab`) → bloqué par FeatureGate
 
 **Compte pro (en trial)**
 - [ ] Bandeau "Essai Pro — Xj restants" visible en sidebar
@@ -611,11 +611,11 @@ Procédure obligatoire après tout déploiement touchant : une edge function pla
 
 NexusFlow s'appuie sur les jobs suivants (`pg_cron` + `pg_net`) :
 
-| jobname (convention) | Fonction edge | Schedule | Rôle métier |
-|----------------------|---------------|----------|-------------|
-| `invoice-reminders-daily` | `invoice-reminders` | `0 7 * * *` (07:00 UTC) | Relances factures niveau 1 + mise en demeure |
-| `compliance-reminders-daily` | `compliance-reminders` | `0 7 * * *` | Alertes KYC/UBO/AML expirants |
-| `ago-deadlines-yearly` | `ago-deadlines` | `0 2 1 1 *` (1er jan 02:00) | Génération AGO annuelle |
+| jobname réel | Fonction edge | Schedule | Rôle métier |
+|--------------|---------------|----------|-------------|
+| `daily-invoice-reminders` | `invoice-reminders` | `0 7 * * *` (07:00 UTC) | Relances factures niveau 1 + mise en demeure |
+| `daily-compliance-reminders` | `compliance-reminders` | `0 7 * * *` | Alertes KYC/UBO/AML expirants |
+| `ago-deadlines-daily` | `ago-deadlines` | `0 6 * * *` (06:00 UTC) | Génération AGO (vérifie quotidiennement, agit selon `ago_month`) |
 
 > ⚠️ Les cron jobs sont créés via le **insert tool** (pas via migrations) car ils contiennent l'URL projet et l'anon key — ils ne doivent pas être propagés sur les remix.
 
@@ -686,7 +686,7 @@ curl -X POST 'https://fkkvnjsgiendzuwpimol.supabase.co/functions/v1/invoice-remi
 #### Option B — Déclencher le job pg_cron immédiatement
 ```sql
 -- Récupérer la commande
-SELECT command FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+SELECT command FROM cron.job WHERE jobname = 'daily-invoice-reminders';
 
 -- Exécuter manuellement le SELECT net.http_post(...) retourné
 -- (copier-coller le contenu entre $$ ... $$)
@@ -698,11 +698,11 @@ Si l'URL/anon_key change, ou pour modifier le schedule :
 
 ```sql
 -- 1. Supprimer l'ancien job
-SELECT cron.unschedule('invoice-reminders-daily');
+SELECT cron.unschedule('daily-invoice-reminders');
 
 -- 2. Recréer (via insert tool — contient anon_key, ne PAS mettre en migration)
 SELECT cron.schedule(
-  'invoice-reminders-daily',
+  'daily-invoice-reminders',
   '0 7 * * *',
   $$
   SELECT net.http_post(
@@ -714,7 +714,7 @@ SELECT cron.schedule(
 );
 
 -- 3. Vérifier
-SELECT * FROM cron.job WHERE jobname = 'invoice-reminders-daily';
+SELECT * FROM cron.job WHERE jobname = 'daily-invoice-reminders';
 ```
 
 ### 10.5 Désactiver temporairement un cron
@@ -722,10 +722,10 @@ SELECT * FROM cron.job WHERE jobname = 'invoice-reminders-daily';
 Utile pendant une maintenance ou pour stopper une boucle d'erreur :
 ```sql
 -- Désactiver sans supprimer
-UPDATE cron.job SET active = false WHERE jobname = 'invoice-reminders-daily';
+UPDATE cron.job SET active = false WHERE jobname = 'daily-invoice-reminders';
 
 -- Réactiver
-UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
+UPDATE cron.job SET active = true WHERE jobname = 'daily-invoice-reminders';
 ```
 
 ### 10.6 Troubleshooting
@@ -801,3 +801,65 @@ UPDATE cron.job SET active = true WHERE jobname = 'invoice-reminders-daily';
 |------|---------|-------|
 | 2026-03-11 | v1.0 | Lancement initial — Clients, Deadlines, Invoices, Time Tracking |
 | 2026-04-28 | v1.1 | Ajout : Purchase Orders (refonte achat), Suppliers, Credit Notes, MFA, Compliance étendue (AML/UBO/KYC/GDPR), Subscriptions Freemium/Pro/Enterprise, Email AI, Financial Advisor, Setup Wizard, edge functions cron (`invoice-reminders`, `compliance-reminders`, `ago-deadlines`), comptes full-access, mode maintenance UI |
+| 2026-04-28 | v1.2 | Audit de cohérence doc ↔ code (voir Annexe A). Corrections : noms réels des cron jobs, suppression référence `/expenses` (route inexistante), clarification absence du template `gdpr-completion` |
+
+---
+
+## Annexe A — Rapport de vérification doc ↔ codebase
+
+> Audit réalisé le 2026-04-28 contre l'état réel du repo et de la base Lovable Cloud.
+
+### Méthode
+Inventaire croisé entre `DEPLOYMENT.md` et :
+- `supabase/functions/`, `supabase/config.toml`
+- `src/hooks/`, `src/components/`, `src/pages/`
+- Routes dans `src/App.tsx`
+- Table `cron.job` (Lovable Cloud)
+- Hook `useSubscription.ts` (override email)
+
+### A.1 Éléments vérifiés conformes ✅
+
+| Élément doc | Réalité codebase | Statut |
+|-------------|------------------|--------|
+| 8 edge functions listées | `ago-deadlines`, `bce-lookup`, `compliance-reminders`, `extract-client-info`, `financial-advisor`, `invoice-reminders`, `parse-vat-pdf`, `translate-email` | ✅ |
+| `verify_jwt = false` configuré | 7/8 fonctions dans `config.toml` (manque `ago-deadlines` — défaut false acceptable) | ✅ |
+| `FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"]` | Présent ligne 18 de `useSubscription.ts` | ✅ |
+| Plans `freemium / pro / enterprise` | Type `SubscriptionPlan` en ligne 6 | ✅ |
+| Composants MFA (`MfaEnroll`, `MfaChallenge`) | Présents, `MfaEnroll` monté dans `SettingsPage` ligne 132 | ✅ |
+| Pages publiques `/terms /privacy /cookies /contact /status` | Toutes présentes dans `src/pages/` et routées | ✅ |
+| Hooks compliance/audit/gdpr | `useAuditLog`, `useAuditedMutation`, `useComplianceReminders`, `useGdprRequests` | ✅ |
+| Composants `FeatureGate`, `UpgradeModal`, `CookieConsent`, `MaintenanceBanner` | Tous présents | ✅ |
+| Page `/admin` derrière `AdminRoute` | Confirmé `src/App.tsx` ligne 71 | ✅ |
+| Page `/select-plan`, `/onboarding` | Confirmées (lignes 60-61) | ✅ |
+| Cron jobs actifs | 3 jobs (`active = true`) en base | ✅ |
+
+### A.2 Discrepancies corrigées dans cette révision
+
+| # | Doc (avant) | Réalité | Correction appliquée |
+|---|-------------|---------|----------------------|
+| 1 | jobname `invoice-reminders-daily` | `daily-invoice-reminders` | §10 mis à jour partout |
+| 2 | jobname `compliance-reminders-daily` | `daily-compliance-reminders` | §10 mis à jour |
+| 3 | jobname `ago-deadlines-yearly` (`0 2 1 1 *`) | `ago-deadlines-daily` (`0 6 * * *`) | Schedule + nom corrigés |
+| 4 | Route `/expenses` mentionnée | N'existe pas (`ExpensesTab` est un onglet dans `/invoices`) | §9.6 reformulé |
+| 5 | Template email `gdpr-completion` | Non seedé en base | §6.2 clarifie : composer manuel via `EmailComposer` |
+
+### A.3 Points d'attention non bloquants
+
+| Point | Recommandation |
+|-------|----------------|
+| `ago-deadlines` absent de `supabase/config.toml` | Optionnel — ajouter `[functions.ago-deadlines]` + `verify_jwt = false` pour cohérence |
+| Page `/admin` n'expose pas l'`audit_log` en UI | OK pour MVP — la doc §6.5 propose déjà la requête SQL alternative |
+| Aucun template email seedé pour les notifications RGPD | Créer 3 templates système (`gdpr-access-completed`, `gdpr-erasure-completed`, `gdpr-rejected`) lors d'une prochaine itération |
+| `FULL_ACCESS_EMAILS` est un array de 1 seul email | OK — tout ajout futur suit la procédure §9.5 |
+
+### A.4 Procédure de re-vérification
+
+À ré-exécuter trimestriellement ou après tout changement structurel majeur :
+
+1. `ls supabase/functions/` → comparer avec §5 et §10.1
+2. `grep "FULL_ACCESS_EMAILS" src/hooks/useSubscription.ts` → confirmer §8 et §9.5
+3. `grep -E "<Route\s+path" src/App.tsx` → confirmer §9.6 et tous les chemins cités
+4. `SELECT jobname, schedule, active FROM cron.job;` → confirmer §10.1
+5. `cat supabase/config.toml` → confirmer settings edge functions
+6. Mettre à jour cette annexe avec la date d'audit et corriger les écarts
+

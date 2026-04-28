@@ -212,24 +212,218 @@ Le bandeau jaune (`MaintenanceBanner`) s'affiche automatiquement sur toutes les 
 - [ ] Quotas Lovable AI Gateway et Firecrawl non saturés
 - [ ] Pas de `gdpr_data_requests` en `pending` depuis > 25 jours
 
-## 6. Procédure RGPD
+## 6. Procédures RGPD & AML
 
-Délai légal de réponse : **30 jours**.
+NexusFlow traite des données personnelles (clients, contacts, UBO) et des données de conformité financière (KYC, AML, PEP). Cette section couvre les obligations RGPD (Règlement UE 2016/679) et anti-blanchiment (loi belge du 18 sept. 2017 transposant la 4e/5e directive AML).
 
-### Traitement d'une `gdpr_data_request`
-1. Identifier la demande dans `gdpr_data_requests` (status = `pending`)
-2. Selon `request_type` :
-   - **`access`** : exporter toutes les données du client (clients, deadlines, invoices, documents, kyc, ubo, aml, correspondence)
-   - **`rectification`** : appliquer les corrections demandées
-   - **`erasure`** : supprimer client + données associées (cascade) après vérification d'absence d'obligation légale de conservation
-   - **`portability`** : export JSON/CSV transmissible
-3. Mettre à jour `status = 'completed'`, renseigner `completion_date` et `notes`
-4. Notifier le client par email (template `gdpr-completion`)
+> **Délai légal de réponse RGPD : 30 jours** (art. 12.3 RGPD).
+> **Conservation AML : 10 ans** après fin de la relation d'affaires (art. 60 loi AML BE).
+> **Conservation comptable : 7 ans** (Code des impôts BE).
 
-### Suppression d'un compte utilisateur
-1. Vérifier l'absence de factures non clôturées (statut `sent`/`paid`)
-2. Exporter les données pour archivage légal (factures = 7 ans)
-3. Supprimer via Auth Admin (le `handle_new_user` trigger inverse via cascade RLS)
+### 6.1 Politique de rétention des données
+
+| Catégorie | Tables / buckets | Durée | Base légale |
+|-----------|------------------|-------|-------------|
+| Données client actif | `clients`, `contact_persons` | Durée de la relation + 10 ans | AML art. 60 |
+| Documents KYC | `kyc_documents`, bucket `kyc-documents` | 10 ans après fin relation | AML art. 60 |
+| Évaluations AML | `aml_assessments`, `client_acceptance` | 10 ans | AML art. 60 |
+| UBO | `ubo_records` | 10 ans | AML art. 74 |
+| Factures & lignes | `invoices`, `invoice_lines`, `credit_notes` | 7 ans | Art. 315 CIR |
+| Bons de commande | `purchase_orders`, `purchase_order_lines` | 7 ans | Art. 315 CIR |
+| Documents comptables | `documents`, bucket `client-documents`, `expense-documents`, `deadline-documents` | 7 ans | Art. 315 CIR |
+| Relances paiement | `invoice_reminders` | 7 ans | Preuve mise en demeure |
+| Correspondance | `client_correspondence` | 5 ans | Preuve communication |
+| Notes internes | `client_notes` | Suppression libre sur demande | Pas d'obligation légale |
+| Logs d'audit | `audit_log` | 5 ans | Traçabilité interne |
+| Demandes RGPD | `gdpr_data_requests` | 5 ans (preuve traitement) | RGPD art. 5.2 |
+| Profils utilisateurs | `profiles`, `auth.users` | Jusqu'à demande de suppression | RGPD art. 17 |
+| Messages contact | `contact_messages` | 1 an puis purge | Aucune (à purger) |
+
+**Champs liés** : `client_compliance.retention_expiry_date` et `client_compliance.next_review_date` permettent de planifier les revues annuelles.
+
+### 6.2 Traitement d'une demande RGPD (`gdpr_data_requests`)
+
+**Workflow** : `pending` → `in_progress` → `completed` (ou `rejected` avec motif).
+
+1. Identifier la demande : `SELECT * FROM gdpr_data_requests WHERE status = 'pending' ORDER BY request_date;`
+2. Vérifier l'identité du demandeur (KYC à recroiser)
+3. Selon `request_type` :
+
+#### a) `access` — Droit d'accès (art. 15)
+Exporter au format JSON toutes les données rattachées au `client_id` :
+```sql
+-- Exemple d'agrégat (à packager en script ou edge function dédiée)
+SELECT
+  (SELECT row_to_json(c) FROM clients c WHERE c.id = $1) AS client,
+  (SELECT json_agg(cp) FROM contact_persons cp WHERE cp.client_id = $1) AS contacts,
+  (SELECT json_agg(i) FROM invoices i WHERE i.client_id = $1) AS invoices,
+  (SELECT json_agg(d) FROM deadlines d WHERE d.client_id = $1) AS deadlines,
+  (SELECT json_agg(k) FROM kyc_documents k WHERE k.client_id = $1) AS kyc,
+  (SELECT json_agg(u) FROM ubo_records u WHERE u.client_id = $1) AS ubo,
+  (SELECT json_agg(a) FROM aml_assessments a WHERE a.client_id = $1) AS aml,
+  (SELECT json_agg(cc) FROM client_correspondence cc WHERE cc.client_id = $1) AS correspondence;
+```
+- Joindre les fichiers des buckets (`kyc-documents`, `client-documents`)
+- Transmettre via canal sécurisé (email chiffré ou lien temporaire)
+
+#### b) `rectification` — Droit de rectification (art. 16)
+- Appliquer les corrections aux champs concernés
+- Tracer dans `audit_log` (action = `rectification`, details = champs modifiés)
+
+#### c) `erasure` — Droit à l'effacement (art. 17)
+⚠️ **Refus possible si obligation légale de conservation** (AML 10 ans, comptable 7 ans).
+1. Vérifier qu'il n'existe pas d'obligation prévalente :
+```sql
+SELECT count(*) FROM invoices WHERE client_id = $1 AND issue_date > now() - interval '7 years';
+SELECT count(*) FROM kyc_documents WHERE client_id = $1 AND upload_date > now() - interval '10 years';
+```
+2. Si conservation requise → réponse motivée, status = `rejected`, notes documentées
+3. Sinon → suppression cascade :
+```sql
+-- Données supprimables (le reste est cascade RLS via created_by)
+DELETE FROM client_notes WHERE client_id = $1;
+DELETE FROM client_correspondence WHERE client_id = $1;
+DELETE FROM contact_persons WHERE client_id = $1;
+DELETE FROM clients WHERE id = $1; -- cascade sur tags, etc.
+```
+4. Purger les fichiers des buckets associés
+
+#### d) `portability` — Droit à la portabilité (art. 20)
+- Export structuré (JSON ou CSV) lisible par machine
+- Limité aux données fournies par la personne (pas les analyses dérivées)
+
+#### e) `objection` — Droit d'opposition (art. 21)
+- Cesser le traitement à des fins prospectives
+- Mettre `client_compliance.gdpr_consent = false`
+
+4. **Clôture** :
+```sql
+UPDATE gdpr_data_requests
+SET status = 'completed',
+    completion_date = CURRENT_DATE,
+    notes = 'Demande traitée — export envoyé à <email> le <date>'
+WHERE id = $1;
+```
+5. Logger l'opération dans `audit_log` (voir §6.5)
+6. Notifier le client par email (template `gdpr-completion`)
+
+### 6.3 Suppression d'un compte utilisateur (collaborateur)
+
+1. Vérifier l'absence de factures `sent`/`paid` non transférées
+2. Exporter les données pour archivage légal (7 ans)
+3. Réassigner les éléments critiques à un autre utilisateur si besoin (UPDATE `created_by`)
+4. Supprimer via Auth Admin → cascade RLS sur les tables `created_by`
+5. Conserver `audit_log` (log non supprimable, retention 5 ans)
+
+### 6.4 Procédures AML (anti-blanchiment)
+
+#### Identification & vérification (CDD)
+À effectuer **avant** d'entrer en relation d'affaires :
+1. Créer le client → page `/clients/new`
+2. Remplir `client_compliance.kyc_status` = `in_progress`
+3. Uploader pièces d'identité dans `kyc_documents` (bucket `kyc-documents`)
+4. Renseigner les UBO (`ubo_records`) avec `ownership_percentage` ≥ 25%
+5. Réaliser une `aml_assessment` (PEP, pays à risque, structure complexe, cash intensif)
+6. Décision d'acceptation dans `client_acceptance` (`accepted`/`rejected` + motif)
+7. Marquer `kyc_status = 'verified'` + `kyc_verified_date`
+
+#### Surveillance continue
+- Revue annuelle : `client_compliance.next_review_date` ≤ aujourd'hui
+- Edge function `compliance-reminders` (cron quotidien) génère les alertes
+- Vérifier les changements UBO et le statut PEP au moins 1×/an
+
+#### Risque élevé — Mesures renforcées (EDD)
+Si `aml_assessments.overall_risk = 'high'` :
+- Approbation senior obligatoire (note dans `client_acceptance.conditions`)
+- Source des fonds documentée (`source_of_funds`)
+- Surveillance accrue des transactions
+- Revue tous les 6 mois (et non annuelle)
+
+#### Déclaration de soupçon (CTIF/CFI)
+Hors scope applicatif : à effectuer manuellement via le portail CTIF si soupçon avéré. Tracer dans `client_notes` (sans détail du contenu de la déclaration — interdit par la loi).
+
+### 6.5 Audit logging
+
+La table `audit_log` est **append-only** (RLS interdit UPDATE/DELETE).
+
+**Champs** : `user_id`, `action`, `table_name`, `record_id`, `details` (jsonb), `created_at`.
+
+**Actions à logger systématiquement** :
+- `gdpr_request_processed` (avec request_type + client_id)
+- `client_data_exported`
+- `client_data_erased`
+- `kyc_verified`, `kyc_rejected`
+- `aml_assessment_high_risk`
+- `subscription_plan_changed`
+- `role_assigned`, `role_revoked`
+- `mfa_enrolled`, `mfa_removed`
+- `invoice_sent`, `invoice_voided`
+- `maintenance_mode_toggled`
+
+**Pattern d'insertion** (côté client via hook `useAuditedMutation` ou directement) :
+```ts
+await supabase.from('audit_log').insert({
+  user_id: user.id,
+  action: 'gdpr_request_processed',
+  table_name: 'gdpr_data_requests',
+  record_id: requestId,
+  details: { request_type: 'erasure', client_id: clientId },
+});
+```
+
+**Consultation** : page `/admin` (à exposer si pas déjà fait) ou requête directe :
+```sql
+SELECT created_at, action, table_name, details
+FROM audit_log
+WHERE user_id = $1
+ORDER BY created_at DESC LIMIT 100;
+```
+
+### 6.6 Vérification de conformité après déploiement
+
+Checklist à dérouler après tout déploiement touchant : `clients`, `kyc_documents`, `ubo_records`, `aml_assessments`, `client_compliance`, `gdpr_data_requests`, `audit_log`, ou les pages `/privacy`, `/cookies`, `/terms`.
+
+#### RLS & accès
+- [ ] `aml_assessments`, `kyc_documents`, `ubo_records`, `client_compliance`, `gdpr_data_requests` : RLS activée, policy `auth.uid() = created_by`
+- [ ] `audit_log` : INSERT autorisé, UPDATE/DELETE bloqués (vérifier qu'aucune nouvelle policy n'a été ajoutée par erreur)
+- [ ] `contact_messages` : SELECT réservé aux admins (`has_role(auth.uid(), 'admin')`)
+- [ ] Buckets `kyc-documents`, `client-documents`, `expense-documents`, `deadline-documents` : non publics
+- [ ] Lancer `security--run_security_scan` → 0 finding critique
+
+#### Frontend & UX
+- [ ] Bandeau cookie consent **opt-in** s'affiche au 1er visit (vérifier en navigation privée)
+- [ ] Pages `/privacy`, `/cookies`, `/terms` accessibles et à jour (date de dernière révision visible)
+- [ ] Case TOS **obligatoire** à l'inscription (signup bloqué sans coche)
+- [ ] Lien "Mes droits RGPD" visible dans Settings → permet de soumettre une demande
+- [ ] Onglet `ComplianceTab` du client affiche : KYC status, UBO, AML risk, dates de revue
+
+#### Données & cron
+- [ ] `compliance-reminders` cron actif : `SELECT * FROM cron.job WHERE jobname LIKE '%compliance%';`
+- [ ] Aucune `gdpr_data_requests` `pending` depuis > 25 jours :
+```sql
+SELECT id, request_date, request_type, client_id
+FROM gdpr_data_requests
+WHERE status = 'pending'
+  AND request_date < CURRENT_DATE - interval '25 days';
+```
+- [ ] Aucun client avec `kyc_status = 'in_progress'` depuis > 30 jours
+- [ ] Aucun `aml_assessments` `overall_risk = 'high'` sans `client_acceptance.conditions` documentées
+- [ ] `client_compliance.next_review_date` renseigné pour tous les clients actifs avec relation > 1 an
+
+#### Audit log
+- [ ] Insertion dans `audit_log` testée pour au moins une action sensible (ex : suppression client)
+- [ ] Vérifier qu'aucune action critique récente n'est absente du log :
+```sql
+SELECT action, count(*) FROM audit_log
+WHERE created_at > now() - interval '7 days'
+GROUP BY action ORDER BY count DESC;
+```
+
+#### Conservation
+- [ ] Job de purge `contact_messages > 1 an` exécuté ou planifié
+- [ ] Aucun document supprimé prématurément (vérifier `kyc_documents` les plus anciens)
+
+
 
 ## 7. Backups & restauration
 

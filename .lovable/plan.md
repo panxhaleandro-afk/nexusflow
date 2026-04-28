@@ -1,50 +1,105 @@
+# Mise à jour des procédures (DEPLOYMENT.md)
 
+## Constat
 
-L'utilisateur demande à ce que son compte `lpanxha@gmail.com` ait toujours un accès complet (full access) à toutes les fonctionnalités, sans restriction liée au plan d'abonnement (Freemium/Pro/Enterprise).
+Le seul document de procédures est `DEPLOYMENT.md`. Il date de la v1.0 (mars 2026) et ne reflète plus l'état actuel du projet. De nombreux modules, edge functions et procédures opérationnelles ont été ajoutés depuis et n'y figurent pas.
 
-## Analyse
+## Écarts identifiés
 
-Actuellement, l'accès aux fonctionnalités est contrôlé par `useSubscription` qui lit la table `subscriptions`. Le plan détermine ce qui est verrouillé via `FeatureGate`, `AppSidebar` (icône Pro), etc.
+### Modules absents de la checklist
+- Purchase Orders (refonte récente — sémantique achat, fournisseurs)
+- Suppliers (nouveau hook, possibilité d'utiliser clients comme fournisseurs)
+- Credit Notes (CN-YYYY-NNN)
+- Invoices (numérotation YYYY-NNN, lock send/paid, e-invoice UBL, Peppol)
+- Compliance (AML, UBO, KYC, GDPR requests, Audit log)
+- MFA (enroll + challenge)
+- Subscriptions (Freemium / Pro / Enterprise, trials, comptes full-access)
+- Email system (templates, AI translation, transactional)
+- Financial Advisor & Dashboard insights
+- Setup Wizard / Onboarding
+- BCE/KBO lookup, Intervat export, Fiscal portals
 
-Pour donner un accès permanent à `lpanxha@gmail.com`, deux approches possibles :
+### Edge functions et cron à monitorer (absents)
+- `invoice-reminders` (cron quotidien 07:00)
+- `compliance-reminders`
+- `ago-deadlines` (génération AGO via pg_cron)
+- `bce-lookup`, `extract-client-info`, `financial-advisor`, `translate-email`, `parse-vat-pdf`
 
-1. **Mettre à jour la souscription en base** : passer son plan à `enterprise` directement via une migration SQL ciblée par user_id.
-2. **Bypass au niveau du hook `useSubscription`** : détecter l'email et forcer `plan = 'enterprise'`, `isPro = true`.
+### Procédures manquantes
+- Backups DB : pas de procédure de restauration documentée
+- RGPD : pas de procédure pour traiter les `gdpr_requests` (export/suppression dans le délai légal)
+- Comptes full-access (override email dans `useSubscription`) — non documenté
+- Gestion des secrets (LOVABLE_API_KEY, FIRECRAWL_API_KEY, SUPABASE_*)
+- Storage buckets (kyc-documents, deadline-documents, client-documents, expense-documents, company-logos) — politique de rétention
+- Procédure de pause/resume Lovable Cloud (états `INACTIVE`, `COMING_UP`)
+- Conformité légale belge : TOS, cookie consent, mentions légales — vérifications avant publication
+- Tests : `vitest` configuré mais non mentionné dans la checklist
 
-L'approche **#1 (DB)** est plus propre et plus sûre (pas de hardcode email côté client, pas de contournement visible). L'approche **#2** garantit que même si la souscription change, le compte reste débloqué.
+### Incohérences mineures
+- `README.md` contient encore le placeholder `REPLACE_WITH_PROJECT_ID` (à remplacer par l'ID Lovable réel) — optionnel
+- L'historique des versions s'arrête à v1.0 (mars 2026) alors que beaucoup de travail a été fait depuis
 
-Je propose de combiner :
-- Mise à jour SQL immédiate du plan à `enterprise` pour ce compte.
-- Petit garde-fou dans `useSubscription` : si l'email correspond à `lpanxha@gmail.com`, retourner toujours `plan = 'enterprise'`, `isPro = true`, `isFreemium = false`. Cela protège contre tout retour accidentel à freemium.
+## Plan d'action
 
-## Plan d'implémentation
+### 1. Réécrire `DEPLOYMENT.md`
 
-### 1. Migration SQL
-Mettre à jour la souscription du compte cible :
-```sql
-UPDATE public.subscriptions
-SET plan = 'enterprise', trial_ends_at = NULL
-WHERE user_id = (SELECT id FROM auth.users WHERE email = 'lpanxha@gmail.com');
-```
+Sections mises à jour :
 
-### 2. Modifier `src/hooks/useSubscription.ts`
-Ajouter un override email-based :
-- Importer `useAuth` pour récupérer l'email courant.
-- Si `user.email === 'lpanxha@gmail.com'`, retourner systématiquement :
-  - `plan: 'enterprise'`
-  - `isPro: true`
-  - `isFreemium: false`
-  - `isTrialing: false`
+1. **Checklist pré-déploiement** — étendue pour couvrir :
+   - Lint TypeScript / build sans erreur
+   - Tests vitest verts
+   - Toutes les nouvelles tables ont des policies RLS
+   - Edge functions modifiées testées (logs sans erreur)
+   - Cron jobs (`pg_cron`) toujours actifs après migration
+   - Numérotations séquentielles (invoices, credit notes, PO) testées
+   - Mentions légales / cookie consent affichés sur les pages publiques
 
-Aucun autre fichier ne doit être touché — `FeatureGate`, `AppSidebar`, `SettingsPage` consomment tous `useSubscription` et hériteront automatiquement de l'accès complet.
+2. **Déploiement** — ajout :
+   - Vérification du statut Cloud (`ACTIVE_HEALTHY`) avant publish
+   - Smoke-test d'un parcours achat (création BC) et facturation (facture + PDF)
 
-## Résumé
+3. **Rollback** — précisions :
+   - Les migrations SQL ne sont pas annulées par un Restore code (prévoir migration inverse si nécessaire)
+   - Vérifier que les cron jobs sont toujours présents après rollback
 
-| Élément | Action |
-|---------|--------|
-| `subscriptions` (DB) | UPDATE plan='enterprise' pour lpanxha@gmail.com |
-| `useSubscription.ts` | Override : email cible → toujours enterprise/Pro |
-| Autres fichiers | Aucun changement nécessaire |
+4. **Maintenance** — inchangé (déjà à jour, table `app_settings`)
 
-Le compte `lpanxha@gmail.com` aura accès à 100% des fonctionnalités (Deadlines, Time Tracking, Compliance, etc.) de manière permanente.
+5. **Monitoring** — étendu :
+   - Liste des edge functions critiques à surveiller (logs)
+   - Cron jobs à vérifier hebdomadairement (`invoice-reminders`, `compliance-reminders`, `ago-deadlines`)
+   - Page `/status` + page `/admin` (toggle maintenance, gestion utilisateurs)
 
+6. **Nouvelle section : Procédure RGPD**
+   - Traitement des `gdpr_requests` (export, suppression) dans les 30 jours
+   - Suppression d'un compte utilisateur (cascade clients/factures)
+   - Export des données d'un utilisateur
+
+7. **Nouvelle section : Backups & restauration**
+   - Backups automatiques Lovable Cloud (fréquence, rétention)
+   - Procédure de restauration via support Lovable
+   - Recommandation export manuel mensuel des tables critiques (invoices, clients)
+
+8. **Nouvelle section : Comptes spéciaux**
+   - Liste des emails avec full-access (`FULL_ACCESS_EMAILS` dans `useSubscription.ts`)
+   - Procédure pour ajouter/retirer un compte full-access
+   - Distinction rôle `admin` (table `user_roles`) vs full-access (override plan)
+
+9. **Nouvelle section : Conformité légale belge**
+   - Pages obligatoires : `/terms`, `/privacy`, `/cookies`, `/contact`
+   - Cookie consent opt-in (CookieConsent component)
+   - Acceptation TOS obligatoire à l'inscription
+   - Mention NexusFlow + numéro BCE sur factures
+
+10. **Historique des versions** — ajout d'une entrée v1.1 (avril 2026) listant les modules ajoutés
+
+### 2. Mettre à jour `README.md` (optionnel)
+
+- Remplacer `REPLACE_WITH_PROJECT_ID` par l'ID réel du projet Lovable
+- Ajouter une note pointant vers `DEPLOYMENT.md` pour les procédures opérationnelles
+
+## Livrables
+
+- `DEPLOYMENT.md` réécrit (≈ 200 lignes, structure ci-dessus)
+- `README.md` corrigé (placeholder + lien vers DEPLOYMENT)
+
+Aucun changement de code ni de base de données — uniquement de la documentation.

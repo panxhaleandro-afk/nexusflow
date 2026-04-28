@@ -1235,3 +1235,136 @@ Toute liste de secrets ajoutée à l'app **DOIT** être reflétée dans :
 2. §2.2 (Required env vars) de ce DEPLOYMENT.md (documentation humaine)
 
 Sans cette double mise à jour, un secret manquant en prod ne sera détecté qu'**après** déploiement.
+
+---
+
+## Annexe F — Règles : migrations inverses (down) vs restore-from-backup
+
+Cette annexe définit **sans ambiguïté** quand un rollback peut se faire via un script SQL inverse (réversible) et quand un restore depuis backup est la **seule** option sûre.
+
+### F.1 Principe directeur
+
+> Une migration est **réversible** si et seulement si l'inverse peut être joué **sans perte de donnée utilisateur ni inconsistance référentielle**, idempotent, et testable en staging.
+
+Si l'une de ces 3 conditions échoue → **restore obligatoire**.
+
+### F.2 Matrice de décision
+
+| Type de changement | Réversible via SQL inverse ? | Décision |
+|---------------------|------------------------------|----------|
+| `CREATE TABLE` (nouvelle, vide ou peu remplie) | ✅ Oui — `DROP TABLE` | **Down script** |
+| `ADD COLUMN` nullable, sans default backfillé | ✅ Oui — `DROP COLUMN` | **Down script** |
+| `ADD COLUMN NOT NULL` avec backfill | ⚠️ Partiel — perd la donnée backfillée | **Down script** acceptable si backfill recalculable |
+| `CREATE INDEX` / `CREATE TRIGGER` | ✅ Oui — `DROP INDEX/TRIGGER` | **Down script** |
+| `CREATE FUNCTION` / `CREATE POLICY` | ✅ Oui — `DROP …` ou réinstaller version N-1 | **Down script** |
+| `ALTER COLUMN TYPE` (élargissement : `int → bigint`, `varchar(50) → text`) | ✅ Oui — sauf si valeurs hors plage cible | **Down script** |
+| `ALTER COLUMN TYPE` (rétrécissement) | 🛑 Non — perte garantie | **Restore obligatoire** |
+| `DROP COLUMN` | 🛑 Non — donnée perdue irréversiblement | **Restore obligatoire** |
+| `DROP TABLE` | 🛑 Non — donnée perdue irréversiblement | **Restore obligatoire** |
+| `RENAME COLUMN` / `RENAME TABLE` | ✅ Oui — rename inverse | **Down script** |
+| Modification d'`enum` (ajout valeur) | ✅ Oui — `ALTER TYPE … RENAME/DROP VALUE` (pg14+) | **Down script** |
+| Modification d'`enum` (suppression valeur déjà utilisée) | 🛑 Non — lignes orphelines | **Restore obligatoire** |
+| `UPDATE` massif modifiant données métier (factures, paiements) | 🛑 Non — état précédent perdu | **Restore obligatoire** |
+| Migration de données (ex: split d'une colonne en deux) | ⚠️ Réversible si formule inverse déterministe ET testée | **Down script** seulement si test E2E vert en staging |
+| Suppression d'une `RLS policy` | ✅ Oui — réinstaller la policy | **Down script** |
+| Ajout d'une `FK constraint` | ✅ Oui — `DROP CONSTRAINT` | **Down script** |
+| Suppression d'une `FK` qui a empêché des inserts orphelins | ⚠️ Réversible mais nécessite nettoyage préalable | **Down script** + script de nettoyage |
+| Modification d'un `cron job` (`pg_cron`) | ✅ Oui — `cron.unschedule` + recréer ancien | **Down script** |
+| Migration touchant `auth.*`, `storage.*`, `realtime.*` | 🛑 Interdit en premier lieu (cf. règles globales) | N/A |
+
+### F.3 Règles absolues
+
+**🛑 RESTORE OBLIGATOIRE** dans tous les cas suivants :
+
+1. La migration **supprime** une colonne, table, type, ou index utilisé en lecture/écriture.
+2. La migration **transforme** des données de manière **non bijective** (perte d'information).
+3. La migration a tourné en prod **plus de 15 minutes** avec du trafic utilisateur écrivant sur les tables impactées (donnée nouvelle non rejouable par le down).
+4. La migration touche des **tables financières figées** (`invoices` au statut `sent/paid`, `credit_notes`, `purchase_orders` envoyés, `audit_log`) — ces tables ont un caractère légal (conservation 7-10 ans).
+5. Plusieurs migrations ont été appliquées dans la même fenêtre et **au moins une** est non réversible.
+6. Le down script n'a **pas été testé** en staging au préalable.
+
+**✅ DOWN SCRIPT AUTORISÉ** uniquement si **toutes** ces conditions sont vraies :
+
+1. Le changement est purement structurel (DDL) **OU** la transformation de donnée est strictement bijective et déterministe.
+2. La migration est **récente** (< 15 min en prod, ou aucune écriture utilisateur sur les tables impactées depuis l'application).
+3. Le down a été **testé end-to-end** en staging avec un dump de prod.
+4. Le down est **idempotent** (rejouable sans erreur s'il échoue à mi-parcours).
+5. Le down ne touche **aucune** table de la liste § F.3 point 4.
+
+### F.4 Convention de fichier `down`
+
+Pour chaque migration `up` réversible, créer un fichier compagnon dans `supabase/migrations-down/` avec le **même timestamp** :
+
+```
+supabase/migrations/20260120103000_add_credit_notes.sql
+supabase/migrations-down/20260120103000_add_credit_notes.down.sql
+```
+
+En-tête obligatoire :
+
+```sql
+-- DOWN MIGRATION for 20260120103000_add_credit_notes.sql
+-- Reversible: YES
+-- Tested in staging: 2026-01-19 (commit a3f9c12)
+-- Data loss risk: NONE (table was created empty)
+-- Max safe rollback window: 24h after deploy
+BEGIN;
+DROP TABLE IF EXISTS public.credit_note_lines;
+DROP TABLE IF EXISTS public.credit_notes;
+DROP FUNCTION IF EXISTS public.next_credit_note_number(uuid);
+COMMIT;
+```
+
+Si la migration est **non réversible**, créer quand même le fichier compagnon avec :
+
+```sql
+-- DOWN MIGRATION for 20260120103000_drop_legacy_field.sql
+-- Reversible: NO — restore from backup required
+-- Reason: DROP COLUMN clients.legacy_field destroys 12,453 rows of data.
+-- Restore procedure: see DEPLOYMENT.md §2.4 (Rollback steps) + Annexe F.5
+SELECT 1; -- intentional no-op, do not execute
+```
+
+### F.5 Procédure de restore depuis backup
+
+Quand le down script n'est pas autorisé :
+
+1. **Annoncer la maintenance** (toggle `MaintenanceBanner` admin → §10 ops).
+2. Identifier le restore point dans `RELEASES.md` (cf. Annexe D.4) — format `pre_<version>_<date>`.
+3. Lovable Cloud → Database → **Backups** → Sélectionner le point → **Restore**.
+4. Re-déployer l'edge functions correspondant à la version cible (le code DB et les functions doivent être cohérents).
+5. Re-publier le frontend sur le tag Git de la version cible.
+6. Exécuter Annexes B (smoke health) + C (smoke fonctionnel) sur compte de test.
+7. Désactiver `MaintenanceBanner`.
+8. Ajouter une ligne `vX.Y.Z-rollback-from-vA.B.C` dans `RELEASES.md` (cf. Annexe D.5).
+9. Communiquer aux utilisateurs (perte éventuelle de données entre snapshot et rollback à documenter).
+
+⏱ **Temps cible** : < 30 min entre décision de rollback et fin de smoke-tests post-restore.
+
+### F.6 Arbre de décision express
+
+```
+Le déploiement est cassé.
+│
+├─ Le bug est dans le frontend uniquement ?
+│   └─ Oui → revert tag Git + re-publish (Annexe D.6 step 6). Pas de DB action.
+│
+├─ La migration touche auth/storage/realtime ?
+│   └─ Oui → restore obligatoire (jamais toucher ces schémas en down).
+│
+├─ La migration a-t-elle modifié/supprimé des données ?
+│   ├─ Oui → restore obligatoire (Annexe F.5).
+│   └─ Non → continuer ↓
+│
+├─ Un fichier .down.sql testé en staging existe ?
+│   ├─ Non → restore obligatoire.
+│   └─ Oui → continuer ↓
+│
+├─ Moins de 15 min depuis l'application ET aucune écriture critique ?
+│   ├─ Non → restore (donnée nouvelle non rejouable par le down).
+│   └─ Oui → exécuter le down script (Annexe F.4).
+│
+└─ Toujours suivre la procédure §2.4 + maj RELEASES.md (Annexe D.5).
+```
+
+> 📌 **Règle d'or** : en cas de doute, **restore**. Une heure de downtime supplémentaire est moins coûteuse qu'une perte de donnée client (factures, KYC, audit log).

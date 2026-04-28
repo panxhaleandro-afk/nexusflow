@@ -863,3 +863,83 @@ Inventaire croisé entre `DEPLOYMENT.md` et :
 5. `cat supabase/config.toml` → confirmer settings edge functions
 6. Mettre à jour cette annexe avec la date d'audit et corriger les écarts
 
+
+---
+
+## Annexe B — Smoke-test post-déploiement (≤ 10 min)
+
+Checklist rapide à exécuter immédiatement après chaque publish (frontend) ou déploiement edge functions / migration.
+
+### B.1 Health check applicatif
+
+| # | Vérification | Méthode | Attendu |
+|---|--------------|---------|---------|
+| 1 | App répond | `curl -I https://<domaine>/` | `HTTP/2 200` |
+| 2 | Page `/status` | Ouvrir `/status` dans le navigateur | Tous indicateurs verts |
+| 3 | Login fonctionne | Se connecter avec un compte de test | Redirection `/dashboard` sans erreur console |
+| 4 | Dashboard charge | Observer le réseau | Aucun 4xx/5xx sur requêtes Supabase |
+| 5 | Maintenance OFF | Vérifier `MaintenanceBanner` non visible | Bannière absente sauf si voulu |
+
+### B.2 Validation cron / edge functions
+
+```sql
+-- 1. Les 3 jobs sont actifs
+SELECT jobname, schedule, active FROM cron.job
+WHERE jobname IN ('daily-invoice-reminders','daily-compliance-reminders','ago-deadlines-daily');
+-- Attendu : 3 lignes, active = true
+
+-- 2. Dernières exécutions sans échec (24 h)
+SELECT j.jobname, d.status, d.return_message, d.start_time
+FROM cron.job_run_details d
+JOIN cron.job j ON j.jobid = d.jobid
+WHERE d.start_time > now() - interval '24 hours'
+ORDER BY d.start_time DESC LIMIT 20;
+-- Attendu : status = 'succeeded' pour chaque run
+```
+
+Test manuel d'une edge function critique :
+
+```bash
+curl -i -X POST \
+  -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+  -H "Content-Type: application/json" \
+  https://<project-ref>.supabase.co/functions/v1/daily-invoice-reminders \
+  -d '{"dryRun": true}'
+# Attendu : 200 + JSON { processed: N }
+```
+
+Consulter les logs si échec : Lovable Cloud → Edge Functions → Logs.
+
+### B.3 Vérification rôles & permissions
+
+```sql
+-- 1. RLS active sur les tables sensibles
+SELECT tablename, rowsecurity FROM pg_tables
+WHERE schemaname = 'public'
+  AND tablename IN ('clients','invoices','purchase_orders','credit_notes',
+                    'kyc_documents','aml_assessments','ubo_records',
+                    'audit_log','gdpr_data_requests','user_roles','subscriptions');
+-- Attendu : rowsecurity = true partout
+
+-- 2. Pas de rôle stocké hors user_roles
+SELECT column_name FROM information_schema.columns
+WHERE table_schema='public' AND column_name='role' AND table_name <> 'user_roles';
+-- Attendu : 0 ligne
+
+-- 3. Au moins un admin existe
+SELECT count(*) FROM public.user_roles WHERE role = 'admin';
+-- Attendu : >= 1
+```
+
+Tests fonctionnels manuels (compte non-admin) :
+
+- [ ] Accès `/admin` refusé (redirection)
+- [ ] `FeatureGate` premium déclenche `UpgradeModal` sur un compte freemium
+- [ ] Email présent dans `FULL_ACCESS_EMAILS` accède aux fonctions Pro sans modal
+- [ ] Création de facture incrémente `next_invoice_number` (format `YYYY-NNN`)
+- [ ] Suppression d'une facture `sent` est refusée (trigger `prevent_delete_sent_invoices`)
+
+### B.4 Critère de Go / No-Go
+
+✅ **Go** : toutes cases B.1-B.3 vertes, aucun 5xx dans les logs des 15 dernières minutes.
+🛑 **No-Go** : rollback selon §2.4 (Rollback steps) et ouvrir un incident.

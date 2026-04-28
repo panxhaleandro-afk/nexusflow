@@ -611,11 +611,11 @@ Procédure obligatoire après tout déploiement touchant : une edge function pla
 
 NexusFlow s'appuie sur les jobs suivants (`pg_cron` + `pg_net`) :
 
-| jobname (convention) | Fonction edge | Schedule | Rôle métier |
-|----------------------|---------------|----------|-------------|
-| `invoice-reminders-daily` | `invoice-reminders` | `0 7 * * *` (07:00 UTC) | Relances factures niveau 1 + mise en demeure |
-| `compliance-reminders-daily` | `compliance-reminders` | `0 7 * * *` | Alertes KYC/UBO/AML expirants |
-| `ago-deadlines-yearly` | `ago-deadlines` | `0 2 1 1 *` (1er jan 02:00) | Génération AGO annuelle |
+| jobname réel | Fonction edge | Schedule | Rôle métier |
+|--------------|---------------|----------|-------------|
+| `daily-invoice-reminders` | `invoice-reminders` | `0 7 * * *` (07:00 UTC) | Relances factures niveau 1 + mise en demeure |
+| `daily-compliance-reminders` | `compliance-reminders` | `0 7 * * *` | Alertes KYC/UBO/AML expirants |
+| `ago-deadlines-daily` | `ago-deadlines` | `0 6 * * *` (06:00 UTC) | Génération AGO (vérifie quotidiennement, agit selon `ago_month`) |
 
 > ⚠️ Les cron jobs sont créés via le **insert tool** (pas via migrations) car ils contiennent l'URL projet et l'anon key — ils ne doivent pas être propagés sur les remix.
 

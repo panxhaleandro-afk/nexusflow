@@ -943,3 +943,79 @@ Tests fonctionnels manuels (compte non-admin) :
 
 ✅ **Go** : toutes cases B.1-B.3 vertes, aucun 5xx dans les logs des 15 dernières minutes.
 🛑 **No-Go** : rollback selon §2.4 (Rollback steps) et ouvrir un incident.
+
+---
+
+## Annexe C — Smoke-test fonctionnel post-déploiement (≤ 15 min)
+
+Parcours utilisateur à exécuter manuellement après chaque mise en production majeure, avec un compte de test dédié (non-admin, plan freemium ou pro selon les flows).
+
+### C.1 Authentification & session
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | Aller sur `/auth`, se connecter (email/mot de passe) | Redirection `/dashboard`, profil chargé |
+| 2 | Recharger la page (F5) | Session persistée, pas de retour vers `/auth` |
+| 3 | Login Google (si compte de test OAuth) | Callback OK, profil créé via `handle_new_user` |
+| 4 | Se déconnecter depuis le menu | Retour `/auth`, session purgée (localStorage) |
+| 5 | Tenter `/dashboard` sans session | Redirection `/auth` |
+
+### C.2 CRUD Clients
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | `/clients` → "Nouveau client" → remplir BCE `0810.002.291` | Auto-fill via Firecrawl (nom, NACE, adresse) |
+| 2 | Sauvegarder | Client visible dans la liste, `created_by = auth.uid()` |
+| 3 | Ouvrir le client → onglet Compliance | `client_compliance` initialisé (KYC `not_started`) |
+| 4 | Ajouter un contact secondaire | Ligne dans `contact_persons`, `is_primary = false` |
+| 5 | Modifier les coordonnées et sauvegarder | `updated_at` mis à jour, toast succès |
+| 6 | Supprimer un client de test | Disparaît, RLS bloque la lecture par autre user |
+
+### C.3 Deadlines & sous-tâches
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | `/deadlines` → "Nouvelle échéance" → choisir un template système (ex: TVA trimestrielle) | Champs pré-remplis (catégorie, fréquence) |
+| 2 | Lier au client de test, due date `+7j`, sauvegarder | Apparaît dans la vue "Pending" par défaut |
+| 3 | Ajouter 2 sous-tâches via panneau latéral | Insertions dans `tasks`, ordre conservé |
+| 4 | Cocher la 1ère sous-tâche | `status = 'done'`, progression visible |
+| 5 | Marquer l'échéance comme "Completed" | `completed_at` rempli, sort de la vue Pending |
+| 6 | Vérifier notification 7-day upcoming sur le dashboard | Carte présente jusqu'à dismissal local |
+
+### C.4 Timesheets
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | `/timesheets` → ajouter une entrée manuelle (1h, billable, client de test) | Ligne créée, `duration_minutes = 60` |
+| 2 | Démarrer/arrêter le timer en direct (30 sec) | Entrée auto, `start_time` & `end_time` cohérents |
+| 3 | Filtrer par client | Affiche uniquement les entrées du client |
+| 4 | Marquer une entrée non facturable | `billable = false`, exclue du total facturable |
+
+### C.5 Création de facture (lifecycle complet)
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | `/invoices` → "Nouvelle facture" → client de test + 2 lignes | Brouillon créé, `invoice_number` au format `YYYY-NNN` |
+| 2 | Importer une entrée timesheet non facturée | Ligne ajoutée, `time_entry_id` lié, marquée `invoiced = true` à l'envoi |
+| 3 | Aperçu PDF (canvas pdfjs-dist) | OGM, IBAN en blocs de 4, BIC sur ligne séparée, QR EPC |
+| 4 | Passer en statut `sent` | Édition/suppression bloquées (trigger `prevent_delete_sent_invoices`) |
+| 5 | Tester suppression d'une facture `sent` | Erreur SQL `Cannot delete an invoice with status sent` |
+| 6 | Créer une note de crédit partielle | `CN-YYYY-NNN`, lien `invoice_id` correct |
+| 7 | Marquer la facture `paid` | Sort des relances automatiques (`daily-invoice-reminders`) |
+
+### C.6 Demande GDPR
+
+| # | Étape | Résultat attendu |
+|---|-------|------------------|
+| 1 | Sur la fiche client → "Demande RGPD" → type `access` | Insertion dans `gdpr_data_requests`, status `pending` |
+| 2 | Vérifier l'enregistrement audit (`useAuditedMutation`) | Ligne dans `audit_log` avec `action = 'gdpr_request_created'` |
+| 3 | Marquer la demande `completed` + envoyer email manuel via `EmailComposer` | `completion_date` rempli, ligne `client_correspondence` créée |
+| 4 | Tester type `erasure` | Vérifier blocage si holds légaux actifs (factures < 7 ans) |
+| 5 | Tenter de modifier/supprimer une ligne `audit_log` | Refusé (RLS : aucune policy UPDATE/DELETE) |
+
+### C.7 Critère Go / No-Go
+
+✅ **Go** : C.1 à C.6 sans erreur console, toutes les insertions DB respectent RLS, audit_log enrichi.
+🛑 **No-Go** : tout flow critique (auth, facturation, RGPD) cassé → rollback selon §2.4 et incident.
+
+> 💡 Astuce : exécuter ce parcours sur 2 comptes simultanés (un freemium + un dans `FULL_ACCESS_EMAILS`) pour valider en parallèle le `FeatureGate` Premium et l'override email.

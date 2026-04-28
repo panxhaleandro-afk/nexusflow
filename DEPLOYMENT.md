@@ -1,24 +1,62 @@
-# NexusFlow — Procédure de déploiement et exploitation
+# NexusFlow — Procédures de déploiement et d'exploitation
+
+> Document maître des procédures opérationnelles. Toute modification structurelle (nouveau module, edge function, table, cron) doit être reflétée ici.
 
 ## 1. Checklist pré-déploiement
 
-- [ ] Toutes les modifications sont testées localement (preview Lovable)
-- [ ] Aucun `console.error` ou warning critique dans la console du navigateur
-- [ ] Les pages publiques s'affichent correctement (Landing, Pricing, About, Contact, Status)
-- [ ] L'authentification (inscription, connexion, mot de passe oublié) fonctionne
-- [ ] Les données existantes ne sont pas impactées (vérifier les migrations)
-- [ ] Les policies RLS sont en place pour toute nouvelle table
-- [ ] Le sitemap.xml est à jour si de nouvelles pages publiques ont été ajoutées
-- [ ] Les meta tags (titre, description) sont présents sur les nouvelles pages
+### Code & qualité
+- [ ] Build sans erreur ni warning critique
+- [ ] Tests `vitest` passent (`bunx vitest run`)
+- [ ] Aucun `console.error` en preview Lovable sur les parcours critiques
+- [ ] Lint TypeScript propre
 
-## 2. Déploiement
+### Base de données
+- [ ] Toutes les nouvelles tables disposent de policies RLS (`auth.uid() = created_by` ou équivalent)
+- [ ] Les rôles utilisent la table `user_roles` + fonction `has_role()` (jamais sur `profiles`)
+- [ ] Les migrations ne touchent pas les schémas réservés (`auth`, `storage`, `realtime`, `vault`)
+- [ ] Les cron jobs `pg_cron` sont toujours actifs après migration (vérifier `cron.job`)
+- [ ] Les fonctions de numérotation (`next_invoice_number`, `next_credit_note_number`, `next_po_number`) testées sur un compte de test
 
-NexusFlow est déployé via **Lovable** :
+### Edge functions
+- [ ] Edge functions modifiées testées (logs sans erreur)
+- [ ] Secrets requis présents (`LOVABLE_API_KEY`, `FIRECRAWL_API_KEY`, `SUPABASE_*`)
+- [ ] `verify_jwt` correctement positionné dans `supabase/config.toml` si non-défaut
 
-1. Valider les changements dans le chat Lovable
-2. Cliquer sur **Publish** dans l'interface Lovable
-3. Vérifier le déploiement sur l'URL de production
-4. Tester un parcours critique post-déploiement (login → dashboard → clients)
+### Frontend & SEO
+- [ ] Pages publiques s'affichent correctement (Landing, Pricing, About, Contact, Status, Cookies, Privacy, Terms)
+- [ ] Authentification testée (signup, login, mot de passe oublié, MFA)
+- [ ] Sitemap.xml à jour pour toute nouvelle page publique
+- [ ] Meta tags (title <60c, description <160c) présents sur les nouvelles pages
+- [ ] Cookie consent opt-in s'affiche pour un visiteur non identifié
+- [ ] Acceptation TOS obligatoire à l'inscription
+
+### Modules critiques à smoke-tester
+- [ ] **Clients** : création + édition + AI auto-fill + lookup BCE/KBO
+- [ ] **Deadlines** : création manuelle + génération automatique (TVA/IPP/ISOC/AGO) + sous-tâches
+- [ ] **Time Tracking** : démarrage/arrêt timer + association à un mandat
+- [ ] **Invoices** : création manuelle + numérotation YYYY-NNN + PDF + EPC QR + envoi (lock)
+- [ ] **Credit Notes** : création depuis facture + numérotation CN-YYYY-NNN + PDF
+- [ ] **Purchase Orders** : création + sélection fournisseur OU client comme fournisseur + PDF
+- [ ] **Suppliers** : CRUD + import depuis client
+- [ ] **Expenses** (Pro) : ajout dépense + upload justificatif
+- [ ] **Compliance** : KYC, UBO, AML assessment, GDPR requests
+- [ ] **Email** : composition + traduction AI + envoi transactionnel
+- [ ] **Subscription** : sélection plan + trial Pro 14j + redirection wizard
+
+## 2. Procédure de déploiement
+
+NexusFlow est déployé via **Lovable Cloud**.
+
+1. Vérifier l'état Cloud (`ACTIVE_HEALTHY`) avant publish
+2. Valider les changements dans le chat Lovable
+3. Cliquer sur **Publish** dans l'interface Lovable
+4. Vérifier le déploiement sur l'URL de production
+5. Smoke-test post-déploiement :
+   - Login avec un compte de test
+   - Création d'un client
+   - Création d'une facture + génération PDF
+   - Création d'un bon de commande + génération PDF
+   - Vérification de la page `/status`
 
 ## 3. Rollback
 
@@ -26,51 +64,147 @@ En cas de bug critique après mise en production :
 
 1. Ouvrir l'onglet **History** dans Lovable
 2. Identifier la version stable précédente
-3. Cliquer sur **Restore** pour revenir à cette version
+3. Cliquer sur **Restore**
 4. Vérifier que le rollback est effectif sur l'URL de production
 5. Documenter l'incident (cause, impact, résolution)
+
+> ⚠️ **Important** : Un Restore code n'annule **pas** les migrations SQL déjà appliquées. Si un rollback nécessite une réversion de schéma, créer une migration inverse explicite. Vérifier également que les cron jobs (`pg_cron`) sont toujours présents.
 
 > Les backups de la base de données sont gérés automatiquement par Lovable Cloud.
 
 ## 4. Mode maintenance
 
-Pour activer le mode maintenance (bandeau visible par tous les utilisateurs) :
+Pour activer le bandeau de maintenance visible par tous les utilisateurs :
 
-1. Mettre à jour la valeur dans la base de données :
-   - Table : `app_settings`
-   - Clé : `maintenance_mode`
-   - Valeur : `true` (activer) ou `false` (désactiver)
-2. Le bandeau jaune s'affiche automatiquement sur toutes les pages
+- **Méthode UI (recommandée)** : Page `/admin` → toggle "Mode maintenance"
+- **Méthode SQL** : `UPDATE app_settings SET value = 'true' WHERE key = 'maintenance_mode';`
+
+Le bandeau jaune (`MaintenanceBanner`) s'affiche automatiquement sur toutes les pages.
 
 ## 5. Monitoring post-déploiement
 
-- Consulter la page **/status** pour vérifier l'état des services
-- Surveiller les erreurs dans la console du navigateur
-- Vérifier les logs des fonctions backend dans Lovable Cloud
+### Pages de monitoring
+- **`/status`** — état des services (public)
+- **`/admin`** — gestion utilisateurs, rôles, mode maintenance (admin uniquement)
 
-## 6. Support et escalation
+### Edge functions critiques à surveiller
+| Function | Usage | Trigger |
+|----------|-------|---------|
+| `invoice-reminders` | Relances factures (niveau 1 + mise en demeure) | Cron quotidien 07:00 |
+| `compliance-reminders` | Alertes KYC/UBO/AML expirants | Cron quotidien |
+| `ago-deadlines` | Génération AGO automatique | Cron annuel via `pg_cron` |
+| `bce-lookup` | Extraction données BCE/KBO (Firecrawl) | Appel utilisateur |
+| `extract-client-info` | AI auto-fill client | Appel utilisateur |
+| `financial-advisor` | Conseil financier IA | Appel utilisateur |
+| `translate-email` | Traduction emails IA | Appel utilisateur |
+| `parse-vat-pdf` | Extraction PDF TVA | Appel utilisateur |
+
+### Vérifications hebdomadaires
+- [ ] Cron jobs `pg_cron` actifs (`SELECT * FROM cron.job;`)
+- [ ] Logs des edge functions sans erreur récurrente
+- [ ] Quotas Lovable AI Gateway et Firecrawl non saturés
+- [ ] Pas de `gdpr_data_requests` en `pending` depuis > 25 jours
+
+## 6. Procédure RGPD
+
+Délai légal de réponse : **30 jours**.
+
+### Traitement d'une `gdpr_data_request`
+1. Identifier la demande dans `gdpr_data_requests` (status = `pending`)
+2. Selon `request_type` :
+   - **`access`** : exporter toutes les données du client (clients, deadlines, invoices, documents, kyc, ubo, aml, correspondence)
+   - **`rectification`** : appliquer les corrections demandées
+   - **`erasure`** : supprimer client + données associées (cascade) après vérification d'absence d'obligation légale de conservation
+   - **`portability`** : export JSON/CSV transmissible
+3. Mettre à jour `status = 'completed'`, renseigner `completion_date` et `notes`
+4. Notifier le client par email (template `gdpr-completion`)
+
+### Suppression d'un compte utilisateur
+1. Vérifier l'absence de factures non clôturées (statut `sent`/`paid`)
+2. Exporter les données pour archivage légal (factures = 7 ans)
+3. Supprimer via Auth Admin (le `handle_new_user` trigger inverse via cascade RLS)
+
+## 7. Backups & restauration
+
+- **Backups automatiques** : Lovable Cloud (rétention selon plan)
+- **Restauration** : passer par le support Lovable
+- **Recommandation** : export manuel mensuel des tables critiques :
+  - `clients`, `invoices`, `invoice_lines`, `credit_notes`, `purchase_orders`
+  - `kyc_documents`, `ubo_records`, `aml_assessments`
+  - `documents` (métadonnées) + bucket storage `client-documents`, `kyc-documents`
+
+### Storage buckets
+| Bucket | Public | Rétention recommandée |
+|--------|--------|----------------------|
+| `kyc-documents` | Non | 7 ans après fin de relation |
+| `deadline-documents` | Non | 7 ans (obligation comptable BE) |
+| `client-documents` | Non | 7 ans |
+| `expense-documents` | Non | 7 ans |
+| `company-logos` | Oui | Indéfini |
+
+## 8. Comptes spéciaux
+
+### Distinction des privilèges
+- **Rôle `admin`** (table `user_roles`) → accès `/admin`, gestion utilisateurs, toggle maintenance
+- **Full-access override** (`FULL_ACCESS_EMAILS` dans `src/hooks/useSubscription.ts`) → bypass des restrictions de plan (toujours `enterprise`)
+
+Ces deux mécanismes sont **indépendants**. Un compte peut avoir l'un, l'autre, ou les deux.
+
+### Comptes full-access actuels
+- `lpanxha@gmail.com` (propriétaire)
+
+### Procédure pour ajouter/retirer un compte full-access
+1. Modifier la constante `FULL_ACCESS_EMAILS` dans `src/hooks/useSubscription.ts`
+2. (Optionnel) Mettre à jour `subscriptions.plan = 'enterprise'` en base pour cohérence
+3. Documenter le changement dans cette section
+
+### Procédure pour promouvoir un admin
+- Via UI : page `/admin` → changer le rôle de l'utilisateur
+- Via SQL (premier admin uniquement) : `INSERT INTO user_roles (user_id, role) VALUES ('<uuid>', 'admin');`
+
+## 9. Conformité légale belge
+
+### Pages obligatoires (publiques)
+- `/terms` — Conditions Générales
+- `/privacy` — Politique de confidentialité (RGPD)
+- `/cookies` — Politique cookies
+- `/contact` — Coordonnées de contact
+
+### Vérifications avant publication
+- [ ] Cookie consent **opt-in** (jamais opt-out) via `CookieConsent` component
+- [ ] Acceptation TOS obligatoire à l'inscription (case à cocher)
+- [ ] Mentions légales présentes sur les factures (BCE, TVA, ITAA si applicable)
+- [ ] Pénalités de retard conformes à la loi du 2 août 2002
+- [ ] Footer avec lien vers `/privacy`, `/cookies`, `/terms`
+
+### Conformité fiscale
+- Numérotation séquentielle continue des factures (verrou `pg_advisory_xact_lock`)
+- Impossible de supprimer une facture `sent` ou `paid` (trigger `prevent_delete_sent_invoices`)
+- Conservation 7 ans des documents comptables
+
+## 10. Support et escalation
 
 | Canal | Usage | Temps de réponse cible |
 |-------|-------|------------------------|
-| Formulaire /contact | Demandes générales, bugs | < 4 h (jours ouvrables) |
+| Formulaire `/contact` | Demandes générales, bugs | < 4 h (jours ouvrables) |
 | Email support | Incidents critiques | < 2 h (jours ouvrables) |
 
 ### Flux de traitement des bugs
-
-1. Le bug est remonté via le formulaire de contact (table `contact_messages`)
-2. L'administrateur consulte les messages dans le panneau admin
-3. Le bug est reproduit en preview Lovable
-4. Correction et déploiement via la procédure standard
+1. Bug remonté via formulaire (`contact_messages`) ou email
+2. Admin consulte les messages dans `/admin`
+3. Reproduction en preview Lovable
+4. Correction selon procédure standard (sections 1–2)
 5. Confirmation au rapporteur par email
 
-## 7. Archivage
+## 11. Archivage & gouvernance
 
-- **Code** : versionné automatiquement par Lovable (historique complet)
-- **Base de données** : backups automatiques via Lovable Cloud
-- Avant toute mise à jour majeure, documenter la version courante dans ce fichier :
+- **Code** : versionné automatiquement par Lovable
+- **Base de données** : backups automatiques + exports mensuels recommandés
+- **Documentation** : ce fichier `DEPLOYMENT.md` est la source de vérité
 
 ### Historique des versions
 
 | Date | Version | Notes |
 |------|---------|-------|
-| 2026-03-11 | v1.0 | Lancement initial — toutes les fonctionnalités core |
+| 2026-03-11 | v1.0 | Lancement initial — Clients, Deadlines, Invoices, Time Tracking |
+| 2026-04-28 | v1.1 | Ajout : Purchase Orders (refonte achat), Suppliers, Credit Notes, MFA, Compliance étendue (AML/UBO/KYC/GDPR), Subscriptions Freemium/Pro/Enterprise, Email AI, Financial Advisor, Setup Wizard, edge functions cron (`invoice-reminders`, `compliance-reminders`, `ago-deadlines`), comptes full-access, mode maintenance UI |

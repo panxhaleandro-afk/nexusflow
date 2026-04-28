@@ -1019,3 +1019,146 @@ Parcours utilisateur à exécuter manuellement après chaque mise en production 
 🛑 **No-Go** : tout flow critique (auth, facturation, RGPD) cassé → rollback selon §2.4 et incident.
 
 > 💡 Astuce : exécuter ce parcours sur 2 comptes simultanés (un freemium + un dans `FULL_ACCESS_EMAILS`) pour valider en parallèle le `FeatureGate` Premium et l'override email.
+
+---
+
+## Annexe D — Politique de versioning & étiquetage des rollbacks
+
+Cette annexe formalise comment **tagger** chaque release pour cartographier rapidement : version applicative ↔ migration DB ↔ point de restauration ↔ snapshot Lovable.
+
+### D.1 Schéma de version
+
+Format : **`vMAJOR.MINOR.PATCH[-suffix]`** (SemVer adapté)
+
+- **MAJOR** : breaking change (refactor RLS, changement plan tarifaire, route renommée)
+- **MINOR** : nouvelle feature non breaking (nouveau module, nouvelle edge function)
+- **PATCH** : correctifs, ajustements UI, copy
+- **suffix** (optionnel) : `rc.1`, `hotfix.1`, `rollback-from-v1.4.0`
+
+Exemple courant :
+```
+v1.5.0          → release standard
+v1.5.1          → patch
+v1.6.0-rc.1     → release candidate
+v1.5.2-hotfix.1 → correctif urgent en prod
+```
+
+### D.2 Convention de tag Git
+
+Chaque déploiement crée **un tag Git annoté** sur le commit publié :
+
+```bash
+git tag -a v1.5.0 -m "Release v1.5.0 — Credit Notes module + MFA enrollment"
+git push origin v1.5.0
+```
+
+Le message **DOIT** contenir :
+1. Résumé en 1 ligne
+2. Liste des modules touchés
+3. Référence(s) migration(s) appliquée(s) — voir §D.3
+4. Référence snapshot Lovable (timestamp History)
+
+Modèle :
+```
+Release v1.5.0 — Credit Notes + MFA
+
+Modules: invoicing, auth, audit
+Migrations:
+  - 20260120103000_add_credit_notes.sql
+  - 20260120104500_mfa_factors_table.sql
+Lovable snapshot: 2026-01-20T11:42:00Z
+Edge functions deployed: send-credit-note, mfa-verify
+```
+
+### D.3 Mapping version ↔ migration ↔ snapshot
+
+Maintenir un **registre centralisé** dans le repo : `RELEASES.md` (à la racine).
+
+Table à mettre à jour à **chaque** déploiement :
+
+| Version | Date | Commit SHA | Migrations appliquées | Snapshot Lovable | Restore point DB | Notes |
+|---------|------|------------|------------------------|------------------|------------------|-------|
+| v1.5.0  | 2026-01-20 | `a3f9c12` | `20260120103000`, `20260120104500` | `2026-01-20T11:42:00Z` | `pre_v1.5.0_2026-01-20` | Credit Notes + MFA |
+| v1.4.2  | 2026-01-15 | `e7d2b88` | aucune | `2026-01-15T09:10:00Z` | `pre_v1.4.2_2026-01-15` | Hotfix invoice PDF |
+| v1.4.1  | 2026-01-10 | `b1c4a55` | `20260110140000` | `2026-01-10T14:30:00Z` | `pre_v1.4.1_2026-01-10` | Audit log retention |
+
+Règles :
+- **Une ligne par release** publiée (jamais de réécriture rétroactive)
+- Les rollbacks ajoutent une **nouvelle** ligne (jamais de suppression)
+- Migrations listées par **timestamp préfixe** (sans le `.sql`)
+
+### D.4 Étiquetage des points de restauration DB
+
+Avant **toute migration en production**, créer un point de restauration nommé :
+
+```
+pre_<version_cible>_<YYYY-MM-DD>
+```
+
+Exemples : `pre_v1.5.0_2026-01-20`, `pre_v1.5.2-hotfix.1_2026-01-22`
+
+Procédure :
+1. Lovable Cloud → Database → **Backups** → Create restore point
+2. Copier le label exact dans `RELEASES.md` colonne "Restore point DB"
+3. Procéder à la migration
+
+Rétention : conserver **au minimum 5 points** ou **30 jours** glissants.
+
+### D.5 Étiquetage rollback
+
+Un rollback **n'est jamais une suppression** : c'est une **nouvelle release** taggée explicitement.
+
+Format : `vX.Y.Z-rollback-from-vA.B.C`
+
+```bash
+# Rollback de v1.5.0 vers v1.4.2
+git revert <commit-range>
+git tag -a v1.5.1-rollback-from-v1.5.0 -m "Rollback v1.5.0 → état v1.4.2
+
+Cause: régression critique flow facturation (issue #142)
+Restore point DB utilisé: pre_v1.5.0_2026-01-20
+Migrations annulées: 20260120103000, 20260120104500
+Snapshot Lovable restauré: 2026-01-20T11:42:00Z"
+
+git push origin v1.5.1-rollback-from-v1.5.0
+```
+
+Ajouter une ligne dans `RELEASES.md` :
+
+| v1.5.1-rollback-from-v1.5.0 | 2026-01-20 21:00 | `f8e3a44` | RESTORED to `pre_v1.5.0_2026-01-20` | nouvelle baseline | n/a | Rollback v1.5.0 — issue #142 |
+
+### D.6 Cycle complet de déploiement (résumé)
+
+```
+1. PR mergée  →  CI verte
+2. Créer restore point DB : pre_<version>_<date>
+3. Snapshot Lovable (History tab)
+4. Appliquer migrations (Lovable Cloud)
+5. Déployer edge functions modifiées
+6. Publish frontend (Lovable → Publish)
+7. Smoke-tests Annexes B & C
+8. Si OK : git tag vX.Y.Z + push + update RELEASES.md
+9. Si KO : git tag vX.Y.(Z+1)-rollback-from-vX.Y.Z + restore + update RELEASES.md
+```
+
+### D.7 Vérification post-tag
+
+```bash
+# Confirmer que le tag pointe sur le commit déployé
+git show v1.5.0 --no-patch --format="%H %s"
+
+# Lister les 10 dernières releases
+git tag --sort=-creatordate | head -10
+
+# Diff entre 2 versions
+git log --oneline v1.4.2..v1.5.0
+```
+
+Et côté DB :
+```sql
+-- Confirmer la migration en tête
+SELECT version FROM supabase_migrations.schema_migrations
+ORDER BY version DESC LIMIT 5;
+```
+
+> 📌 Le fichier `RELEASES.md` est la **source de vérité unique** en cas d'incident : version courante, version précédente saine, et restore point associé doivent y être lisibles en < 30 secondes.

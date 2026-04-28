@@ -2,6 +2,113 @@
 
 > Document maître des procédures opérationnelles. Toute modification structurelle (nouveau module, edge function, table, cron) doit être reflétée ici.
 
+## 0. Deployment Checklist (vue synthétique)
+
+Checklist consolidée à dérouler **dans l'ordre** avant tout déploiement. Les sections suivantes (1–11) détaillent chaque module.
+
+### 0.1 Prérequis
+
+- [ ] Accès admin au projet Lovable (`a2fec85e-63f3-42f2-9ea3-d546d24a983a`)
+- [ ] Compte full-access actif (`lpanxha@gmail.com`) pour smoke-tests Pro/Enterprise
+- [ ] Lovable Cloud en état `ACTIVE_HEALTHY` (vérifier via `cloud_status`)
+- [ ] Branche/version code à jour, aucune édition non sauvegardée en preview
+- [ ] Backup récent disponible (Lovable Cloud auto + export manuel mensuel des tables critiques)
+- [ ] Mode maintenance prêt à activer si déploiement à risque (`/admin` → toggle)
+- [ ] Communication utilisateurs préparée si downtime > 5 min
+
+### 0.2 Variables d'environnement & secrets requis
+
+#### Frontend (`.env`, auto-géré — ne pas éditer)
+| Variable | Usage |
+|----------|-------|
+| `VITE_SUPABASE_URL` | URL projet Supabase |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Anon key (publique) |
+| `VITE_SUPABASE_PROJECT_ID` | Identifiant projet |
+
+#### Edge functions / serveur (Supabase secrets)
+| Secret | Source | Critique |
+|--------|--------|----------|
+| `SUPABASE_URL` | Auto | ✅ |
+| `SUPABASE_ANON_KEY` | Auto | ✅ |
+| `SUPABASE_SERVICE_ROLE_KEY` | Auto | ✅ (admin ops) |
+| `SUPABASE_DB_URL` | Auto | ✅ (cron jobs) |
+| `SUPABASE_PUBLISHABLE_KEY` | Auto | ✅ |
+| `LOVABLE_API_KEY` | Auto (AI Gateway) | ✅ (AI features) |
+| `FIRECRAWL_API_KEY` | Connector | ✅ (BCE/KBO lookup) |
+
+- [ ] Tous les secrets ci-dessus présents (`secrets--fetch_secrets`)
+- [ ] Aucun secret hardcodé en clair dans le code
+- [ ] Quotas Lovable AI Gateway et Firecrawl non saturés
+
+### 0.3 Ordre d'exécution des migrations
+
+Toujours respecter cet ordre pour éviter les conflits de dépendances :
+
+```text
+1. Extensions       → pg_cron, pg_net (si nouveau cron)
+2. Types & enums    → CREATE TYPE app_role, deadline_status, etc.
+3. Tables           → CREATE TABLE (parents avant enfants)
+4. Indexes          → CREATE INDEX
+5. Functions        → has_role(), next_*_number(), update_updated_at_column()
+6. Triggers         → handle_new_user, prevent_delete_sent_invoices
+7. RLS              → ALTER TABLE ... ENABLE RLS + CREATE POLICY
+8. Seed data        → INSERT obligation_types système, app_settings
+9. Cron jobs        → cron.schedule() (via insert tool, pas migration)
+```
+
+- [ ] Migrations testées sur un compte sandbox avant prod
+- [ ] Aucune modif des schémas réservés (`auth`, `storage`, `realtime`, `vault`)
+- [ ] Toutes les nouvelles tables ont RLS activée + policies `auth.uid() = created_by`
+- [ ] Rôles stockés dans `user_roles` (jamais sur `profiles` — privilege escalation)
+- [ ] Validations temporelles via triggers, pas de `CHECK` non-immutable
+- [ ] Cron jobs vérifiés actifs après migration : `SELECT * FROM cron.job;`
+
+### 0.4 Étapes de déploiement
+
+1. ✅ Cocher 0.1 → 0.3
+2. Activer mode maintenance si nécessaire
+3. Appliquer les migrations (ordre §0.3)
+4. Vérifier `cloud_status = ACTIVE_HEALTHY`
+5. Cliquer **Publish** dans Lovable (frontend)
+6. Smoke-test post-déploiement (voir §2)
+7. Désactiver mode maintenance
+8. Surveiller logs edge functions 30 min après déploiement
+
+### 0.5 Rollback — procédure rapide
+
+En cas d'incident critique post-déploiement :
+
+| Type de problème | Action immédiate |
+|------------------|------------------|
+| Bug UI / logique frontend | History → Restore version précédente |
+| Edge function cassée | Redéployer version précédente du fichier `supabase/functions/<name>/index.ts` |
+| Migration SQL fautive | **Migration inverse explicite** (un Restore code n'annule PAS le SQL) |
+| Cron job en boucle d'erreur | `SELECT cron.unschedule('<jobname>');` puis investiguer |
+| Données corrompues | Restaurer backup via support Lovable |
+| Indisponibilité totale | Activer maintenance + ouvrir ticket support Lovable |
+
+**Étapes détaillées** :
+
+1. Activer le mode maintenance (`/admin` ou `UPDATE app_settings`)
+2. Identifier la nature du problème (frontend / backend / DB / cron)
+3. Appliquer l'action correspondante du tableau ci-dessus
+4. Vérifier que les cron jobs sont toujours présents après rollback (`SELECT * FROM cron.job;`)
+5. Tester le parcours qui était cassé
+6. Désactiver mode maintenance
+7. Documenter l'incident (cause, impact, durée, résolution) dans l'historique §11
+
+```xml
+<presentation-actions>
+  <presentation-open-history>View History</presentation-open-history>
+</presentation-actions>
+```
+
+> ⚠️ **Rappel critique** : un Restore via History rétablit le **code** mais **pas** le schéma de base de données. Toute migration appliquée reste en place — prévoir une migration inverse si nécessaire.
+
+---
+
+
+
 ## 1. Checklist pré-déploiement
 
 ### Code & qualité

@@ -1590,3 +1590,70 @@ END $$;
 Compléter cette vérification manuelle par le linter Supabase intégré (Lovable Cloud → Database → Linter) qui détecte automatiquement RLS désactivée, functions sans `search_path`, vues `SECURITY DEFINER`, etc.
 
 > 📌 Toute migration **doit** passer §G.13 (exit sans exception) **ET** §G.14 (linter sans warning critique) avant de tagger la release dans `RELEASES.md` (cf. Annexe D.3).
+
+---
+
+## Annexe H — CI: vérification DB automatisée
+
+Pour empêcher qu'une migration introduisant une faille (RLS désactivée, policy trop permissive, `audit_log` mutable, bucket privé exposé, etc.) ne soit taguée en production, le script **`scripts/verify-db.mjs`** exécute le bloc one-shot de §G.13 contre la base réelle et **fait échouer le build** au moindre écart.
+
+### H.1 Prérequis
+
+- `psql` disponible dans l'environnement CI (préinstallé sur les runners Lovable Cloud)
+- Variable d'environnement `SUPABASE_DB_URL` (secret managé) injectée pour le job
+
+### H.2 Usage local
+
+```bash
+node scripts/verify-db.mjs           # rapport humain
+node scripts/verify-db.mjs --json    # sortie machine pour CI
+```
+
+### H.3 Exit codes
+
+| Code | Signification | Action CI |
+|------|---------------|-----------|
+| `0` | Toutes les vérifications passent | ✅ Continuer (tag autorisé) |
+| `1` | Au moins une check de sécurité échoue | ❌ **Bloquer le build** |
+| `2` | Impossible de se connecter / `SUPABASE_DB_URL` manquant | ❌ **Bloquer le build** |
+
+### H.4 Compteurs vérifiés
+
+Le script reporte chaque catégorie individuellement avant de décider :
+
+- `no_rls` — tables `public.*` sans RLS activée
+- `no_policy` — tables avec RLS mais aucune policy
+- `role_leak` — policies non-SELECT exposées à `anon`/`public` sur tables sensibles
+- `perm` — policies `USING true` sur tables sensibles
+- `audit_writable` — policies `UPDATE`/`DELETE` sur `audit_log` ou `invoice_reminders`
+- `definer_leak` — fonctions `SECURITY DEFINER` sans `search_path` figé
+- `public_bucket` — buckets `kyc-documents`, `client-documents`, `expense-documents`, `deadline-documents` marqués `public = true`
+
+### H.5 Intégration dans le cycle de déploiement
+
+Insérer entre **Step 4 (Apply migrations)** et **Step 5 (Deploy edge functions)** :
+
+```
+4.  Apply migrations
+4.5 Run verify-db          ← node scripts/verify-db.mjs
+5.  Deploy edge functions
+6.  Tag release            ← bloqué si étape 4.5 échoue
+```
+
+### H.6 Exemple de workflow GitHub Actions
+
+```yaml
+- name: Verify DB security baseline
+  env:
+    SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+  run: node scripts/verify-db.mjs --json
+```
+
+### H.7 En cas d'échec
+
+1. Lire les compteurs imprimés par le script pour identifier la catégorie en faute.
+2. Cross-référencer avec les requêtes détaillées de §G.1 à §G.12 pour localiser la table/policy/fonction concernée.
+3. Corriger via une nouvelle migration (jamais en éditant la précédente) **ou** rollback selon les règles de §F.
+4. Re-tagger la release uniquement après que `verify-db.mjs` retourne exit `0`.
+
+> ⚠️ Ne jamais bypasser ce job (`continue-on-error: true` interdit). Si le check est cassé pour une raison légitime, ouvrir une exception documentée dans `RELEASES.md` avant de merger.

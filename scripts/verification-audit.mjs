@@ -1,0 +1,289 @@
+#!/usr/bin/env node
+/**
+ * Verification audit — runs the Annexe G security queries, captures
+ * counts + offending rows, and persists a versioned artifact linked
+ * to the deployment tag (read from --tag, $RELEASE_TAG, or git).
+ *
+ * Outputs (in --out, default /mnt/documents/verification-audits or ./audits):
+ *   - verification-<TAG>-<timestamp>.json    (machine-readable, full detail)
+ *   - verification-<TAG>-<timestamp>.md      (human summary for RELEASES.md)
+ *   - verification-latest.json               (symlink-style copy)
+ *
+ * Usage:
+ *   node scripts/verification-audit.mjs --tag v1.4.2
+ *   node scripts/verification-audit.mjs --tag v1.4.2 --out ./audits
+ *   RELEASE_TAG=v1.4.2 node scripts/verification-audit.mjs
+ *
+ * Requires SUPABASE_DB_URL.
+ *
+ * Exit codes:
+ *   0 → all checks passed (artifact records SUCCESS)
+ *   1 → one or more checks failed (artifact records FAILURE; build should fail)
+ *   2 → could not run queries / missing env
+ */
+
+import { spawn, spawnSync } from "node:child_process";
+import { mkdir, writeFile, copyFile, stat } from "node:fs/promises";
+import path from "node:path";
+
+// ----- Args -----------------------------------------------------------------
+const args = process.argv.slice(2);
+const getArg = (k, d) => {
+  const i = args.indexOf(k);
+  return i >= 0 ? args[i + 1] : d;
+};
+
+let TAG = getArg("--tag", process.env.RELEASE_TAG || null);
+const OUT_ARG = getArg("--out", null);
+
+const DB_URL = process.env.SUPABASE_DB_URL;
+if (!DB_URL) {
+  console.error("❌ SUPABASE_DB_URL not set");
+  process.exit(2);
+}
+
+if (!TAG) {
+  // Fallback: derive from git
+  const r = spawnSync("git", ["describe", "--tags", "--always", "--dirty"], { encoding: "utf8" });
+  TAG = r.status === 0 ? r.stdout.trim() : `untagged-${Date.now()}`;
+}
+const SAFE_TAG = TAG.replace(/[^A-Za-z0-9._-]/g, "_");
+
+// ----- Sensitive table list (kept in sync with Annexe G/H) ------------------
+const SENSITIVE_TABLES = [
+  "clients","invoices","invoice_lines","credit_notes","credit_note_lines","expenses",
+  "time_entries","kyc_documents","aml_assessments","ubo_records","audit_log",
+  "client_compliance","gdpr_data_requests","subscriptions","user_roles",
+  "company_profiles","contact_persons","client_mandates","client_acceptance",
+  "client_correspondence","client_notes","documents","tasks","deadlines",
+  "purchase_orders","purchase_order_lines","suppliers","email_templates",
+  "invoice_reminders","pdf_parse_jobs","profiles",
+];
+const SENSITIVE_LIT = SENSITIVE_TABLES.map((t) => `'${t}'`).join(",");
+
+// ----- Checks (each returns offending rows) ---------------------------------
+const CHECKS = [
+  {
+    id: "no_rls",
+    title: "Tables sans RLS",
+    severity: "fail",
+    sql: `SELECT c.relname AS table_name
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity=false
+          ORDER BY 1;`,
+  },
+  {
+    id: "rls_no_policy",
+    title: "Tables avec RLS mais aucune policy",
+    severity: "fail",
+    sql: `SELECT c.relname AS table_name
+          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity=true
+            AND NOT EXISTS (SELECT 1 FROM pg_policies p
+                            WHERE p.schemaname='public' AND p.tablename=c.relname)
+          ORDER BY 1;`,
+  },
+  {
+    id: "anon_write_leak",
+    title: "Policies non-SELECT exposées à anon/public sur tables sensibles",
+    severity: "fail",
+    sql: `SELECT tablename, policyname, cmd, roles::text AS roles
+          FROM pg_policies
+          WHERE schemaname='public'
+            AND tablename IN (${SENSITIVE_LIT})
+            AND ('anon' = ANY(roles) OR 'public' = ANY(roles))
+            AND cmd <> 'SELECT'
+          ORDER BY tablename, policyname;`,
+  },
+  {
+    id: "permissive_using_true",
+    title: "Policies USING true sur tables sensibles",
+    severity: "fail",
+    sql: `SELECT tablename, policyname, cmd
+          FROM pg_policies
+          WHERE schemaname='public'
+            AND qual='true'
+            AND tablename IN (${SENSITIVE_LIT})
+          ORDER BY tablename, policyname;`,
+  },
+  {
+    id: "audit_writable",
+    title: "audit_log / invoice_reminders mutables",
+    severity: "fail",
+    sql: `SELECT tablename, policyname, cmd
+          FROM pg_policies
+          WHERE schemaname='public'
+            AND tablename IN ('audit_log','invoice_reminders')
+            AND cmd IN ('UPDATE','DELETE')
+          ORDER BY 1,2;`,
+  },
+  {
+    id: "definer_search_path",
+    title: "Fonctions SECURITY DEFINER sans search_path figé",
+    severity: "fail",
+    sql: `SELECT p.proname AS function_name
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname='public' AND p.prosecdef=true
+            AND NOT EXISTS (
+              SELECT 1 FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) cfg
+              WHERE cfg LIKE 'search_path=%')
+          ORDER BY 1;`,
+  },
+  {
+    id: "public_buckets",
+    title: "Buckets sensibles marqués public",
+    severity: "fail",
+    sql: `SELECT id FROM storage.buckets
+          WHERE id IN ('kyc-documents','client-documents','expense-documents','deadline-documents')
+            AND public=true
+          ORDER BY 1;`,
+  },
+];
+
+// ----- Helpers --------------------------------------------------------------
+function runPsqlJson(sql) {
+  // Wrap query so psql returns a single JSON array
+  const wrapped = `SELECT coalesce(json_agg(t), '[]'::json) FROM (${sql.replace(/;\s*$/, "")}) t;`;
+  return new Promise((resolve) => {
+    const child = spawn(
+      "psql",
+      [DB_URL, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", wrapped],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let out = "", err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("error", (e) => resolve({ code: 2, rows: null, err: e.message }));
+    child.on("close", (code) => {
+      if (code !== 0) return resolve({ code, rows: null, err: err.trim() });
+      try {
+        resolve({ code: 0, rows: JSON.parse(out.trim() || "[]"), err: "" });
+      } catch (e) {
+        resolve({ code: 2, rows: null, err: `parse error: ${e.message}\nraw: ${out}` });
+      }
+    });
+  });
+}
+
+function gitMeta() {
+  const sh = (a) => {
+    const r = spawnSync("git", a, { encoding: "utf8" });
+    return r.status === 0 ? r.stdout.trim() : null;
+  };
+  return {
+    sha: sh(["rev-parse", "HEAD"]),
+    short_sha: sh(["rev-parse", "--short", "HEAD"]),
+    branch: sh(["rev-parse", "--abbrev-ref", "HEAD"]),
+  };
+}
+
+function toMarkdown(report) {
+  const L = [];
+  const icon = report.status === "PASS" ? "✅" : "❌";
+  L.push(`# Verification Audit — ${icon} ${report.status}`);
+  L.push("");
+  L.push(`- **Release tag:** \`${report.tag}\``);
+  L.push(`- **Generated:** ${report.generated_at}`);
+  L.push(`- **Database:** ${report.db_host}`);
+  if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
+  L.push(`- **Total failures:** ${report.summary.total_failures}`);
+  L.push("");
+  L.push(`## Check results`);
+  L.push("");
+  L.push(`| ID | Check | Status | Offending rows |`);
+  L.push(`|----|-------|:------:|---------------:|`);
+  for (const c of report.checks) {
+    const i = c.passed ? "✅" : c.error ? "⚠️" : "❌";
+    const cnt = c.error ? "—" : c.rows.length;
+    L.push(`| \`${c.id}\` | ${c.title} | ${i} | ${cnt} |`);
+  }
+  L.push("");
+  const failed = report.checks.filter((c) => !c.passed);
+  if (failed.length) {
+    L.push(`## Failure details`);
+    L.push("");
+    for (const c of failed) {
+      L.push(`### ❌ \`${c.id}\` — ${c.title}`);
+      L.push("");
+      if (c.error) {
+        L.push("```");
+        L.push(c.error);
+        L.push("```");
+      } else {
+        L.push("```json");
+        L.push(JSON.stringify(c.rows, null, 2));
+        L.push("```");
+      }
+      L.push("");
+    }
+  }
+  L.push(`---`);
+  L.push(`_Linked to deployment tag \`${report.tag}\`. Archive this file alongside the release entry in \`RELEASES.md\`._`);
+  return L.join("\n");
+}
+
+// ----- Main -----------------------------------------------------------------
+(async () => {
+  console.log(`\n🔒 Verification audit — tag ${TAG}\n`);
+
+  const checks = [];
+  for (const def of CHECKS) {
+    const { code, rows, err } = await runPsqlJson(def.sql);
+    if (code !== 0) {
+      console.log(`⚠️  ${def.id}: query error`);
+      checks.push({ ...def, sql: def.sql, passed: false, error: err, rows: [] });
+    } else {
+      const passed = rows.length === 0;
+      console.log(`${passed ? "✅" : "❌"} ${def.id}: ${rows.length} offending row(s)`);
+      checks.push({ ...def, sql: def.sql, passed, error: null, rows });
+    }
+  }
+
+  const totalFailures = checks.filter((c) => !c.passed).length;
+  const status = totalFailures === 0 ? "PASS" : "FAIL";
+
+  const report = {
+    schema_version: 1,
+    tag: TAG,
+    status,
+    generated_at: new Date().toISOString(),
+    db_host: (DB_URL.match(/@([^/?]+)/) || [, "unknown"])[1],
+    git: gitMeta(),
+    summary: {
+      total_checks: checks.length,
+      total_failures: totalFailures,
+      failing_check_ids: checks.filter((c) => !c.passed).map((c) => c.id),
+    },
+    checks,
+  };
+
+  // Resolve output dir
+  let outDir = OUT_ARG;
+  if (!outDir) {
+    try {
+      await stat("/mnt/documents");
+      outDir = "/mnt/documents/verification-audits";
+    } catch {
+      outDir = "./audits";
+    }
+  }
+  await mkdir(outDir, { recursive: true });
+
+  const ts = report.generated_at.replace(/[:.]/g, "-");
+  const baseName = `verification-${SAFE_TAG}-${ts}`;
+  const jsonPath = path.join(outDir, `${baseName}.json`);
+  const mdPath = path.join(outDir, `${baseName}.md`);
+  const latestPath = path.join(outDir, "verification-latest.json");
+
+  await writeFile(jsonPath, JSON.stringify(report, null, 2), "utf8");
+  await writeFile(mdPath, toMarkdown(report), "utf8");
+  await copyFile(jsonPath, latestPath);
+
+  console.log(`\n📦 Artifacts written:`);
+  console.log(`   • ${jsonPath}`);
+  console.log(`   • ${mdPath}`);
+  console.log(`   • ${latestPath}  (latest copy)`);
+  console.log(`\nResult: ${status === "PASS" ? "✅ PASS" : `❌ FAIL (${totalFailures} check(s))`}\n`);
+
+  process.exit(status === "PASS" ? 0 : 1);
+})();

@@ -1657,3 +1657,75 @@ Insérer entre **Step 4 (Apply migrations)** et **Step 5 (Deploy edge functions)
 4. Re-tagger la release uniquement après que `verify-db.mjs` retourne exit `0`.
 
 > ⚠️ Ne jamais bypasser ce job (`continue-on-error: true` interdit). Si le check est cassé pour une raison légitime, ouvrir une exception documentée dans `RELEASES.md` avant de merger.
+
+---
+
+## Annexe I — Rapport RLS / Policies automatisé
+
+Après chaque migration, **`scripts/rls-report.mjs`** génère un rapport (Markdown + HTML) listant chaque table `public.*`, son état RLS, ses policies, et un statut classifié (✅ OK · ⚠️ Warning · ❌ Failure). Idéal pour archiver une preuve de conformité par release.
+
+### I.1 Usage
+
+```bash
+node scripts/rls-report.mjs                  # md + html dans /mnt/documents (sinon ./reports)
+node scripts/rls-report.mjs --format md      # Markdown seul
+node scripts/rls-report.mjs --format html    # HTML seul
+node scripts/rls-report.mjs --out ./out      # dossier de sortie custom
+```
+
+Prérequis : `SUPABASE_DB_URL` exporté, `psql` disponible.
+
+### I.2 Contenu du rapport
+
+1. **En-tête** — timestamp UTC, host DB, nombre de tables scannées
+2. **Résumé** — compteurs ✅ / ⚠️ / ❌
+3. **Overview** — tableau (Table · RLS · #Policies · Status)
+4. **Policy details** — pour chaque table avec policies : nom, commande, rôles, expressions `USING` / `WITH CHECK` (tronquées à 60 car en MD, complètes en HTML)
+
+### I.3 Règles de classification
+
+| Status | Condition |
+|--------|-----------|
+| ❌ `RLS DISABLED` | `relrowsecurity = false` |
+| ❌ `RLS on, no policy` | RLS activée mais aucune policy sur table sensible |
+| ❌ `Anon write exposure` | Policy non-SELECT exposée à `anon`/`public` sur table sensible |
+| ⚠️ `USING true policy` | Policy `USING true` sur table sensible (acceptable seulement pour `app_settings`, `contact_messages`) |
+| ⚠️ `RLS on, no policy` | Cas idem mais sur table non listée comme sensible |
+| ✅ `OK` | Aucun pattern à risque détecté |
+
+La liste des tables sensibles (≈ 36 entrées) est codée en haut du script — la mettre à jour quand une nouvelle table métier est ajoutée.
+
+### I.4 Intégration CI
+
+Insérer **après** §H.5 (verify-db) pour produire l'artefact uploadable :
+
+```
+4.   Apply migrations
+4.5  Run verify-db                  ← bloque si baseline cassée
+4.6  Run rls-report                 ← génère artefact (jamais bloquant)
+5.   Deploy edge functions
+6.   Tag release  +  attach reports
+```
+
+Exemple GitHub Actions :
+
+```yaml
+- name: Generate RLS report
+  if: always()
+  env:
+    SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+  run: node scripts/rls-report.mjs --out reports
+
+- name: Upload RLS report
+  if: always()
+  uses: actions/upload-artifact@v4
+  with:
+    name: rls-report-${{ github.sha }}
+    path: reports/
+```
+
+### I.5 Archivage et conformité
+
+- Conserver le `.html` de chaque release tagguée (utile pour audits ITAA / GDPR)
+- Lier le rapport dans `RELEASES.md` (cf. Annexe D.3) à côté de la migration concernée
+- En cas de différence inattendue entre deux rapports consécutifs, traiter comme une régression sécurité et déclencher §F (rollback ou migration corrective)

@@ -1729,3 +1729,134 @@ Exemple GitHub Actions :
 - Conserver le `.html` de chaque release tagguée (utile pour audits ITAA / GDPR)
 - Lier le rapport dans `RELEASES.md` (cf. Annexe D.3) à côté de la migration concernée
 - En cas de différence inattendue entre deux rapports consécutifs, traiter comme une régression sécurité et déclencher §F (rollback ou migration corrective)
+
+---
+
+## Annexe J — Audit versionné des vérifications DB
+
+`scripts/verification-audit.mjs` exécute chaque check de l'Annexe G individuellement, **capture les lignes fautives** (pas seulement un compteur), et persiste un artefact JSON + Markdown **lié au tag de release**. Cet artefact constitue la preuve auditable de l'état de sécurité au moment du déploiement.
+
+### J.1 Différence avec §H (verify-db) et §I (rls-report)
+
+| Script | Rôle | Sortie | Bloque le build ? |
+|--------|------|--------|-------------------|
+| `verify-db.mjs` (§H) | Gate go/no-go rapide | stdout + exit code | ✅ Oui |
+| `rls-report.mjs` (§I) | Snapshot lisible global | MD + HTML | ❌ Non |
+| `verification-audit.mjs` (§J) | **Preuve versionnée par release** | JSON + MD avec rows fautives | ✅ Oui |
+
+### J.2 Usage
+
+```bash
+# Tag explicite
+node scripts/verification-audit.mjs --tag v1.4.2
+
+# Tag depuis l'env CI
+RELEASE_TAG=v1.4.2 node scripts/verification-audit.mjs
+
+# Fallback automatique : `git describe --tags --always --dirty`
+node scripts/verification-audit.mjs
+
+# Output custom
+node scripts/verification-audit.mjs --tag v1.4.2 --out ./audits
+```
+
+### J.3 Format de l'artefact JSON
+
+```json
+{
+  "schema_version": 1,
+  "tag": "v1.4.2",
+  "status": "PASS",
+  "generated_at": "2026-04-29T14:32:11.482Z",
+  "db_host": "db.fkkvnjsgiendzuwpimol.supabase.co",
+  "git": { "sha": "...", "short_sha": "a1b2c3d", "branch": "main" },
+  "summary": {
+    "total_checks": 7,
+    "total_failures": 0,
+    "failing_check_ids": []
+  },
+  "checks": [
+    {
+      "id": "no_rls",
+      "title": "Tables sans RLS",
+      "severity": "fail",
+      "sql": "SELECT ...",
+      "passed": true,
+      "error": null,
+      "rows": []
+    }
+    // ... 1 entrée par check
+  ]
+}
+```
+
+### J.4 Checks capturés
+
+| ID | Description | Données collectées en cas d'échec |
+|----|-------------|------------------------------------|
+| `no_rls` | Tables `public.*` sans RLS | Liste des `table_name` |
+| `rls_no_policy` | RLS activée mais aucune policy | Liste des `table_name` |
+| `anon_write_leak` | Policy non-SELECT pour `anon`/`public` sur table sensible | `tablename`, `policyname`, `cmd`, `roles` |
+| `permissive_using_true` | Policy `USING true` sur table sensible | `tablename`, `policyname`, `cmd` |
+| `audit_writable` | `audit_log` / `invoice_reminders` avec policy UPDATE/DELETE | `tablename`, `policyname`, `cmd` |
+| `definer_search_path` | `SECURITY DEFINER` sans `search_path` figé | `function_name` |
+| `public_buckets` | Buckets sensibles marqués `public=true` | `id` du bucket |
+
+### J.5 Fichiers produits
+
+À chaque exécution, dans `/mnt/documents/verification-audits/` (sandbox Lovable) ou `./audits/` (local) :
+
+- `verification-<TAG>-<ISO>.json` — artefact complet
+- `verification-<TAG>-<ISO>.md` — résumé humain (à coller dans `RELEASES.md`)
+- `verification-latest.json` — copie du dernier audit (utile pour diff CI)
+
+### J.6 Liaison avec le tag de release
+
+Workflow recommandé :
+
+```
+4.   Apply migrations
+4.5  verify-db                                    ← gate rapide (§H)
+4.6  verification-audit --tag $NEW_TAG            ← artefact + gate détaillé
+4.7  rls-report                                   ← snapshot global (§I)
+5.   Deploy edge functions
+6.   git tag $NEW_TAG  +  attach 4.6 + 4.7
+7.   Add entry to RELEASES.md citant le .md de §J.6
+```
+
+### J.7 Exemple GitHub Actions
+
+```yaml
+- name: Verification audit
+  env:
+    SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    RELEASE_TAG: ${{ github.ref_name }}
+  run: node scripts/verification-audit.mjs
+
+- name: Upload verification artifact
+  if: always()
+  uses: actions/upload-artifact@v4
+  with:
+    name: verification-${{ github.ref_name }}
+    path: |
+      audits/verification-${{ github.ref_name }}-*.json
+      audits/verification-${{ github.ref_name }}-*.md
+    retention-days: 365
+```
+
+### J.8 Diff entre deux releases
+
+Comme `verification-latest.json` est toujours à jour, il est trivial de comparer deux releases :
+
+```bash
+diff <(jq -S . audits/verification-v1.4.1-*.json) \
+     <(jq -S . audits/verification-v1.4.2-*.json)
+```
+
+Toute apparition d'une ligne dans `checks[].rows` entre deux versions doit être traitée comme une régression sécurité (déclencher §F).
+
+### J.9 Conservation
+
+- **Rétention CI :** 365 jours minimum (audit ITAA)
+- **Archive long terme :** copier les `.json` des releases majeures dans le bucket `audit-archive` (à créer si la conformité l'exige)
+- **Liaison `RELEASES.md` :** chaque entrée de release **doit** citer le nom du fichier d'audit correspondant

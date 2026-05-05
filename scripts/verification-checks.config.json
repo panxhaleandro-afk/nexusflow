@@ -1,0 +1,14 @@
+{
+  "$schema": "./verification-checks.schema.json",
+  "description": "Severity configuration for automated DB verification checks. 'critical' failures fail the CI build (exit 1). 'warning' failures are reported but do not fail the build (exit 0). Unknown checks default to 'critical' (fail-closed).",
+  "default_severity": "critical",
+  "checks": {
+    "no_rls":               { "severity": "critical", "rationale": "Tables without RLS leak data across tenants." },
+    "rls_no_policy":        { "severity": "critical", "rationale": "RLS enabled with no policy = total lockout or, with FORCE off, full access." },
+    "anon_write_leak":      { "severity": "critical", "rationale": "Anonymous write access on sensitive tables = direct GDPR breach." },
+    "permissive_using_true":{ "severity": "critical", "rationale": "USING true on sensitive tables bypasses tenant isolation." },
+    "audit_writable":       { "severity": "critical", "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
+    "definer_search_path":  { "severity": "warning",  "rationale": "Hardening recommendation; only exploitable via privileged schema injection." },
+    "public_buckets":       { "severity": "critical", "rationale": "Public buckets expose KYC / client documents." }
+  }
+}

@@ -1931,3 +1931,74 @@ Lors d'une revue ITAA / GDPR :
 1. Ouvrir `RELEASES.md` → repérer le tag déployé.
 2. Cliquer sur le lien JSON ou Markdown du bloc 🔒 Verification audit.
 3. Croiser avec `audits/audit-index.json` pour voir tous les runs (re-run après hotfix, etc.).
+
+---
+
+## Annexe L — Sévérité configurable des checks (`verification-checks.config.json`)
+
+Le fichier `scripts/verification-checks.config.json` classe chaque check de l'Annexe J comme **`critical`** ou **`warning`**. Cela permet de découpler la sévérité opérationnelle de la simple présence d'une anomalie.
+
+### L.1 Règle CI
+
+- **`critical` failure** → exit code `1` → **CI échoue**, déploiement bloqué.
+- **`warning` failure** → exit code `0` → CI **passe**, l'anomalie est consignée dans l'artefact + le résumé console.
+- **Default** : `critical` (fail-closed). Tout nouveau check inconnu fait échouer le build par défaut.
+
+### L.2 Format du fichier
+
+```json
+{
+  "default_severity": "critical",
+  "checks": {
+    "no_rls":               { "severity": "critical", "rationale": "..." },
+    "definer_search_path":  { "severity": "warning",  "rationale": "..." }
+  }
+}
+```
+
+### L.3 Classement actuel
+
+| Check | Sévérité | Justification |
+|---|---|---|
+| `no_rls` | 🔴 critical | Fuite trans-tenant immédiate |
+| `rls_no_policy` | 🔴 critical | Lockout total ou accès complet selon FORCE |
+| `anon_write_leak` | 🔴 critical | Brèche GDPR directe |
+| `permissive_using_true` | 🔴 critical | Bypass d'isolation |
+| `audit_writable` | 🔴 critical | Casse la non-répudiation ITAA |
+| `public_buckets` | 🔴 critical | Exposition KYC / docs clients |
+| `definer_search_path` | ⚠️ warning | Hardening, exploitable seulement via injection schema |
+
+### L.4 Usage
+
+```bash
+# Mode standard : warnings n'échouent pas le build
+node scripts/verification-audit.mjs --tag v1.4.2
+
+# Mode strict : warnings traités comme critical (audit interne / pré-release majeure)
+node scripts/verification-audit.mjs --tag v1.4.2 --strict
+
+# Config alternative
+node scripts/verification-audit.mjs --config ./ops/checks-prod.json
+```
+
+### L.5 Champs ajoutés au rapport JSON
+
+```json
+{
+  "schema_version": 2,
+  "severity_config": "scripts/verification-checks.config.json",
+  "strict_mode": false,
+  "summary": {
+    "total_failures": 2,
+    "critical_failures": 0,
+    "warning_failures": 2,
+    "critical_check_ids": [],
+    "warning_check_ids": ["definer_search_path", "..."]
+  },
+  "checks": [{ "id": "no_rls", "severity": "critical", "passed": true, "rows": [] }]
+}
+```
+
+### L.6 Reclasser un check
+
+Modifier `scripts/verification-checks.config.json`, commit + PR avec justification dans la `rationale`. **Ne jamais reclasser silencieusement un check `critical` en `warning` sans review sécurité explicite.**

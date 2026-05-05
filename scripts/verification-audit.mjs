@@ -215,16 +215,18 @@ function toMarkdown(report) {
   L.push(`- **Generated:** ${report.generated_at}`);
   L.push(`- **Database:** ${report.db_host}`);
   if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
-  L.push(`- **Total failures:** ${report.summary.total_failures}`);
+  L.push(`- **Total failures:** ${report.summary.total_failures} (critical: ${report.summary.critical_failures ?? 0}, warning: ${report.summary.warning_failures ?? 0})`);
+  if (report.severity_config) L.push(`- **Severity config:** \`${report.severity_config}\`${report.strict_mode ? " (strict)" : ""}`);
   L.push("");
   L.push(`## Check results`);
   L.push("");
-  L.push(`| ID | Check | Status | Offending rows |`);
-  L.push(`|----|-------|:------:|---------------:|`);
+  L.push(`| ID | Check | Severity | Status | Offending rows |`);
+  L.push(`|----|-------|----------|:------:|---------------:|`);
   for (const c of report.checks) {
-    const i = c.passed ? "✅" : c.error ? "⚠️" : "❌";
+    const sev = c.severity === "warning" ? "⚠️ warning" : "🔴 critical";
+    const i = c.passed ? "✅" : c.error ? "⚠️" : c.severity === "warning" ? "⚠️" : "❌";
     const cnt = c.error ? "—" : c.rows.length;
-    L.push(`| \`${c.id}\` | ${c.title} | ${i} | ${cnt} |`);
+    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${i} | ${cnt} |`);
   }
   L.push("");
   const failed = report.checks.filter((c) => !c.passed);

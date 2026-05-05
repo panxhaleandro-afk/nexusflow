@@ -1860,3 +1860,74 @@ Toute apparition d'une ligne dans `checks[].rows` entre deux versions doit être
 - **Rétention CI :** 365 jours minimum (audit ITAA)
 - **Archive long terme :** copier les `.json` des releases majeures dans le bucket `audit-archive` (à créer si la conformité l'exige)
 - **Liaison `RELEASES.md` :** chaque entrée de release **doit** citer le nom du fichier d'audit correspondant
+
+---
+
+## Annexe K — Index d'audits taggé par déploiement (`scripts/audit-index.mjs`)
+
+Ce script consolide tous les artefacts produits par `scripts/verification-audit.mjs` (Annexe J) et les relie à l'entrée correspondante dans `RELEASES.md`.
+
+### K.1 Ce que le script produit
+
+Dans le dossier d'audits (`/mnt/documents/verification-audits` ou `./audits`) :
+
+- **`audit-index.json`** — index machine groupé par tag (dernier run + historique).
+- **`audit-index.md`** — table lisible : tag → statut → JSON + Markdown.
+
+À la racine du repo :
+
+- **`RELEASES.md`** — pour chaque tag détecté, insère ou met à jour un bloc encadré par `<!-- audit:start --> ... <!-- audit:end -->` contenant :
+  - Statut (`✅ PASS` / `❌ FAIL`), `generated_at`, total checks, failures, `failing_check_ids`
+  - Commit SHA + branche
+  - Liens relatifs vers le `.json` et le `.md` de l'audit
+
+Si une section `## <tag>` n'existe pas encore dans `RELEASES.md`, un stub est créé.
+
+### K.2 Usage
+
+```bash
+# Après chaque exécution de verification-audit.mjs
+node scripts/audit-index.mjs
+
+# Dossier explicite + chemin RELEASES.md alternatif
+node scripts/audit-index.mjs --dir ./audits --releases ./RELEASES.md
+
+# Mettre à jour uniquement l'index (pas RELEASES.md)
+node scripts/audit-index.mjs --no-releases
+```
+
+### K.3 Intégration au cycle de déploiement
+
+Insérer **après** l'étape 4.7 (verification-audit) et **avant** la création du tag final :
+
+```yaml
+- name: Run verification audit
+  env:
+    SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    RELEASE_TAG: ${{ github.ref_name }}
+  run: node scripts/verification-audit.mjs
+
+- name: Update audit index + RELEASES.md
+  run: node scripts/audit-index.mjs --dir ./audits
+
+- name: Commit RELEASES.md update
+  run: |
+    git config user.name  "ci-bot"
+    git config user.email "ci@nexusflow.local"
+    git add RELEASES.md audits/audit-index.json audits/audit-index.md
+    git commit -m "chore(release): link audit artifacts for ${{ github.ref_name }}" || echo "nothing to commit"
+    git push
+```
+
+### K.4 Convention de nommage / idempotence
+
+- Le bloc `<!-- audit:start --> ... <!-- audit:end -->` est **remplacé** à chaque run pour le tag courant — pas de duplication.
+- Un seul bloc d'audit par section de release (toujours le **dernier** run du tag).
+- L'historique complet reste consultable dans `audit-index.md` → section "Historical runs".
+
+### K.5 Revue / preuve d'audit
+
+Lors d'une revue ITAA / GDPR :
+1. Ouvrir `RELEASES.md` → repérer le tag déployé.
+2. Cliquer sur le lien JSON ou Markdown du bloc 🔒 Verification audit.
+3. Croiser avec `audits/audit-index.json` pour voir tous les runs (re-run après hotfix, etc.).

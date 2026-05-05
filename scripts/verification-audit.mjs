@@ -255,33 +255,47 @@ function toMarkdown(report) {
 (async () => {
   console.log(`\n🔒 Verification audit — tag ${TAG}\n`);
 
+  const sevCfg = await loadSeverityConfig(CONFIG_ARG);
+  if (sevCfg.source) console.log(`⚙️  Severity config: ${sevCfg.source}${STRICT ? " (strict mode)" : ""}`);
+
   const checks = [];
   for (const def of CHECKS) {
+    const severity = severityFor(sevCfg, def.id);
     const { code, rows, err } = await runPsqlJson(def.sql);
+    const base = { ...def, severity, sql: def.sql };
     if (code !== 0) {
-      console.log(`⚠️  ${def.id}: query error`);
-      checks.push({ ...def, sql: def.sql, passed: false, error: err, rows: [] });
+      console.log(`⚠️  ${def.id} [${severity}]: query error`);
+      checks.push({ ...base, passed: false, error: err, rows: [] });
     } else {
       const passed = rows.length === 0;
-      console.log(`${passed ? "✅" : "❌"} ${def.id}: ${rows.length} offending row(s)`);
-      checks.push({ ...def, sql: def.sql, passed, error: null, rows });
+      const icon = passed ? "✅" : severity === "critical" ? "❌" : "⚠️ ";
+      console.log(`${icon} ${def.id} [${severity}]: ${rows.length} offending row(s)`);
+      checks.push({ ...base, passed, error: null, rows });
     }
   }
 
-  const totalFailures = checks.filter((c) => !c.passed).length;
-  const status = totalFailures === 0 ? "PASS" : "FAIL";
+  const failed = checks.filter((c) => !c.passed);
+  const criticalFailures = failed.filter((c) => c.severity === "critical");
+  const warningFailures = failed.filter((c) => c.severity === "warning");
+  const status = criticalFailures.length === 0 ? "PASS" : "FAIL";
 
   const report = {
-    schema_version: 1,
+    schema_version: 2,
     tag: TAG,
     status,
     generated_at: new Date().toISOString(),
     db_host: (DB_URL.match(/@([^/?]+)/) || [, "unknown"])[1],
     git: gitMeta(),
+    severity_config: sevCfg.source,
+    strict_mode: STRICT,
     summary: {
       total_checks: checks.length,
-      total_failures: totalFailures,
-      failing_check_ids: checks.filter((c) => !c.passed).map((c) => c.id),
+      total_failures: failed.length,
+      critical_failures: criticalFailures.length,
+      warning_failures: warningFailures.length,
+      failing_check_ids: failed.map((c) => c.id),
+      critical_check_ids: criticalFailures.map((c) => c.id),
+      warning_check_ids: warningFailures.map((c) => c.id),
     },
     checks,
   };
@@ -312,7 +326,11 @@ function toMarkdown(report) {
   console.log(`   • ${jsonPath}`);
   console.log(`   • ${mdPath}`);
   console.log(`   • ${latestPath}  (latest copy)`);
-  console.log(`\nResult: ${status === "PASS" ? "✅ PASS" : `❌ FAIL (${totalFailures} check(s))`}\n`);
+  console.log(
+    `\nResult: ${status === "PASS"
+      ? `✅ PASS${warningFailures.length ? ` (${warningFailures.length} warning(s))` : ""}`
+      : `❌ FAIL — ${criticalFailures.length} critical, ${warningFailures.length} warning`}\n`
+  );
 
   process.exit(status === "PASS" ? 0 : 1);
 })();

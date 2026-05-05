@@ -23,8 +23,9 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, writeFile, copyFile, stat } from "node:fs/promises";
+import { mkdir, writeFile, copyFile, stat, readFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // ----- Args -----------------------------------------------------------------
 const args = process.argv.slice(2);
@@ -32,9 +33,37 @@ const getArg = (k, d) => {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : d;
 };
+const hasFlag = (k) => args.includes(k);
 
 let TAG = getArg("--tag", process.env.RELEASE_TAG || null);
 const OUT_ARG = getArg("--out", null);
+const CONFIG_ARG = getArg(
+  "--config",
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "verification-checks.config.json")
+);
+const STRICT = hasFlag("--strict"); // treat warnings as critical
+
+// ----- Severity config ------------------------------------------------------
+async function loadSeverityConfig(p) {
+  try {
+    const raw = await readFile(p, "utf8");
+    const cfg = JSON.parse(raw);
+    return {
+      default_severity: cfg.default_severity === "warning" ? "warning" : "critical",
+      checks: cfg.checks || {},
+      source: p,
+    };
+  } catch (e) {
+    console.warn(`⚠️  Could not load severity config (${p}): ${e.message}. Using fail-closed defaults.`);
+    return { default_severity: "critical", checks: {}, source: null };
+  }
+}
+function severityFor(cfg, id) {
+  const entry = cfg.checks[id];
+  const sev = entry?.severity === "warning" ? "warning" : entry?.severity === "critical" ? "critical" : cfg.default_severity;
+  if (STRICT && sev === "warning") return "critical";
+  return sev;
+}
 
 const DB_URL = process.env.SUPABASE_DB_URL;
 if (!DB_URL) {

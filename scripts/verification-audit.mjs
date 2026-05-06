@@ -352,7 +352,15 @@ function toMarkdown(report) {
     const base = { ...def, severity, threshold, row_limit: rowLimit, sql: def.sql };
     if (code !== 0) {
       console.log(`⚠️  ${def.id} [${severity}]: query error`);
-      checks.push({ ...base, passed: false, error: err, rows: [], row_count: 0, within_threshold: false, truncated: false });
+      checks.push({
+        ...base, passed: false, error: err, rows: [], row_count: 0,
+        within_threshold: false, truncated: false,
+        threshold_decision: {
+          outcome: "error",
+          reason: `Query failed before threshold could be evaluated: ${err?.split("\n")[0] || "unknown error"}`,
+          row_count: 0, threshold, row_limit: rowLimit, fetch_cap: fetchPlusOne, truncated: false,
+        },
+      });
     } else {
       const fetched = rows.length;
       const truncated = fetchPlusOne > 0 && fetched >= fetchPlusOne;
@@ -371,7 +379,33 @@ function toMarkdown(report) {
         truncated ? "truncated" : null,
       ].filter(Boolean).join(", ");
       console.log(`${icon} ${def.id} [${severity}]: ${truncated ? `≥${rowCount}` : rowCount} offending row(s)${tail ? ` (${tail})` : ""}`);
-      checks.push({ ...base, passed, error: null, rows: reportedRows, row_count: rowCount, within_threshold: withinThreshold, truncated });
+
+      // Human-readable explanation of the pass/fail decision for triage.
+      let outcome, reason;
+      if (rowCount === 0) {
+        outcome = "clean";
+        reason = `0 offending rows ≤ threshold ${threshold} → check passes cleanly.`;
+      } else if (withinThreshold) {
+        outcome = "within_threshold";
+        reason = `${rowCount} offending row(s) ≤ threshold ${threshold} → tolerated, check passes (severity ${severity}).`;
+      } else if (truncated) {
+        outcome = "exceeded_truncated";
+        reason = `Fetched ${fetched} row(s) (cap ${fetchPlusOne}) → at least ${rowCount} offending row(s) > threshold ${threshold}. Result truncated by row_limit=${rowLimit}; the actual count is higher. Check fails as ${severity}.`;
+      } else {
+        outcome = "exceeded";
+        reason = `${rowCount} offending row(s) > threshold ${threshold} → check fails as ${severity}.`;
+      }
+
+      checks.push({
+        ...base, passed, error: null, rows: reportedRows,
+        row_count: rowCount, within_threshold: withinThreshold, truncated,
+        threshold_decision: {
+          outcome, reason,
+          row_count: rowCount, threshold, row_limit: rowLimit,
+          fetch_cap: fetchPlusOne, fetched, truncated,
+          severity, passed,
+        },
+      });
     }
   }
 

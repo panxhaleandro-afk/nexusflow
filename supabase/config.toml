@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.peppol-webhook]
 verify_jwt = false
+
+[functions.peppol-recheck-cron]
+verify_jwt = false

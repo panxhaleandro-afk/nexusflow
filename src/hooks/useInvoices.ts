@@ -91,8 +91,9 @@ export function useCreateInvoice() {
         if (lineErr) throw lineErr;
       }
 
-      // Mark time entries as invoiced
-      const timeEntryIds = lines.map((l) => l.time_entry_id).filter(Boolean) as string[];
+      // Mark time entries as invoiced (use explicit list if provided, else from lines)
+      const fromLines = lines.map((l) => l.time_entry_id).filter(Boolean) as string[];
+      const timeEntryIds = Array.from(new Set([...(time_entry_ids ?? []), ...fromLines]));
       if (timeEntryIds.length > 0) {
         await supabase
           .from("time_entries")

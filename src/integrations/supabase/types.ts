@@ -543,6 +543,10 @@ export type Database = {
           legal_mentions: string | null
           logo_url: string | null
           payment_terms: string | null
+          peppol_api_key: string | null
+          peppol_provider: string
+          peppol_sender_id: string | null
+          peppol_test_mode: boolean
           phone: string | null
           postal_code: string | null
           secondary_color: string | null
@@ -567,6 +571,10 @@ export type Database = {
           legal_mentions?: string | null
           logo_url?: string | null
           payment_terms?: string | null
+          peppol_api_key?: string | null
+          peppol_provider?: string
+          peppol_sender_id?: string | null
+          peppol_test_mode?: boolean
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
@@ -591,6 +599,10 @@ export type Database = {
           legal_mentions?: string | null
           logo_url?: string | null
           payment_terms?: string | null
+          peppol_api_key?: string | null
+          peppol_provider?: string
+          peppol_sender_id?: string | null
+          peppol_test_mode?: boolean
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
@@ -1139,7 +1151,11 @@ export type Database = {
           invoice_number: string
           issue_date: string
           notes: string | null
+          peppol_delivered_at: string | null
+          peppol_error: string | null
           peppol_id: string | null
+          peppol_message_id: string | null
+          peppol_sent_at: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
@@ -1158,7 +1174,11 @@ export type Database = {
           invoice_number: string
           issue_date?: string
           notes?: string | null
+          peppol_delivered_at?: string | null
+          peppol_error?: string | null
           peppol_id?: string | null
+          peppol_message_id?: string | null
+          peppol_sent_at?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
@@ -1177,7 +1197,11 @@ export type Database = {
           invoice_number?: string
           issue_date?: string
           notes?: string | null
+          peppol_delivered_at?: string | null
+          peppol_error?: string | null
           peppol_id?: string | null
+          peppol_message_id?: string | null
+          peppol_sent_at?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
@@ -1323,6 +1347,66 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      peppol_transmissions: {
+        Row: {
+          attempt_number: number
+          created_at: string
+          created_by: string
+          direction: string
+          document_type: string | null
+          error: string | null
+          id: string
+          invoice_id: string
+          message_id: string | null
+          mlr_received_at: string | null
+          participant_id_receiver: string | null
+          participant_id_sender: string | null
+          provider: string
+          request_payload: string | null
+          response_body: Json | null
+          response_status: number | null
+          status: string
+        }
+        Insert: {
+          attempt_number: number
+          created_at?: string
+          created_by: string
+          direction?: string
+          document_type?: string | null
+          error?: string | null
+          id?: string
+          invoice_id: string
+          message_id?: string | null
+          mlr_received_at?: string | null
+          participant_id_receiver?: string | null
+          participant_id_sender?: string | null
+          provider: string
+          request_payload?: string | null
+          response_body?: Json | null
+          response_status?: number | null
+          status?: string
+        }
+        Update: {
+          attempt_number?: number
+          created_at?: string
+          created_by?: string
+          direction?: string
+          document_type?: string | null
+          error?: string | null
+          id?: string
+          invoice_id?: string
+          message_id?: string | null
+          mlr_received_at?: string | null
+          participant_id_receiver?: string | null
+          participant_id_sender?: string | null
+          provider?: string
+          request_payload?: string | null
+          response_body?: Json | null
+          response_status?: number | null
+          status?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {

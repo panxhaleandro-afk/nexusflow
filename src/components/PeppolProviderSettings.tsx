@@ -135,6 +135,23 @@ export function PeppolProviderSettings() {
             Stockée chiffrée dans votre profil. Visible uniquement par vous.
           </p>
         </div>
+        {provider !== "mock" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="endpoint-url">URL de l'endpoint (optionnel)</Label>
+            <Input
+              id="endpoint-url"
+              placeholder={provider === "falco" ? "https://api.falco.be" : "https://api.exemple.com"}
+              value={endpointUrl}
+              onChange={(e) => setEndpointUrl(e.target.value)}
+              className="font-mono"
+            />
+            <p className="text-xs text-muted-foreground">
+              {provider === "falco"
+                ? "Par défaut https://api.falco.be. Modifiez seulement si Falco vous a fourni une URL dédiée."
+                : "Override de l'URL de base si votre fournisseur utilise un environnement personnalisé."}
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between rounded-md border p-3">
           <div>
             <Label htmlFor="test-mode" className="cursor-pointer">Mode test</Label>

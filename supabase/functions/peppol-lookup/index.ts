@@ -116,6 +116,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const clientId = typeof body.client_id === "string" ? body.client_id : null;
+    const source = typeof body.source === "string" ? body.source : "manual";
     if (!clientId || !/^[0-9a-f-]{36}$/i.test(clientId)) {
       return json({ error: "client_id (uuid) required" }, 400);
     }

@@ -27,6 +27,7 @@ export function PeppolProviderSettings() {
   const [senderId, setSenderId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [testMode, setTestMode] = useState(true);
+  const [endpointUrl, setEndpointUrl] = useState("");
 
   useEffect(() => {
     if (!user) return;

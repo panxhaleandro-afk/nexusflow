@@ -290,6 +290,7 @@ function toMarkdown(report) {
   if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
   L.push(`- **Total failures:** ${report.summary.total_failures} (critical: ${report.summary.critical_failures ?? 0}, warning: ${report.summary.warning_failures ?? 0})`);
   if (report.severity_config) L.push(`- **Severity config:** \`${report.severity_config}\`${report.strict_mode ? " (strict)" : ""}`);
+  if (report.schema) L.push(`- **Schema:** v${report.schema.version} (min compatible: v${report.schema.min_compatible_version}) — \`${report.schema.id}\``);
   L.push("");
   L.push(`## Check results`);
   L.push("");

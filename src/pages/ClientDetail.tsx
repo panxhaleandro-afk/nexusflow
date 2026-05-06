@@ -26,7 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil, AlertTriangle, CalendarClock } from "lucide-react";
+import { ArrowLeft, Plus, Building2, Mail, Phone, MapPin, Send, User, CalendarPlus, Cake, Hash, FileText, Globe, Pencil, AlertTriangle, CalendarClock, Radio, Loader2 } from "lucide-react";
 import ClientEditDialog from "@/components/ClientEditDialog";
 import FiscalPortalsCard from "@/components/FiscalPortalsCard";
 import BceLookupButton from "@/components/BceLookupButton";
@@ -35,6 +35,8 @@ import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
 import ContactPersonsTab from "@/components/ContactPersonsTab";
 import DocumentsTab from "@/components/DocumentsTab";
+import PeppolStatusBadge from "@/components/PeppolStatusBadge";
+import { usePeppolLookup } from "@/hooks/usePeppolLookup";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
@@ -55,6 +57,7 @@ export default function ClientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const peppolLookup = usePeppolLookup();
   const { data: client, isLoading } = useClient(id);
   const linkedClientId = (client as any)?.linked_client_id;
   const { data: linkedClient } = useLinkedClient(linkedClientId);
@@ -346,6 +349,31 @@ export default function ClientDetail() {
                     <span className="capitalize">{(client as any).ago_month}</span>
                   </div>
                 )}
+                <div className="flex items-center gap-2 text-sm pt-2 border-t border-border/50">
+                  <Radio className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">PEPPOL:</span>
+                  <PeppolStatusBadge
+                    capable={(client as any).peppol_capable}
+                    participantId={(client as any).peppol_participant_id}
+                    documentTypes={(client as any).peppol_document_types}
+                    lookupAt={(client as any).peppol_lookup_at}
+                    error={(client as any).peppol_lookup_error}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto h-7 gap-1.5 text-xs"
+                    disabled={peppolLookup.isPending}
+                    onClick={() => peppolLookup.mutate(client.id)}
+                  >
+                    {peppolLookup.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Radio className="h-3 w-3" />
+                    )}
+                    Vérifier
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>

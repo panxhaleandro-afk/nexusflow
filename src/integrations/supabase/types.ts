@@ -427,7 +427,13 @@ export type Database = {
           myminfin_access: string | null
           nace_codes: string[] | null
           payment_delay_days: number | null
+          peppol_capable: boolean | null
+          peppol_document_types: string[] | null
           peppol_endpoint_id: string | null
+          peppol_lookup_at: string | null
+          peppol_lookup_error: string | null
+          peppol_participant_id: string | null
+          peppol_smp_url: string | null
           phone: string | null
           postal_code: string | null
           start_date: string | null
@@ -457,7 +463,13 @@ export type Database = {
           myminfin_access?: string | null
           nace_codes?: string[] | null
           payment_delay_days?: number | null
+          peppol_capable?: boolean | null
+          peppol_document_types?: string[] | null
           peppol_endpoint_id?: string | null
+          peppol_lookup_at?: string | null
+          peppol_lookup_error?: string | null
+          peppol_participant_id?: string | null
+          peppol_smp_url?: string | null
           phone?: string | null
           postal_code?: string | null
           start_date?: string | null
@@ -487,7 +499,13 @@ export type Database = {
           myminfin_access?: string | null
           nace_codes?: string[] | null
           payment_delay_days?: number | null
+          peppol_capable?: boolean | null
+          peppol_document_types?: string[] | null
           peppol_endpoint_id?: string | null
+          peppol_lookup_at?: string | null
+          peppol_lookup_error?: string | null
+          peppol_participant_id?: string | null
+          peppol_smp_url?: string | null
           phone?: string | null
           postal_code?: string | null
           start_date?: string | null

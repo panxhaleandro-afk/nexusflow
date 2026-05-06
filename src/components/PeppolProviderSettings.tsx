@@ -27,20 +27,22 @@ export function PeppolProviderSettings() {
   const [senderId, setSenderId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [testMode, setTestMode] = useState(true);
+  const [endpointUrl, setEndpointUrl] = useState("");
 
   useEffect(() => {
     if (!user) return;
     supabase
       .from("company_profiles")
-      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode")
+      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode, peppol_endpoint_url")
       .eq("user_id", user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data }: any) => {
         if (data) {
           setProvider(data.peppol_provider ?? "mock");
           setSenderId(data.peppol_sender_id ?? "");
           setApiKey(data.peppol_api_key ?? "");
           setTestMode(data.peppol_test_mode ?? true);
+          setEndpointUrl(data.peppol_endpoint_url ?? "");
         }
         setLoading(false);
       });
@@ -58,6 +60,7 @@ export function PeppolProviderSettings() {
           peppol_sender_id: senderId.trim() || null,
           peppol_api_key: apiKey.trim() || null,
           peppol_test_mode: testMode,
+          peppol_endpoint_url: endpointUrl.trim() || null,
         },
         { onConflict: "user_id" },
       );
@@ -132,6 +135,23 @@ export function PeppolProviderSettings() {
             Stockée chiffrée dans votre profil. Visible uniquement par vous.
           </p>
         </div>
+        {provider !== "mock" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="endpoint-url">URL de l'endpoint (optionnel)</Label>
+            <Input
+              id="endpoint-url"
+              placeholder={provider === "falco" ? "https://api.falco.be" : "https://api.exemple.com"}
+              value={endpointUrl}
+              onChange={(e) => setEndpointUrl(e.target.value)}
+              className="font-mono"
+            />
+            <p className="text-xs text-muted-foreground">
+              {provider === "falco"
+                ? "Par défaut https://api.falco.be. Modifiez seulement si Falco vous a fourni une URL dédiée."
+                : "Override de l'URL de base si votre fournisseur utilise un environnement personnalisé."}
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between rounded-md border p-3">
           <div>
             <Label htmlFor="test-mode" className="cursor-pointer">Mode test</Label>

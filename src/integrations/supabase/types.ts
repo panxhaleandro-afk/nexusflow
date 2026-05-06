@@ -544,6 +544,7 @@ export type Database = {
           logo_url: string | null
           payment_terms: string | null
           peppol_api_key: string | null
+          peppol_endpoint_url: string | null
           peppol_provider: string
           peppol_sender_id: string | null
           peppol_test_mode: boolean
@@ -572,6 +573,7 @@ export type Database = {
           logo_url?: string | null
           payment_terms?: string | null
           peppol_api_key?: string | null
+          peppol_endpoint_url?: string | null
           peppol_provider?: string
           peppol_sender_id?: string | null
           peppol_test_mode?: boolean
@@ -600,6 +602,7 @@ export type Database = {
           logo_url?: string | null
           payment_terms?: string | null
           peppol_api_key?: string | null
+          peppol_endpoint_url?: string | null
           peppol_provider?: string
           peppol_sender_id?: string | null
           peppol_test_mode?: boolean

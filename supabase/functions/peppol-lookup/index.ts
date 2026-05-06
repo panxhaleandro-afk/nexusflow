@@ -116,6 +116,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const clientId = typeof body.client_id === "string" ? body.client_id : null;
+    const source = typeof body.source === "string" ? body.source : "manual";
     if (!clientId || !/^[0-9a-f-]{36}$/i.test(clientId)) {
       return json({ error: "client_id (uuid) required" }, 400);
     }
@@ -177,6 +178,18 @@ Deno.serve(async (req: Request) => {
       })
       .eq("id", clientId);
     if (uErr) return json({ error: uErr.message }, 500);
+
+    // Record history (best-effort; don't fail the request if it errors)
+    await supabase.from("peppol_lookup_history").insert({
+      client_id: clientId,
+      created_by: userId,
+      capable,
+      participant_id: participantId,
+      smp_url: smpUrl,
+      document_types: docTypes.length ? docTypes : null,
+      error: lookupError,
+      source,
+    });
 
     return json({
       capable,

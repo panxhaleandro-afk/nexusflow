@@ -346,6 +346,31 @@ export default function ClientDetail() {
                     <span className="capitalize">{(client as any).ago_month}</span>
                   </div>
                 )}
+                <div className="flex items-center gap-2 text-sm pt-2 border-t border-border/50">
+                  <Radio className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">PEPPOL:</span>
+                  <PeppolStatusBadge
+                    capable={(client as any).peppol_capable}
+                    participantId={(client as any).peppol_participant_id}
+                    documentTypes={(client as any).peppol_document_types}
+                    lookupAt={(client as any).peppol_lookup_at}
+                    error={(client as any).peppol_lookup_error}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto h-7 gap-1.5 text-xs"
+                    disabled={peppolLookup.isPending}
+                    onClick={() => peppolLookup.mutate(client.id)}
+                  >
+                    {peppolLookup.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Radio className="h-3 w-3" />
+                    )}
+                    Vérifier
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>

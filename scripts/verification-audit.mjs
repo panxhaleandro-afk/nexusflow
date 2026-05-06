@@ -293,18 +293,19 @@ function toMarkdown(report) {
   L.push("");
   L.push(`## Check results`);
   L.push("");
-  L.push(`| ID | Check | Severity | Threshold | Status | Rows / Limit |`);
-  L.push(`|----|-------|----------|----------:|:------:|-------------:|`);
+  L.push(`| ID | Check | Severity | Threshold | Row limit | Status | Rows / Limit |`);
+  L.push(`|----|-------|----------|----------:|----------:|:------:|-------------:|`);
   for (const c of report.checks) {
     const sev = c.severity === "warning" ? "⚠️ warning" : "🔴 critical";
     const thr = c.threshold ?? 0;
+    const rl = c.row_limit ?? 0;
     let i;
     if (c.error) i = "⚠️";
     else if (c.passed && (c.row_count ?? 0) === 0) i = "✅";
     else if (c.passed) i = "🟡"; // within threshold but non-zero
     else i = c.severity === "warning" ? "⚠️" : "❌";
-    const cnt = c.error ? "—" : `${c.row_count ?? c.rows.length} / ${thr}`;
-    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${i} | ${cnt} |`);
+    const rowsDisplay = c.error ? "—" : `${c.truncated ? "≥" : ""}${c.row_count ?? c.rows.length} / ${thr}`;
+    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${rl || "∞"} | ${i} | ${rowsDisplay} |`);
   }
   L.push("");
   const failed = report.checks.filter((c) => !c.passed);

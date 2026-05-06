@@ -2141,3 +2141,42 @@ Each check entry in `scripts/verification-checks.*.config.json` accepts an optio
 - `--strict` does not touch `row_limit` (it only forces `threshold = 0` and warning→critical). Set a small `row_limit` on noisy hardening checks (e.g. `definer_search_path`) to keep the audit fast on large schemas.
 
 Each check object in the JSON report now includes `row_limit` and `truncated` fields.
+
+## Annexe P — Versionnement du schéma JSON du rapport d'audit
+
+Pour permettre aux clients (CI, dashboards, scripts d'analyse) de parser le rapport `verification-<TAG>-<ts>.json` de manière fiable à travers les évolutions du script, chaque rapport inclut désormais un bloc `schema` :
+
+```json
+{
+  "schema": {
+    "id": "https://nexusflow.app/schemas/verification-audit",
+    "version": 3,
+    "min_compatible_version": 2,
+    "generator": "scripts/verification-audit.mjs",
+    "docs": "DEPLOYMENT.md#annexe-n-thresholds--annexe-o-row-limits",
+    "fields": { "checks[].threshold_decision.outcome": { "type": "string", "enum": ["clean","within_threshold","exceeded","exceeded_truncated","error"] } /* ... */ }
+  },
+  "schema_version": 3
+}
+```
+
+### Règles de compatibilité
+
+- **`schema.version`** : entier monotone. Incrémenté à chaque changement du shape.
+- **`schema.min_compatible_version`** : version minimale qu'un parseur doit comprendre pour lire le document sans risque. Si `parser.supported < min_compatible_version` → refuser le document.
+- **`schema_version`** (legacy) : alias plat conservé pour les parseurs v1/v2.
+
+### Historique
+
+| Version | Changements |
+|--------:|-------------|
+| 1 | Champs initiaux : `tag`, `status`, `checks[].{id, title, severity, passed, rows, error}` |
+| 2 | Ajout `environment`, `severity_config`, `strict_mode`, `summary.{critical,warning}_*`, `checks[].{threshold, row_limit, row_count, within_threshold, truncated}` |
+| 3 | Ajout du bloc `schema{...}` et de `checks[].threshold_decision{outcome, reason, row_count, threshold, row_limit, fetch_cap, fetched, truncated, severity, passed}` |
+
+### Conseils aux clients
+
+- Lire `schema.version` en premier ; si `> max_supported_by_client`, comparer à `min_compatible_version` avant de décider de parser ou non.
+- Traiter `threshold_decision.outcome` comme une enum extensible : toute valeur inconnue doit être considérée comme un échec sauf si `passed === true`.
+- Ne pas parser `threshold_decision.reason` (texte humain, format susceptible de changer entre versions mineures).
+- Préférer `threshold_decision.passed` à la reconstruction de la décision côté client : la logique vit dans `verification-audit.mjs` et reste source de vérité.

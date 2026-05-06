@@ -1,15 +1,45 @@
 {
   "$schema": "./verification-checks.schema.json",
-  "description": "DEV severity overrides — most checks downgraded to 'warning' so local iteration is not blocked. Public buckets and anon writes remain critical to catch obvious mistakes early. Some checks tolerate up to N offending rows during prototyping.",
+  "description": "DEV severity overrides \u2014 most checks downgraded to 'warning' so local iteration is not blocked. Public buckets and anon writes remain critical to catch obvious mistakes early. Some checks tolerate up to N offending rows during prototyping.",
   "default_severity": "warning",
   "default_threshold": 0,
+  "default_row_limit": 500,
   "checks": {
-    "no_rls":               { "severity": "warning",  "threshold": 5, "rationale": "Allowed during local schema iteration; tolerate a few new tables before policies catch up." },
-    "rls_no_policy":        { "severity": "warning",  "threshold": 5, "rationale": "Allowed during local schema iteration." },
-    "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Never acceptable, even in dev." },
-    "permissive_using_true":{ "severity": "warning",  "threshold": 2, "rationale": "Allowed temporarily while prototyping." },
-    "audit_writable":       { "severity": "warning",  "threshold": 0, "rationale": "Allowed during audit_log redesign in dev." },
-    "definer_search_path":  { "severity": "warning",  "threshold": 10, "rationale": "Hardening recommendation; many local helper functions may not yet pin search_path." },
-    "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents — block in any env." }
+    "no_rls": {
+      "severity": "warning",
+      "threshold": 5,
+      "rationale": "Allowed during local schema iteration; tolerate a few new tables before policies catch up."
+    },
+    "rls_no_policy": {
+      "severity": "warning",
+      "threshold": 5,
+      "rationale": "Allowed during local schema iteration."
+    },
+    "anon_write_leak": {
+      "severity": "critical",
+      "threshold": 0,
+      "rationale": "Never acceptable, even in dev."
+    },
+    "permissive_using_true": {
+      "severity": "warning",
+      "threshold": 2,
+      "rationale": "Allowed temporarily while prototyping."
+    },
+    "audit_writable": {
+      "severity": "warning",
+      "threshold": 0,
+      "rationale": "Allowed during audit_log redesign in dev."
+    },
+    "definer_search_path": {
+      "severity": "warning",
+      "threshold": 10,
+      "row_limit": 100,
+      "rationale": "Hardening recommendation; many local helper functions may not yet pin search_path. Cap fetched rows for speed."
+    },
+    "public_buckets": {
+      "severity": "critical",
+      "threshold": 0,
+      "rationale": "Public buckets expose KYC / client documents \u2014 block in any env."
+    }
   }
 }

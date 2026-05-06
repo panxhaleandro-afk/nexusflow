@@ -1,15 +1,16 @@
 {
   "$schema": "./verification-checks.schema.json",
-  "description": "Severity + threshold configuration for automated DB verification checks. 'critical' failures fail the CI build (exit 1). 'warning' failures are reported but do not fail the build (exit 0). 'threshold' is the maximum tolerated number of offending rows before a check is considered failed (default 0). --strict forces threshold=0 and warning→critical for every check.",
+  "description": "Severity + threshold + row_limit configuration for automated DB verification checks. 'critical' failures fail the CI build (exit 1). 'warning' failures are reported but do not fail the build. 'threshold' = max tolerated offending rows. 'row_limit' = max rows fetched from the DB (0 = unlimited); when truncated, row_count is reported as a lower bound (≥N) and the check fails because the actual count is known to exceed the threshold. --strict forces threshold=0 and warning→critical (row_limit unaffected).",
   "default_severity": "critical",
   "default_threshold": 0,
+  "default_row_limit": 500,
   "checks": {
     "no_rls":               { "severity": "critical", "threshold": 0, "rationale": "Tables without RLS leak data across tenants." },
     "rls_no_policy":        { "severity": "critical", "threshold": 0, "rationale": "RLS enabled with no policy = total lockout or, with FORCE off, full access." },
     "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Anonymous write access on sensitive tables = direct GDPR breach." },
     "permissive_using_true":{ "severity": "critical", "threshold": 0, "rationale": "USING true on sensitive tables bypasses tenant isolation." },
     "audit_writable":       { "severity": "critical", "threshold": 0, "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
-    "definer_search_path":  { "severity": "warning",  "threshold": 5, "rationale": "Hardening recommendation; tolerate a small backlog of legacy functions." },
+    "definer_search_path":  { "severity": "warning",  "threshold": 5, "row_limit": 50, "rationale": "Hardening recommendation; tolerate a small backlog of legacy functions. Cap fetched rows to keep the audit fast." },
     "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents." }
   }
 }

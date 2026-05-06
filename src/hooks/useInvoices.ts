@@ -58,8 +58,9 @@ export function useCreateInvoice() {
       total: number;
       notes?: string;
       lines: { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
+      time_entry_ids?: string[];
     }) => {
-      const { lines, ...invoiceData } = invoice;
+      const { lines, time_entry_ids, ...invoiceData } = invoice;
 
       const attemptInsert = async (invoiceNumber: string) => {
         const { data: inv, error } = await supabase

@@ -33,15 +33,16 @@ export function PeppolProviderSettings() {
     if (!user) return;
     supabase
       .from("company_profiles")
-      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode")
+      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode, peppol_endpoint_url")
       .eq("user_id", user.id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data }: any) => {
         if (data) {
           setProvider(data.peppol_provider ?? "mock");
           setSenderId(data.peppol_sender_id ?? "");
           setApiKey(data.peppol_api_key ?? "");
           setTestMode(data.peppol_test_mode ?? true);
+          setEndpointUrl(data.peppol_endpoint_url ?? "");
         }
         setLoading(false);
       });

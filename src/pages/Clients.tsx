@@ -124,11 +124,21 @@ export default function Clients() {
                       <Badge variant="outline" className="text-xs">{isBusiness ? "Business" : "Person"}</Badge>
                     </TableCell>
                     <TableCell>
-                      <div className="text-sm">
-                        <span className="font-mono">{client.vat_number || "—"}</span>
-                        {(client as any).company_number && (
-                          <span className="block text-xs text-muted-foreground font-mono">KBO: {(client as any).company_number}</span>
-                        )}
+                      <div className="text-sm space-y-1">
+                        <div>
+                          <span className="font-mono">{client.vat_number || "—"}</span>
+                          {(client as any).company_number && (
+                            <span className="block text-xs text-muted-foreground font-mono">KBO: {(client as any).company_number}</span>
+                          )}
+                        </div>
+                        <PeppolStatusBadge
+                          compact
+                          capable={(client as any).peppol_capable}
+                          participantId={(client as any).peppol_participant_id}
+                          documentTypes={(client as any).peppol_document_types}
+                          lookupAt={(client as any).peppol_lookup_at}
+                          error={(client as any).peppol_lookup_error}
+                        />
                       </div>
                     </TableCell>
                     <TableCell>{client.contact_person || "—"}</TableCell>

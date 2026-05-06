@@ -258,6 +258,7 @@ function toMarkdown(report) {
   L.push(`# Verification Audit — ${icon} ${report.status}`);
   L.push("");
   L.push(`- **Release tag:** \`${report.tag}\``);
+  L.push(`- **Environment:** \`${report.environment}\``);
   L.push(`- **Generated:** ${report.generated_at}`);
   L.push(`- **Database:** ${report.db_host}`);
   if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
@@ -301,7 +302,7 @@ function toMarkdown(report) {
 
 // ----- Main -----------------------------------------------------------------
 (async () => {
-  console.log(`\n🔒 Verification audit — tag ${TAG}\n`);
+  console.log(`\n🔒 Verification audit — tag ${TAG} (env: ${RESOLVED_ENV}${ENV_ARG ? `, from ${normaliseEnv(ENV_ARG) ? "explicit" : "inferred"}` : ", inferred from tag"})\n`);
 
   const sevCfg = await loadSeverityConfig(CONFIG_ARG);
   if (sevCfg.source) console.log(`⚙️  Severity config: ${sevCfg.source}${STRICT ? " (strict mode)" : ""}`);
@@ -334,6 +335,7 @@ function toMarkdown(report) {
     generated_at: new Date().toISOString(),
     db_host: (DB_URL.match(/@([^/?]+)/) || [, "unknown"])[1],
     git: gitMeta(),
+    environment: RESOLVED_ENV,
     severity_config: sevCfg.source,
     strict_mode: STRICT,
     summary: {

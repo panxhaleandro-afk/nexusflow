@@ -2002,3 +2002,71 @@ node scripts/verification-audit.mjs --config ./ops/checks-prod.json
 ### L.6 Reclasser un check
 
 Modifier `scripts/verification-checks.config.json`, commit + PR avec justification dans la `rationale`. **Ne jamais reclasser silencieusement un check `critical` en `warning` sans review sécurité explicite.**
+
+---
+
+## Annexe M — Configurations de sévérité par environnement
+
+Le script `verification-audit.mjs` charge automatiquement un fichier de config différent selon l'environnement de déploiement, ce qui permet d'appliquer des règles strictes en production tout en gardant un cycle de dev fluide.
+
+### M.1 Fichiers fournis
+
+| Fichier | Environnement | Profil |
+|---|---|---|
+| `scripts/verification-checks.dev.config.json` | `dev` | La plupart des checks en `warning`, sauf `anon_write_leak` et `public_buckets` (toujours critiques). |
+| `scripts/verification-checks.staging.config.json` | `staging` | Identique à prod, sauf `definer_search_path` en `warning` (rollout progressif). |
+| `scripts/verification-checks.prod.config.json` | `prod` | Tous les checks en `critical` (fail-closed strict). |
+| `scripts/verification-checks.config.json` | _fallback_ | Profil par défaut utilisé si le fichier per-env est introuvable. |
+
+### M.2 Résolution de l'environnement
+
+Précédence (du plus prioritaire au moins prioritaire) :
+
+1. `--env <dev|staging|prod>` en CLI
+2. `DEPLOY_ENV=<...>` en variable d'environnement
+3. `NODE_ENV=<...>` en variable d'environnement
+4. **Inférence depuis le tag** (`--tag` ou `RELEASE_TAG`) :
+   - `vX.Y.Z` → `prod`
+   - tag contenant `rc`, `staging`, `stg`, `beta` → `staging`
+   - tag contenant `dev`, `snapshot`, `dirty`, `untagged` → `dev`
+   - tout autre tag propre → `prod`
+5. À défaut → `dev`
+
+Alias acceptés : `production`/`live` → `prod`, `preprod`/`stg` → `staging`, `development`/`local`/`test` → `dev`.
+
+### M.3 Résolution du fichier de config
+
+1. `--config <path>` en CLI (override absolu)
+2. `VERIFICATION_CONFIG=<path>` en variable d'environnement
+3. `scripts/verification-checks.<env>.config.json` (auto, basé sur M.2)
+4. Fallback : `scripts/verification-checks.config.json`
+5. Sinon : defaults fail-closed in-code
+
+### M.4 Exemples
+
+```bash
+# Auto: tag v1.4.2 → prod profile
+RELEASE_TAG=v1.4.2 SUPABASE_DB_URL=... node scripts/verification-audit.mjs
+
+# Auto: tag v1.5.0-rc.1 → staging profile
+RELEASE_TAG=v1.5.0-rc.1 SUPABASE_DB_URL=... node scripts/verification-audit.mjs
+
+# Force dev profile sur la base locale
+DEPLOY_ENV=dev SUPABASE_DB_URL=... node scripts/verification-audit.mjs
+
+# Override complet du fichier
+node scripts/verification-audit.mjs --config ./custom.json --tag hotfix-1
+```
+
+### M.5 Champs ajoutés au rapport
+
+```json
+{
+  "tag": "v1.4.2",
+  "environment": "prod",
+  "severity_config": "scripts/verification-checks.prod.config.json",
+  "strict_mode": false
+}
+```
+
+Le markdown généré inclut désormais une ligne `**Environment:** \`<env>\`` permettant de tracer quel profil a été utilisé pour chaque artefact archivé.

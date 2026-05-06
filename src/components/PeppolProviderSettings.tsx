@@ -60,6 +60,7 @@ export function PeppolProviderSettings() {
           peppol_sender_id: senderId.trim() || null,
           peppol_api_key: apiKey.trim() || null,
           peppol_test_mode: testMode,
+          peppol_endpoint_url: endpointUrl.trim() || null,
         },
         { onConflict: "user_id" },
       );

@@ -9,7 +9,7 @@
     "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Anonymous write access on sensitive tables." },
     "permissive_using_true":{ "severity": "critical", "threshold": 0, "rationale": "USING true bypasses tenant isolation." },
     "audit_writable":       { "severity": "critical", "threshold": 0, "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
-    "definer_search_path":  { "severity": "warning",  "threshold": 3, "rationale": "Hardening rollout: tolerate up to 3 legacy functions while migration is in flight." },
+    "definer_search_path":  { "severity": "warning",  "threshold": 3, "row_limit": 25, "rationale": "Hardening rollout: tolerate up to 3 legacy functions while migration is in flight. Cap fetched rows for speed." },
     "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents." }
   }
 }

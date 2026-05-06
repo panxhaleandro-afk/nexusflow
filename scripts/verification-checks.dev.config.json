@@ -9,7 +9,7 @@
     "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Never acceptable, even in dev." },
     "permissive_using_true":{ "severity": "warning",  "threshold": 2, "rationale": "Allowed temporarily while prototyping." },
     "audit_writable":       { "severity": "warning",  "threshold": 0, "rationale": "Allowed during audit_log redesign in dev." },
-    "definer_search_path":  { "severity": "warning",  "threshold": 10, "rationale": "Hardening recommendation; many local helper functions may not yet pin search_path." },
+    "definer_search_path":  { "severity": "warning",  "threshold": 10, "row_limit": 100, "rationale": "Hardening recommendation; many local helper functions may not yet pin search_path. Cap fetched rows for speed." },
     "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents — block in any env." }
   }
 }

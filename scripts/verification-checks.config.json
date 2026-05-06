@@ -10,7 +10,7 @@
     "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Anonymous write access on sensitive tables = direct GDPR breach." },
     "permissive_using_true":{ "severity": "critical", "threshold": 0, "rationale": "USING true on sensitive tables bypasses tenant isolation." },
     "audit_writable":       { "severity": "critical", "threshold": 0, "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
-    "definer_search_path":  { "severity": "warning",  "threshold": 5, "rationale": "Hardening recommendation; tolerate a small backlog of legacy functions." },
+    "definer_search_path":  { "severity": "warning",  "threshold": 5, "row_limit": 50, "rationale": "Hardening recommendation; tolerate a small backlog of legacy functions. Cap fetched rows to keep the audit fast." },
     "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents." }
   }
 }

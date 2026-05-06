@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -126,6 +127,10 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
+  const [groupByCategory, setGroupByCategory] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("invoice_group_by_category") === "1";
+  });
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();
@@ -297,17 +302,70 @@ export default function Invoices() {
   const vatAmount = subtotal * 0.21;
   const total = subtotal + vatAmount;
 
+  const mandateLabels: Record<string, string> = {
+    vat_returns: "TVA — Déclarations",
+    income_tax: "IPP — Impôt des personnes physiques",
+    corporate_tax: "ISOC — Impôt des sociétés",
+    annual_accounts: "Comptes annuels",
+    payroll: "Paie / Social",
+    bookkeeping: "Comptabilité",
+    advisory: "Conseil",
+    other: "Autres prestations",
+  };
+
+  type MergedLine = { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number };
+
+  const buildMergedLines = (entries: any[]): MergedLine[] => {
+    const groups = new Map<string, any[]>();
+    for (const e of entries) {
+      const key = e.client_mandates?.mandate_type || "other";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(e);
+    }
+    const out: MergedLine[] = [];
+    for (const [key, list] of groups) {
+      const totalHours = list.reduce((s, e) => s + (e.duration_minutes || 0) / 60, 0);
+      const lineTotal = list.reduce((s, e) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
+      const unitPrice = totalHours > 0 ? lineTotal / totalHours : 0;
+      const dates = list.map((e) => e.date).sort();
+      const minD = dates[0];
+      const maxD = dates[dates.length - 1];
+      const range = minD === maxD
+        ? format(new Date(minD), "dd/MM/yyyy")
+        : `du ${format(new Date(minD), "dd/MM/yyyy")} au ${format(new Date(maxD), "dd/MM/yyyy")}`;
+      out.push({
+        description: `${mandateLabels[key] || key} — prestations ${range}`,
+        quantity: parseFloat(totalHours.toFixed(2)),
+        unit_price: parseFloat(unitPrice.toFixed(2)),
+        vat_rate: 21,
+        line_total: parseFloat(lineTotal.toFixed(2)),
+      });
+    }
+    return out;
+  };
+
+  const groupedPreview = useMemo(() => buildMergedLines(selectedEntries), [selectedEntries]);
+
+  const toggleGroupBy = (v: boolean) => {
+    setGroupByCategory(v);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("invoice_group_by_category", v ? "1" : "0");
+    }
+  };
+
   const handleCreateInvoice = async () => {
     if (!selectedClientId || selectedEntries.length === 0) return;
     try {
-      const lines = selectedEntries.map((e: any) => ({
-        time_entry_id: e.id,
-        description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
-        quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
-        unit_price: e.hourly_rate || 0,
-        vat_rate: 21,
-        line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
-      }));
+      const lines: MergedLine[] = groupByCategory
+        ? buildMergedLines(selectedEntries)
+        : selectedEntries.map((e: any) => ({
+            time_entry_id: e.id,
+            description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
+            quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
+            unit_price: e.hourly_rate || 0,
+            vat_rate: 21,
+            line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
+          }));
 
       // Calculate due_date from client's payment_delay_days
       const selectedClient = (clients as any[]).find((c: any) => c.id === selectedClientId);
@@ -325,6 +383,7 @@ export default function Invoices() {
         vat_amount: vatAmount,
         total,
         lines,
+        time_entry_ids: selectedEntries.map((e: any) => e.id),
       });
       toast({ title: "Facture créée" });
       setDialogOpen(false);
@@ -804,18 +863,41 @@ export default function Invoices() {
 
             {selectedClientId && selectedEntries.length > 0 && (
               <>
+                <div className="flex items-start justify-between gap-3 rounded-md border p-3 bg-muted/40">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="group-by-cat" className="text-sm font-medium cursor-pointer">
+                      Regrouper par catégorie de mandat
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Une seule ligne par catégorie au lieu d'une par prestation.
+                    </p>
+                  </div>
+                  <Switch id="group-by-cat" checked={groupByCategory} onCheckedChange={toggleGroupBy} />
+                </div>
+
                 <div className="border rounded-md divide-y max-h-48 overflow-auto">
-                  {selectedEntries.map((e: any) => (
-                    <div key={e.id} className="flex items-center justify-between p-2 text-sm">
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate">{e.description || "Prestation"}</span>
-                        <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
-                      </div>
-                      <span className="shrink-0 ml-2 font-mono text-xs">
-                        {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
-                      </span>
-                    </div>
-                  ))}
+                  {groupByCategory
+                    ? groupedPreview.map((l, i) => (
+                        <div key={i} className="flex items-center justify-between p-2 text-sm">
+                          <div className="flex-1 min-w-0">
+                            <span className="truncate font-medium">{l.description}</span>
+                          </div>
+                          <span className="shrink-0 ml-2 font-mono text-xs">
+                            {l.quantity.toFixed(1)}h · {formatCurrency(l.line_total)}
+                          </span>
+                        </div>
+                      ))
+                    : selectedEntries.map((e: any) => (
+                        <div key={e.id} className="flex items-center justify-between p-2 text-sm">
+                          <div className="flex-1 min-w-0">
+                            <span className="truncate">{e.description || "Prestation"}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
+                          </div>
+                          <span className="shrink-0 ml-2 font-mono text-xs">
+                            {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
+                          </span>
+                        </div>
+                      ))}
                 </div>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatCurrency(subtotal)}</span></div>

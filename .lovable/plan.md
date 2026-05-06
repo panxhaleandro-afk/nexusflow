@@ -1,68 +1,53 @@
-## PEPPOL webhook — receive MLR / delivery callbacks
+## Goal
 
-A public edge function `peppol-webhook` that providers (Storecove/Ibanity/mock) POST to whenever a transmission's status changes (accepted, delivered, rejected, error). It reconciles `peppol_transmissions` and the parent `invoices` row automatically.
+When creating an invoice from time entries (Invoices page → "Créer une facture depuis les prestations"), let the user collapse all selected entries into a single line per **mandate category** (e.g. "VAT Returns", "Bookkeeping", "Advisory", and "Other" for entries without a mandate). This avoids invoices with dozens of micro-lines.
 
-### 1. Edge function `supabase/functions/peppol-webhook/index.ts`
+## UX
 
-- **Public** (no JWT): set `verify_jwt = false` in `supabase/config.toml`.
-- **Auth via shared secret**: header `x-peppol-signature: <hmac-sha256(rawBody, PEPPOL_WEBHOOK_SECRET)>` OR `x-peppol-token: <PEPPOL_WEBHOOK_SECRET>` fallback. Reject 401 on mismatch using constant-time comparison.
-- **Input** — accept a normalized envelope (we map provider-specific shapes to it):
-  ```json
-  {
-    "message_id": "MOCK-…",        // required; lookup key
-    "transmission_id": "uuid",      // optional alternate lookup
-    "event": "accepted|delivered|rejected|error",
-    "error_code": "string|null",
-    "error_message": "string|null",
-    "received_at": "ISO-8601",      // optional, defaults to now()
-    "raw": { ... }                  // provider-specific payload, stored as response_body addendum
-  }
-  ```
-  Validated with Zod.
-- **Lookup** (uses service role since no JWT):
-  1. Find row in `peppol_transmissions` by `message_id` (or `transmission_id` if provided).
-  2. If not found → 404 with `{ ok:false, reason:"unknown_message" }` (provider can retry).
-- **Idempotency**: if the new `event` equals the stored `status` AND `mlr_received_at` is set, return 200 with `{ ok:true, idempotent:true }` and do nothing.
-- **Update transmission**:
-  - `status` ← event
-  - `mlr_received_at` ← received_at || now()
-  - `error` ← error_message
-  - `response_body` ← merge `{ ...existing, mlr: raw }`
-- **Reconcile invoice** (only if this transmission is the latest attempt for the invoice):
-  - `delivered` → `einvoice_status='delivered'`, `peppol_delivered_at=received_at`, `peppol_error=null`
-  - `accepted` → `einvoice_status='sent'` (only if currently `queued`/`not_sent`), keep `peppol_sent_at`
-  - `rejected`/`error` → `einvoice_status='rejected'`, `peppol_error=error_message`
-- **Return** `{ ok:true, transmission_id, new_status, invoice_status }`.
-- **Logging**: console.log every event for debugging; no PII beyond IDs.
+In the existing dialog (`src/pages/Invoices.tsx`, around line 805), once a client is selected:
 
-### 2. Configuration
+- Add a `Switch` row: **"Regrouper par catégorie de mandat"** with a short helper text:
+  *"Une seule ligne par catégorie au lieu d'une par prestation."*
+- When ON, the entry preview list is replaced by a grouped preview:
+  - One row per mandate category showing: category label, total hours, line total.
+  - Entries without a mandate fall under **"Autre"**.
+- Subtotal / VAT / Total are unchanged (sum is identical).
 
-- `supabase/config.toml` block:
-  ```toml
-  [functions.peppol-webhook]
-  verify_jwt = false
-  ```
-- New secret `PEPPOL_WEBHOOK_SECRET` (request via `add_secret` after plan approval).
-- Webhook URL exposed in Settings → e-Invoicing tab as a copy-to-clipboard read-only field: `https://<project>.functions.supabase.co/peppol-webhook` plus the signing secret hint.
+## Grouping logic (client-side, before insert)
 
-### 3. Mock provider hookup
+Group `selectedEntries` by `client_mandates.mandate_type` (fallback `"other"`).
 
-The existing `peppol-send-invoice` mock already marks `delivered` synchronously in test mode, so to demonstrate the webhook end-to-end we add a small "Simulate MLR callback" dev button on the transmissions row (Premium-only / dev-only). It POSTs a sample event to `peppol-webhook` so users can validate the flow before wiring a real provider.
+For each group:
+- `description`: `"<Mandate label> — prestations du <minDate> au <maxDate>"` (single date if only one).
+- `quantity`: sum of `duration_minutes / 60`, rounded to 2 decimals.
+- `unit_price`: weighted average hourly rate = `sum(amount) / sum(hours)` (rounded to 2 decimals). If all rates equal, that exact rate is used.
+- `vat_rate`: 21.
+- `line_total`: sum of per-entry amounts (kept exact so totals match).
+- `time_entry_id`: omitted (a merged line cannot reference a single entry).
 
-### 4. Frontend
+All underlying `time_entries` are still marked invoiced via the existing `useMarkInvoiced` flow — that already runs on `timeEntryIds` collected from the lines. We need a small tweak so it also marks entries whose lines were merged: pass the full `timeEntryIds` list separately to the mutation rather than deriving it only from `lines[].time_entry_id`.
 
-- Settings page: new card **PEPPOL Webhook** with the URL, the signing-secret status (set/not set), and a "Test webhook" button (calls the function with a fake payload).
-- `Invoices.tsx` history dialog (already wired to `peppol_transmissions`) gains an "MLR reçu" timestamp column so users see the reconciliation happen.
+## Files to change
 
-### 5. Files
+1. **`src/hooks/useInvoices.ts`** — extend the `createInvoice` mutation input to accept an optional `time_entry_ids?: string[]`. If present, use it for the "mark as invoiced" step instead of (or in addition to) the ids derived from lines.
 
-- `supabase/functions/peppol-webhook/index.ts` (new)
-- `supabase/config.toml` (add function block — append-only)
-- `src/pages/Settings.tsx` (webhook URL card)
-- `src/components/PeppolWebhookCard.tsx` (new, used in Settings)
-- `mem://features/integrations/peppol-webhook` + index update
+2. **`src/pages/Invoices.tsx`**
+   - Add `groupByCategory` state (default `false`, persisted in `localStorage` as `invoice_group_by_category` for convenience).
+   - Add `Switch` UI inside the create dialog.
+   - Build `mergedLines` from `selectedEntries` when the toggle is on; otherwise keep current per-entry lines.
+   - Pass `time_entry_ids: selectedEntries.map(e => e.id)` to `createInvoice.mutateAsync`.
+   - Show a grouped vs. detailed preview list accordingly.
 
-### 6. Out of scope
+3. **`src/pages/TimeTracking.tsx`** — no changes required. (The "Mark invoiced" recap already operates on entry ids.)
 
-- Real provider-specific payload adapters (Storecove/Ibanity headers, JWT-based signatures) — placeholder until provider chosen.
-- Inbound supplier invoices (different webhook event type, would need an `incoming_invoices` table).
+## Edge cases
+
+- Entries without `hourly_rate`: included with unit_price 0; weighted average ignores them safely (sum / hours still works since their amount is 0).
+- Single category among selected entries: grouped output is still 1 line, which is fine.
+- Mixed VAT rates: not currently supported in the create-from-time flow (hard-coded 21%), so no change needed.
+
+## Out of scope
+
+- Manual invoice dialog (already line-based, no time entries).
+- PDF generation: unchanged — it just renders whatever lines are stored.
+- Per-line editing after merge: user can still edit lines later via the existing invoice edit flows.

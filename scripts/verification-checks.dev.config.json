@@ -1,0 +1,14 @@
+{
+  "$schema": "./verification-checks.schema.json",
+  "description": "DEV severity overrides — most checks downgraded to 'warning' so local iteration is not blocked. Public buckets and anon writes remain critical to catch obvious mistakes early.",
+  "default_severity": "warning",
+  "checks": {
+    "no_rls":               { "severity": "warning",  "rationale": "Allowed during local schema iteration." },
+    "rls_no_policy":        { "severity": "warning",  "rationale": "Allowed during local schema iteration." },
+    "anon_write_leak":      { "severity": "critical", "rationale": "Never acceptable, even in dev." },
+    "permissive_using_true":{ "severity": "warning",  "rationale": "Allowed temporarily while prototyping." },
+    "audit_writable":       { "severity": "warning",  "rationale": "Allowed during audit_log redesign in dev." },
+    "definer_search_path":  { "severity": "warning",  "rationale": "Hardening recommendation." },
+    "public_buckets":       { "severity": "critical", "rationale": "Public buckets expose KYC / client documents — block in any env." }
+  }
+}

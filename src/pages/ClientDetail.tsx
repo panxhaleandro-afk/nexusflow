@@ -35,6 +35,8 @@ import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
 import ContactPersonsTab from "@/components/ContactPersonsTab";
 import DocumentsTab from "@/components/DocumentsTab";
+import PeppolStatusBadge from "@/components/PeppolStatusBadge";
+import { usePeppolLookup } from "@/hooks/usePeppolLookup";
 import type { Database } from "@/integrations/supabase/types";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];

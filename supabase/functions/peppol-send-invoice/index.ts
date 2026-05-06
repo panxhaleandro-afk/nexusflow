@@ -94,7 +94,66 @@ async function callMockProvider(xml: string): Promise<SendResult> {
   };
 }
 
-async function callRealProvider(provider: string): Promise<SendResult> {
+async function callFalco(
+  xml: string,
+  profile: any,
+  inv: any,
+  client: any,
+  senderId: string,
+): Promise<SendResult> {
+  const baseUrl = (profile.peppol_endpoint_url || "https://api.falco.be").replace(/\/+$/, "");
+  const apiKey = profile.peppol_api_key as string;
+  const url = `${baseUrl}/v1/peppol/outbound`;
+
+  const payload = {
+    test_mode: !!profile.peppol_test_mode,
+    sender_participant_id: senderId,
+    receiver_participant_id: client.peppol_participant_id,
+    document_type:
+      "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1",
+    process_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+    invoice_number: inv.invoice_number,
+    document_xml_base64: btoa(unescape(encodeURIComponent(xml))),
+  };
+
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const text = await r.text();
+    let body: any = text;
+    try { body = JSON.parse(text); } catch { /* keep as text */ }
+    if (!r.ok) {
+      const msg = (body && (body.error || body.message)) || `Falco HTTP ${r.status}`;
+      return { ok: false, status: r.status, body, error: typeof msg === "string" ? msg : JSON.stringify(msg) };
+    }
+    const messageId =
+      (body && (body.message_id || body.transmission_id || body.id)) ||
+      r.headers.get("x-message-id") ||
+      undefined;
+    return { ok: true, status: r.status, body, message_id: messageId };
+  } catch (e) {
+    const msg = (e as Error).message || "Falco request failed";
+    return { ok: false, status: 0, body: { error: msg }, error: msg };
+  }
+}
+
+async function callRealProvider(
+  provider: string,
+  xml: string,
+  profile: any,
+  inv: any,
+  client: any,
+  senderId: string,
+): Promise<SendResult> {
+  if (provider === "falco") return callFalco(xml, profile, inv, client, senderId);
   return {
     ok: false,
     status: 501,

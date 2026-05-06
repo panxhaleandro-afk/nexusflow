@@ -135,6 +135,8 @@ export default function SettingsPage() {
 
       <CompanyProfileSettings />
 
+      <PeppolProviderSettings />
+
       <PeppolWebhookCard />
 
       <ObligationTypesManager />

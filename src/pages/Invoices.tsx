@@ -127,6 +127,10 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
+  const [groupByCategory, setGroupByCategory] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("invoice_group_by_category") === "1";
+  });
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState<string | null>(null);
   const { data: creditNotes = [] } = useCreditNotes();

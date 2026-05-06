@@ -863,18 +863,41 @@ export default function Invoices() {
 
             {selectedClientId && selectedEntries.length > 0 && (
               <>
+                <div className="flex items-start justify-between gap-3 rounded-md border p-3 bg-muted/40">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="group-by-cat" className="text-sm font-medium cursor-pointer">
+                      Regrouper par catégorie de mandat
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Une seule ligne par catégorie au lieu d'une par prestation.
+                    </p>
+                  </div>
+                  <Switch id="group-by-cat" checked={groupByCategory} onCheckedChange={toggleGroupBy} />
+                </div>
+
                 <div className="border rounded-md divide-y max-h-48 overflow-auto">
-                  {selectedEntries.map((e: any) => (
-                    <div key={e.id} className="flex items-center justify-between p-2 text-sm">
-                      <div className="flex-1 min-w-0">
-                        <span className="truncate">{e.description || "Prestation"}</span>
-                        <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
-                      </div>
-                      <span className="shrink-0 ml-2 font-mono text-xs">
-                        {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
-                      </span>
-                    </div>
-                  ))}
+                  {groupByCategory
+                    ? groupedPreview.map((l, i) => (
+                        <div key={i} className="flex items-center justify-between p-2 text-sm">
+                          <div className="flex-1 min-w-0">
+                            <span className="truncate font-medium">{l.description}</span>
+                          </div>
+                          <span className="shrink-0 ml-2 font-mono text-xs">
+                            {l.quantity.toFixed(1)}h · {formatCurrency(l.line_total)}
+                          </span>
+                        </div>
+                      ))
+                    : selectedEntries.map((e: any) => (
+                        <div key={e.id} className="flex items-center justify-between p-2 text-sm">
+                          <div className="flex-1 min-w-0">
+                            <span className="truncate">{e.description || "Prestation"}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
+                          </div>
+                          <span className="shrink-0 ml-2 font-mono text-xs">
+                            {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
+                          </span>
+                        </div>
+                      ))}
                 </div>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatCurrency(subtotal)}</span></div>

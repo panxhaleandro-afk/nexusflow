@@ -1,84 +1,89 @@
-## Goal
+## Send via PEPPOL — invoice transmission
 
-Add a button on each client (detail page + clients list) that triggers a PEPPOL SMP lookup. The result (capable yes/no, supported document types, last-checked timestamp) is stored on the `clients` table and shown as a badge.
+A "Send via PEPPOL" button on each invoice that builds the UBL 2.1 XML, posts it through an edge function, and updates the invoice's `einvoice_status`, message ID, and timestamps. The provider call is **stubbed** for now (returns a deterministic fake message ID + simulated MLR), but the full DB schema, audit trail, edge function contract, and UI are production-shaped so we can swap a real Storecove/Ibanity client in later by changing one helper.
 
-## How PEPPOL discovery works (no API key needed)
+### 1. Database migration
 
-PEPPOL participants are discovered through a public DNS-based mechanism — no provider account required for *lookup* (transmission still needs an Access Point, but that's a later milestone).
+**Extend `invoices`:**
+- `peppol_message_id text` — provider-assigned ID after acceptance
+- `peppol_sent_at timestamptz` — first transmission attempt
+- `peppol_delivered_at timestamptz` — set when MLR = delivered
+- `peppol_error text` — last error message
+- (existing `einvoice_status` enum already covers `not_sent | queued | sent | delivered | rejected`)
 
-```text
-1. Build participant ID:   "0208:<KBO_10digits>"  (Belgian scheme)
-                           "9925:<VAT_with_BE>"   (fallback for non-KBO VAT)
-2. MD5-hash the lowercased participant ID -> hex
-3. Query DNS NAPTR:        b-<md5>.iso6523-actorid-upis.edelivery.tech.ec.europa.eu
-4. NAPTR returns the SMP base URL of the participant's Access Point
-5. GET <smp_url>/iso6523-actorid-upis::<participant>  -> XML listing
-   ServiceMetadataReferences (one per supported document type)
-6. Parse hrefs -> extract busdox-docid-qns document type identifiers
-   (e.g. urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##...
-    ::2.1 = PEPPOL BIS Billing 3.0)
-```
+**Extend `company_profiles` (per-user credentials):**
+- `peppol_provider text` — `mock` | `storecove` | `ibanity`
+- `peppol_api_key text` — provider key (stored encrypted at rest by Supabase; only edge function reads it)
+- `peppol_sender_id text` — the user's own PEPPOL participant ID (e.g., `0208:0123456789`)
+- `peppol_test_mode boolean default true`
 
-If step 3 returns NXDOMAIN -> participant is **not** on PEPPOL.
+**New `peppol_transmissions` table (full audit trail):**
+- `id uuid pk`
+- `invoice_id uuid not null`
+- `created_by uuid not null` (RLS: `auth.uid() = created_by`)
+- `attempt_number int not null` — 1-indexed per invoice
+- `direction text` — always `outbound` for now
+- `provider text` — snapshot of provider used
+- `participant_id_sender text`, `participant_id_receiver text`
+- `document_type text` — e.g., `urn:...:Invoice-2::Invoice##...`
+- `request_payload text` — UBL XML sent (truncated >100KB)
+- `response_status int`, `response_body jsonb`
+- `message_id text` — provider message ID
+- `status text` — `pending | accepted | delivered | rejected | error`
+- `error text`
+- `mlr_received_at timestamptz` — when MLR callback updates this row
+- `created_at timestamptz default now()`
 
-Deno edge functions can resolve DNS via `Deno.resolveDns(hostname, "NAPTR")` (no extra deps) and `fetch` the SMP XML.
+RLS: same `created_by = auth.uid()` ALL policy as other tables.
 
-## Schema change (migration)
+### 2. Edge function `peppol-send-invoice`
 
-Add columns on `clients`:
+- JWT-validated (`getClaims`), CORS, Zod input `{ invoice_id: uuid }`.
+- Loads invoice + lines + client + company_profile (service role for join, scoped to `created_by = userId`).
+- Validates client has `peppol_capable = true` and `peppol_participant_id` set; otherwise 400.
+- Validates company_profile has `peppol_sender_id` and (for non-mock providers) `peppol_api_key`.
+- Calls a `providers/{provider}.ts` style switch — implemented inline:
+  - `mock` provider: generates `MOCK-<uuid>`, returns 200, simulates MLR-delivered after 2s with a setTimeout-style background update (simple: write `delivered` immediately when `peppol_test_mode = true`).
+  - `storecove`/`ibanity`: stubbed to return 501 with explanatory error so the UI shows a clear message.
+- Atomically:
+  1. Computes next `attempt_number` for this invoice
+  2. Inserts a `peppol_transmissions` row (`status = 'pending'`)
+  3. Posts to provider (stub)
+  4. Updates the row with response (`status`, `message_id`, `response_*`, `error`)
+  5. Updates `invoices` (`einvoice_status`, `peppol_message_id`, `peppol_sent_at`, `peppol_delivered_at`, `peppol_error`)
+- Rate limit: max 1 send per invoice per 10s.
+- Returns `{ status, message_id, transmission_id, attempt_number }`.
 
-| Column | Type | Purpose |
-|---|---|---|
-| `peppol_capable` | `boolean` | True if reachable on PEPPOL network |
-| `peppol_participant_id` | `text` | Resolved participant ID (e.g. `0208:0123456789`) |
-| `peppol_document_types` | `text[]` | Array of supported doc-type IDs |
-| `peppol_smp_url` | `text` | SMP base URL returned by NAPTR |
-| `peppol_lookup_at` | `timestamptz` | Last successful lookup |
-| `peppol_lookup_error` | `text` | Last error message (null on success) |
+Note: a future `peppol-webhook` function will accept MLR callbacks and update both tables — out of scope for this iteration, but the transmissions schema is already shaped for it.
 
-No RLS change needed (existing `auth.uid() = created_by` policy on `clients` covers it).
+### 3. Frontend
 
-## Edge function: `peppol-lookup`
+**Hook `src/hooks/usePeppolSend.ts`** — TanStack mutation; on success invalidates `["invoices"]` and `["peppol_transmissions", invoiceId]`; toasts the message ID.
 
-`supabase/functions/peppol-lookup/index.ts`
+**Component `src/components/PeppolSendButton.tsx`** — Compact icon button (`Send` lucide icon) shown next to the existing UBL export button on each row in `Invoices.tsx`. Disabled and tooltipped when:
+- invoice status is `draft` (must be sent/finalized first)
+- client not `peppol_capable` ("Run PEPPOL check on client first")
+- already `delivered`
+Shows a confirm AlertDialog ("Envoyer la facture XXX via PEPPOL au destinataire YYY ?") with provider + test mode badges.
 
-- Auth: validate JWT via `getClaims()` (default `verify_jwt = false` deploys, validate in code).
-- Input: `{ client_id: uuid }` (Zod-validated).
-- Loads the client (RLS via user's auth header), reads `company_number` then `vat_number` to derive participant ID.
-- Performs DNS NAPTR + SMP XML fetch + parse.
-- Updates the client row with results (success or error). Returns the updated capability payload.
-- CORS headers from `@supabase/supabase-js/cors`.
-- Rate-limit: simple in-memory map keyed by `user_id` (one lookup/3 s) — sufficient for manual button clicks.
+**Component `src/components/PeppolTransmissionHistory.tsx`** — Small dialog opened from a "Historique PEPPOL" entry showing all attempts for an invoice (timestamp, status badge, message ID, error). Reads from `peppol_transmissions`.
 
-Document type label mapping kept in a small constant (BIS Billing 3.0, Credit Note, Order, Despatch Advice, Catalogue) so UI can show friendly names.
+**Settings (Settings page → e-Invoicing tab):** add provider dropdown (Mock/Storecove/Ibanity), sender participant ID, API key, test mode toggle — bound to `company_profiles`.
 
-## Frontend
+### 4. Out of scope
 
-1. **New hook** `src/hooks/usePeppolLookup.ts` — `useMutation` calling `supabase.functions.invoke('peppol-lookup', { body: { client_id } })`, invalidates the `client` query on success, toast on error.
+- Real Storecove/Ibanity HTTP clients (returns 501 with hint to switch later)
+- Inbound PEPPOL receive
+- MLR webhook endpoint (table is ready)
+- Bulk send
 
-2. **New component** `src/components/PeppolStatusBadge.tsx` — shows one of:
-   - `📡 PEPPOL ✓` (green, with tooltip listing document types + last-checked date)
-   - `Not on PEPPOL` (muted)
-   - `Never checked` (outline)
-   - `Lookup failed` (destructive, tooltip = error)
+### 5. Files
 
-3. **`ClientDetail.tsx` — Tax & Fiscal card**: append a "PEPPOL" row with `<PeppolStatusBadge>` + a "Check PEPPOL" button (calls the hook, shows spinner while pending).
-
-4. **`Clients.tsx` list**: add a small badge column / inline indicator using `PeppolStatusBadge` (compact variant) so users can scan capability across all clients.
-
-## Out of scope (future milestones)
-
-- Actually *sending* invoices via PEPPOL (requires choosing an Access Point provider — Storecove, Ibanity, or Hermes — and adding their secret).
-- Bulk re-check of all clients on a schedule (can be added later as a pg_cron job calling the function).
-
-## Files touched
-
-- `supabase/migrations/<new>.sql` (schema)
-- `supabase/functions/peppol-lookup/index.ts` (new)
-- `src/hooks/usePeppolLookup.ts` (new)
-- `src/components/PeppolStatusBadge.tsx` (new)
-- `src/pages/ClientDetail.tsx` (add row + button in Tax & Fiscal card)
-- `src/pages/Clients.tsx` (compact badge in row)
-- `mem://features/integrations/peppol-lookup` (new memory entry)
-
-Approve to switch to build mode and implement.
+- `supabase/migrations/<ts>_peppol_send.sql`
+- `supabase/functions/peppol-send-invoice/index.ts`
+- `src/hooks/usePeppolSend.ts`
+- `src/components/PeppolSendButton.tsx`
+- `src/components/PeppolTransmissionHistory.tsx`
+- `src/pages/Invoices.tsx` (wire button + history)
+- `src/pages/Settings.tsx` (provider config block)
+- `mem://features/integrations/peppol-send` + index update

@@ -607,7 +607,7 @@ async function computeTrend(outDir, currentReport) {
         "checks[].threshold_decision.passed": { type: "boolean", description: "Mirrors the parent check.passed. Convenience for clients that consume only threshold_decision." },
       },
     },
-    schema_version: 3, // legacy alias for v1/v2 readers; mirrors `schema.version`
+    schema_version: 4, // legacy alias for v1/v2 readers; mirrors `schema.version`
     tag: TAG,
     status,
     generated_at: new Date().toISOString(),

@@ -23,7 +23,7 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, writeFile, copyFile, stat, readFile } from "node:fs/promises";
+import { mkdir, writeFile, copyFile, stat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 

@@ -85,7 +85,7 @@ export function PeppolProviderSettings() {
     if (data?.ok) toast({ title: "Test Falco envoyé", description: data?.message_id ? `ID: ${data.message_id}` : "Reçu sans message ID" });
     else toast({ title: "Falco a refusé l'envoi", description: data?.error || `HTTP ${data?.http_status}`, variant: "destructive" });
   };
-
+  if (loading) return null;
 
   return (
     <Card>

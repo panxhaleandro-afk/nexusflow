@@ -57,6 +57,7 @@ export default function ClientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const peppolLookup = usePeppolLookup();
   const { data: client, isLoading } = useClient(id);
   const linkedClientId = (client as any)?.linked_client_id;
   const { data: linkedClient } = useLinkedClient(linkedClientId);

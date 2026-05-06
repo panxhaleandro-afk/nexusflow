@@ -308,6 +308,20 @@ function toMarkdown(report) {
     L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${rl || "∞"} | ${i} | ${rowsDisplay} |`);
   }
   L.push("");
+
+  // Threshold decisions — explain every check (not just failures) for triage.
+  L.push(`## Threshold decisions`);
+  L.push("");
+  L.push(`| ID | Outcome | Row count | Threshold | Row limit | Truncated | Reason |`);
+  L.push(`|----|---------|----------:|----------:|----------:|:---------:|--------|`);
+  for (const c of report.checks) {
+    const td = c.threshold_decision || {};
+    const trunc = td.truncated ? "yes" : "no";
+    const rcDisplay = td.truncated ? `≥${td.row_count ?? c.row_count ?? 0}` : `${td.row_count ?? c.row_count ?? 0}`;
+    L.push(`| \`${c.id}\` | \`${td.outcome ?? (c.error ? "error" : "?")}\` | ${rcDisplay} | ${td.threshold ?? c.threshold ?? 0} | ${(td.row_limit ?? c.row_limit ?? 0) || "∞"} | ${trunc} | ${(td.reason || c.error || "").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`);
+  }
+  L.push("");
+
   const failed = report.checks.filter((c) => !c.passed);
   if (failed.length) {
     L.push(`## Failure details`);
@@ -315,6 +329,12 @@ function toMarkdown(report) {
     for (const c of failed) {
       L.push(`### ❌ \`${c.id}\` — ${c.title}`);
       L.push("");
+      const td = c.threshold_decision;
+      if (td) {
+        L.push(`- **Decision:** \`${td.outcome}\` — ${td.reason}`);
+        L.push(`- **Row count:** ${td.truncated ? `≥${td.row_count}` : td.row_count} | **Threshold:** ${td.threshold} | **Row limit:** ${td.row_limit || "∞"} | **within_threshold:** \`${td.passed ? "true" : "false"}\``);
+        L.push("");
+      }
       if (c.error) {
         L.push("```");
         L.push(c.error);

@@ -412,6 +412,8 @@ export default function ClientDetail() {
             </Card>
           </div>
 
+          <PeppolHistoryCard clientId={client.id} />
+
           {linkedClient && (
             <Card>
               <CardHeader><CardTitle className="text-base">Linked {(linkedClient as any).client_type === "business" ? "Business" : "Person"}: {linkedClient.company_name}</CardTitle></CardHeader>

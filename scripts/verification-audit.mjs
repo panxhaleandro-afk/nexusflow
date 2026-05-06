@@ -348,6 +348,32 @@ function toMarkdown(report) {
       L.push("");
     }
   }
+  if (report.trend) {
+    const t = report.trend;
+    L.push(`## Trend vs previous run`);
+    L.push("");
+    if (!t.baseline_tag) {
+      L.push(`_No prior audit found in this directory — this is the baseline run._`);
+    } else {
+      L.push(`Baseline: \`${t.baseline_tag}\` (${t.baseline_generated_at}) · ${t.runs_compared} prior run(s) considered.`);
+      L.push("");
+      L.push(`- 🔺 Regressions: **${t.summary.regressions}**${t.summary.regressed_check_ids.length ? ` (${t.summary.regressed_check_ids.map((i) => `\`${i}\``).join(", ")})` : ""}`);
+      L.push(`- 🟢 Improvements: **${t.summary.improvements}**${t.summary.improved_check_ids.length ? ` (${t.summary.improved_check_ids.map((i) => `\`${i}\``).join(", ")})` : ""}`);
+      L.push(`- ➖ Stable: **${t.summary.stable}** · 🆕 New: **${t.summary.new_checks}**`);
+      L.push("");
+      L.push(`| ID | Δ | Prior outcome → current | Prior rows → current | Δ rows |`);
+      L.push(`|----|:--:|--------------------------|----------------------|-------:|`);
+      for (const p of t.checks) {
+        const arrow = p.delta.kind === "regression" ? "🔺" : p.delta.kind === "improvement" ? "🟢" : p.delta.kind === "new" ? "🆕" : "➖";
+        const prevOut = p.baseline?.outcome ?? "—";
+        const prevRc = p.baseline?.row_count ?? "—";
+        const dRc = p.delta.row_count_delta;
+        const dRcDisp = dRc === null ? "—" : (dRc > 0 ? `+${dRc}` : `${dRc}`);
+        L.push(`| \`${p.id}\` | ${arrow} | \`${prevOut}\` → \`${p.current.outcome}\` | ${prevRc} → ${p.current.row_count}${p.current.truncated ? " (≥)" : ""} | ${dRcDisp} |`);
+      }
+    }
+    L.push("");
+  }
   L.push(`---`);
   L.push(`_Linked to deployment tag \`${report.tag}\`. Archive this file alongside the release entry in \`RELEASES.md\`._`);
   return L.join("\n");

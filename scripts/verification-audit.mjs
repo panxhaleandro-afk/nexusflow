@@ -492,7 +492,7 @@ function toMarkdown(report) {
     checks,
   };
 
-  // Resolve output dir
+  // Resolve output dir (needed early so we can scan prior reports for trends)
   let outDir = OUT_ARG;
   if (!outDir) {
     try {
@@ -503,6 +503,12 @@ function toMarkdown(report) {
     }
   }
   await mkdir(outDir, { recursive: true });
+
+  // ----- Trend summary ------------------------------------------------------
+  // Compare this run's threshold_decision outcomes against previous runs in
+  // the same output dir to surface regressions (rows ↑, outcome worsened) and
+  // improvements (rows ↓, outcome cleared) per check.
+  report.trend = await computeTrend(outDir, report);
 
   const ts = report.generated_at.replace(/[:.]/g, "-");
   const baseName = `verification-${SAFE_TAG}-${ts}`;

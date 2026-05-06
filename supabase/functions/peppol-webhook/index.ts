@@ -74,6 +74,48 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Normalize provider-specific payloads -> internal shape
+    // Internal: { event, message_id, transmission_id, error_message, received_at, raw }
+    const provider = (req.headers.get("x-peppol-provider") || payload?.provider || "").toLowerCase();
+    const looksLikeFalco =
+      provider === "falco" ||
+      typeof payload?.falco_event === "string" ||
+      typeof payload?.transmission_reference === "string" ||
+      (typeof payload?.event_type === "string" && /falco/i.test(req.headers.get("user-agent") || ""));
+
+    function mapFalcoStatus(s: string | undefined | null): string | null {
+      if (!s) return null;
+      const v = String(s).toLowerCase();
+      // Falco statuses → internal events
+      if (["delivered", "delivery", "delivery_success", "ack", "acknowledged"].includes(v)) return "delivered";
+      if (["accepted", "sent", "submitted", "in_transit", "received_by_ap"].includes(v)) return "accepted";
+      if (["rejected", "mlr_rejected", "negative_mlr", "refused"].includes(v)) return "rejected";
+      if (["error", "failed", "failure", "delivery_failed", "bounce"].includes(v)) return "error";
+      return v;
+    }
+
+    if (looksLikeFalco) {
+      const fEvent =
+        payload?.event_type ?? payload?.status ?? payload?.delivery_status ?? payload?.falco_event;
+      const fMsgId =
+        payload?.peppol_message_id ?? payload?.document_id ?? payload?.message_id ?? null;
+      const fTxId =
+        payload?.transmission_reference ?? payload?.transmission_id ?? payload?.reference ?? null;
+      const fErr =
+        payload?.error?.message ?? payload?.error_message ?? payload?.reason ?? payload?.failure_reason ?? null;
+      const fAt =
+        payload?.timestamp ?? payload?.occurred_at ?? payload?.event_time ?? payload?.received_at ?? null;
+      payload = {
+        event: mapFalcoStatus(fEvent),
+        message_id: fMsgId,
+        transmission_id: fTxId,
+        error_message: fErr,
+        received_at: fAt,
+        raw: payload,
+        provider: "falco",
+      };
+    }
+
     const messageId = typeof payload?.message_id === "string" ? payload.message_id : null;
     const transmissionId =
       typeof payload?.transmission_id === "string" ? payload.transmission_id : null;

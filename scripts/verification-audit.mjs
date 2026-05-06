@@ -238,9 +238,13 @@ const CHECKS = [
 ];
 
 // ----- Helpers --------------------------------------------------------------
-function runPsqlJson(sql) {
-  // Wrap query so psql returns a single JSON array
-  const wrapped = `SELECT coalesce(json_agg(t), '[]'::json) FROM (${sql.replace(/;\s*$/, "")}) t;`;
+function runPsqlJson(sql, limit = 0) {
+  // Wrap query so psql returns a single JSON array. When `limit > 0`, cap the
+  // inner result set to `limit` rows. The caller passes `limit + 1` so it can
+  // detect truncation (i.e. there are MORE offending rows than fetched).
+  const inner = sql.replace(/;\s*$/, "");
+  const limited = limit > 0 ? `SELECT * FROM (${inner}) _src LIMIT ${limit}` : inner;
+  const wrapped = `SELECT coalesce(json_agg(t), '[]'::json) FROM (${limited}) t;`;
   return new Promise((resolve) => {
     const child = spawn(
       "psql",

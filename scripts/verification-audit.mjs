@@ -308,6 +308,20 @@ function toMarkdown(report) {
     L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${rl || "∞"} | ${i} | ${rowsDisplay} |`);
   }
   L.push("");
+
+  // Threshold decisions — explain every check (not just failures) for triage.
+  L.push(`## Threshold decisions`);
+  L.push("");
+  L.push(`| ID | Outcome | Row count | Threshold | Row limit | Truncated | Reason |`);
+  L.push(`|----|---------|----------:|----------:|----------:|:---------:|--------|`);
+  for (const c of report.checks) {
+    const td = c.threshold_decision || {};
+    const trunc = td.truncated ? "yes" : "no";
+    const rcDisplay = td.truncated ? `≥${td.row_count ?? c.row_count ?? 0}` : `${td.row_count ?? c.row_count ?? 0}`;
+    L.push(`| \`${c.id}\` | \`${td.outcome ?? (c.error ? "error" : "?")}\` | ${rcDisplay} | ${td.threshold ?? c.threshold ?? 0} | ${(td.row_limit ?? c.row_limit ?? 0) || "∞"} | ${trunc} | ${(td.reason || c.error || "").replace(/\|/g, "\\|").replace(/\n/g, " ")} |`);
+  }
+  L.push("");
+
   const failed = report.checks.filter((c) => !c.passed);
   if (failed.length) {
     L.push(`## Failure details`);
@@ -315,6 +329,12 @@ function toMarkdown(report) {
     for (const c of failed) {
       L.push(`### ❌ \`${c.id}\` — ${c.title}`);
       L.push("");
+      const td = c.threshold_decision;
+      if (td) {
+        L.push(`- **Decision:** \`${td.outcome}\` — ${td.reason}`);
+        L.push(`- **Row count:** ${td.truncated ? `≥${td.row_count}` : td.row_count} | **Threshold:** ${td.threshold} | **Row limit:** ${td.row_limit || "∞"} | **within_threshold:** \`${td.passed ? "true" : "false"}\``);
+        L.push("");
+      }
       if (c.error) {
         L.push("```");
         L.push(c.error);
@@ -352,7 +372,15 @@ function toMarkdown(report) {
     const base = { ...def, severity, threshold, row_limit: rowLimit, sql: def.sql };
     if (code !== 0) {
       console.log(`⚠️  ${def.id} [${severity}]: query error`);
-      checks.push({ ...base, passed: false, error: err, rows: [], row_count: 0, within_threshold: false, truncated: false });
+      checks.push({
+        ...base, passed: false, error: err, rows: [], row_count: 0,
+        within_threshold: false, truncated: false,
+        threshold_decision: {
+          outcome: "error",
+          reason: `Query failed before threshold could be evaluated: ${err?.split("\n")[0] || "unknown error"}`,
+          row_count: 0, threshold, row_limit: rowLimit, fetch_cap: fetchPlusOne, truncated: false,
+        },
+      });
     } else {
       const fetched = rows.length;
       const truncated = fetchPlusOne > 0 && fetched >= fetchPlusOne;
@@ -371,7 +399,33 @@ function toMarkdown(report) {
         truncated ? "truncated" : null,
       ].filter(Boolean).join(", ");
       console.log(`${icon} ${def.id} [${severity}]: ${truncated ? `≥${rowCount}` : rowCount} offending row(s)${tail ? ` (${tail})` : ""}`);
-      checks.push({ ...base, passed, error: null, rows: reportedRows, row_count: rowCount, within_threshold: withinThreshold, truncated });
+
+      // Human-readable explanation of the pass/fail decision for triage.
+      let outcome, reason;
+      if (rowCount === 0) {
+        outcome = "clean";
+        reason = `0 offending rows ≤ threshold ${threshold} → check passes cleanly.`;
+      } else if (withinThreshold) {
+        outcome = "within_threshold";
+        reason = `${rowCount} offending row(s) ≤ threshold ${threshold} → tolerated, check passes (severity ${severity}).`;
+      } else if (truncated) {
+        outcome = "exceeded_truncated";
+        reason = `Fetched ${fetched} row(s) (cap ${fetchPlusOne}) → at least ${rowCount} offending row(s) > threshold ${threshold}. Result truncated by row_limit=${rowLimit}; the actual count is higher. Check fails as ${severity}.`;
+      } else {
+        outcome = "exceeded";
+        reason = `${rowCount} offending row(s) > threshold ${threshold} → check fails as ${severity}.`;
+      }
+
+      checks.push({
+        ...base, passed, error: null, rows: reportedRows,
+        row_count: rowCount, within_threshold: withinThreshold, truncated,
+        threshold_decision: {
+          outcome, reason,
+          row_count: rowCount, threshold, row_limit: rowLimit,
+          fetch_cap: fetchPlusOne, fetched, truncated,
+          severity, passed,
+        },
+      });
     }
   }
 

@@ -29,6 +29,7 @@ import { generateCreditNotePdf } from "@/lib/generateCreditNotePdf";
 import { generatePurchaseOrderPdf } from "@/lib/generatePurchaseOrderPdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { PeppolSendButton } from "@/components/PeppolSendButton";
+import { PeppolHistoryButton } from "@/components/PeppolHistoryButton";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
@@ -614,6 +615,7 @@ export default function Invoices() {
                             clientPeppolCapable={inv.clients?.peppol_capable ?? null}
                             clientParticipantId={inv.clients?.peppol_participant_id ?? null}
                           />
+                          <PeppolHistoryButton invoiceId={inv.id} invoiceNumber={inv.invoice_number} />
                           {(inv.status === "sent" || inv.status === "paid") && (
                             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setCreditNoteInvoiceId(inv.id)} title="Note de crédit">
                               <FileX className="h-4 w-4" />

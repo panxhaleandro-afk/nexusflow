@@ -121,6 +121,17 @@ function thresholdFor(cfg, id) {
   if (typeof d === "number" && Number.isFinite(d) && d >= 0) return Math.floor(d);
   return 0;
 }
+function rowLimitFor(cfg, id) {
+  // Maximum number of offending rows fetched from the DB. 0 = unlimited.
+  // Used to bound query cost on large tables; threshold result is still reported
+  // (the runner ensures the effective fetch is at least `threshold + 1`).
+  const entry = cfg.checks[id];
+  const r = entry?.row_limit;
+  if (typeof r === "number" && Number.isFinite(r) && r >= 0) return Math.floor(r);
+  const d = cfg.default_row_limit;
+  if (typeof d === "number" && Number.isFinite(d) && d >= 0) return Math.floor(d);
+  return 0;
+}
 
 const DB_URL = process.env.SUPABASE_DB_URL;
 if (!DB_URL) {

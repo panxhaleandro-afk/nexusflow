@@ -302,17 +302,70 @@ export default function Invoices() {
   const vatAmount = subtotal * 0.21;
   const total = subtotal + vatAmount;
 
+  const mandateLabels: Record<string, string> = {
+    vat_returns: "TVA — Déclarations",
+    income_tax: "IPP — Impôt des personnes physiques",
+    corporate_tax: "ISOC — Impôt des sociétés",
+    annual_accounts: "Comptes annuels",
+    payroll: "Paie / Social",
+    bookkeeping: "Comptabilité",
+    advisory: "Conseil",
+    other: "Autres prestations",
+  };
+
+  type MergedLine = { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number };
+
+  const buildMergedLines = (entries: any[]): MergedLine[] => {
+    const groups = new Map<string, any[]>();
+    for (const e of entries) {
+      const key = e.client_mandates?.mandate_type || "other";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(e);
+    }
+    const out: MergedLine[] = [];
+    for (const [key, list] of groups) {
+      const totalHours = list.reduce((s, e) => s + (e.duration_minutes || 0) / 60, 0);
+      const lineTotal = list.reduce((s, e) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
+      const unitPrice = totalHours > 0 ? lineTotal / totalHours : 0;
+      const dates = list.map((e) => e.date).sort();
+      const minD = dates[0];
+      const maxD = dates[dates.length - 1];
+      const range = minD === maxD
+        ? format(new Date(minD), "dd/MM/yyyy")
+        : `du ${format(new Date(minD), "dd/MM/yyyy")} au ${format(new Date(maxD), "dd/MM/yyyy")}`;
+      out.push({
+        description: `${mandateLabels[key] || key} — prestations ${range}`,
+        quantity: parseFloat(totalHours.toFixed(2)),
+        unit_price: parseFloat(unitPrice.toFixed(2)),
+        vat_rate: 21,
+        line_total: parseFloat(lineTotal.toFixed(2)),
+      });
+    }
+    return out;
+  };
+
+  const groupedPreview = useMemo(() => buildMergedLines(selectedEntries), [selectedEntries]);
+
+  const toggleGroupBy = (v: boolean) => {
+    setGroupByCategory(v);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("invoice_group_by_category", v ? "1" : "0");
+    }
+  };
+
   const handleCreateInvoice = async () => {
     if (!selectedClientId || selectedEntries.length === 0) return;
     try {
-      const lines = selectedEntries.map((e: any) => ({
-        time_entry_id: e.id,
-        description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
-        quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
-        unit_price: e.hourly_rate || 0,
-        vat_rate: 21,
-        line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
-      }));
+      const lines: MergedLine[] = groupByCategory
+        ? buildMergedLines(selectedEntries)
+        : selectedEntries.map((e: any) => ({
+            time_entry_id: e.id,
+            description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
+            quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
+            unit_price: e.hourly_rate || 0,
+            vat_rate: 21,
+            line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
+          }));
 
       // Calculate due_date from client's payment_delay_days
       const selectedClient = (clients as any[]).find((c: any) => c.id === selectedClientId);
@@ -330,6 +383,7 @@ export default function Invoices() {
         vat_amount: vatAmount,
         total,
         lines,
+        time_entry_ids: selectedEntries.map((e: any) => e.id),
       });
       toast({ title: "Facture créée" });
       setDialogOpen(false);

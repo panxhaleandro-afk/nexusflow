@@ -19,6 +19,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import PeppolStatusBadge from "@/components/PeppolStatusBadge";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { useMemo } from "react";
 

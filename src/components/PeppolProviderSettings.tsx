@@ -177,6 +177,30 @@ export function PeppolProviderSettings() {
           </div>
           <Switch id="test-mode" checked={testMode} onCheckedChange={setTestMode} />
         </div>
+        {provider === "falco" && (
+          <div className="rounded-md border p-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Test de connexion Falco</p>
+                <p className="text-xs text-muted-foreground">
+                  Envoie un petit UBL de test à votre endpoint Falco et affiche la réponse.
+                </p>
+              </div>
+              <Button type="button" variant="outline" onClick={sendFalcoTest} disabled={testing}>
+                {testing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Zap className="h-4 w-4 mr-2" />}
+                Envoyer un test via Falco
+              </Button>
+            </div>
+            {testResult && (
+              <div className={`rounded-md border p-2 text-xs font-mono ${testResult.ok ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive/40 bg-destructive/5"}`}>
+                <div>Statut HTTP: <strong>{testResult.http_status ?? "—"}</strong></div>
+                <div>Message ID: <strong>{testResult.message_id ?? "—"}</strong></div>
+                {testResult.endpoint && <div className="truncate">Endpoint: {testResult.endpoint}</div>}
+                {testResult.error && <div className="text-destructive">Erreur: {testResult.error}</div>}
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex justify-end">
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

@@ -349,30 +349,63 @@ export default function ClientDetail() {
                     <span className="capitalize">{(client as any).ago_month}</span>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-sm pt-2 border-t border-border/50">
-                  <Radio className="h-4 w-4 text-muted-foreground shrink-0" />
-                  <span className="text-muted-foreground">PEPPOL:</span>
-                  <PeppolStatusBadge
-                    capable={(client as any).peppol_capable}
-                    participantId={(client as any).peppol_participant_id}
-                    documentTypes={(client as any).peppol_document_types}
-                    lookupAt={(client as any).peppol_lookup_at}
-                    error={(client as any).peppol_lookup_error}
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ml-auto h-7 gap-1.5 text-xs"
-                    disabled={peppolLookup.isPending}
-                    onClick={() => peppolLookup.mutate(client.id)}
-                  >
-                    {peppolLookup.isPending ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <Radio className="h-3 w-3" />
-                    )}
-                    Vérifier
-                  </Button>
+                <div className="pt-2 border-t border-border/50 space-y-2">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Radio className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">PEPPOL:</span>
+                    <PeppolStatusBadge
+                      capable={(client as any).peppol_capable}
+                      participantId={(client as any).peppol_participant_id}
+                      documentTypes={(client as any).peppol_document_types}
+                      lookupAt={(client as any).peppol_lookup_at}
+                      error={(client as any).peppol_lookup_error}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto h-7 gap-1.5 text-xs"
+                      disabled={peppolLookup.isPending}
+                      onClick={() => peppolLookup.mutate(client.id)}
+                    >
+                      {peppolLookup.isPending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Radio className="h-3 w-3" />
+                      )}
+                      {(client as any).peppol_lookup_at ? "Re-vérifier" : "Check PEPPOL"}
+                    </Button>
+                  </div>
+                  {(client as any).peppol_capable && (client as any).peppol_participant_id && (
+                    <div className="text-xs text-muted-foreground font-mono pl-6 break-all">
+                      {(client as any).peppol_participant_id}
+                    </div>
+                  )}
+                  {(client as any).peppol_capable && Array.isArray((client as any).peppol_document_types) && (client as any).peppol_document_types.length > 0 && (
+                    <div className="pl-6 space-y-1">
+                      <div className="text-xs text-muted-foreground">Documents acceptés :</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(client as any).peppol_document_types.map((t: string) => {
+                          const s = t.toLowerCase();
+                          let label = t.split("##")[0].split("::").pop() || t;
+                          if (s.includes("invoice-2") && s.includes("billing:3")) label = "BIS 3.0 Invoice";
+                          else if (s.includes("creditnote-2") && s.includes("billing:3")) label = "BIS 3.0 Credit Note";
+                          else if (s.includes("order-2")) label = "Order";
+                          else if (s.includes("despatchadvice-2")) label = "Despatch Advice";
+                          else if (s.includes("catalogue-2")) label = "Catalogue";
+                          else if (s.includes("orderresponse-2")) label = "Order Response";
+                          else if (s.includes("applicationresponse-2")) label = "Application Response";
+                          return (
+                            <span key={t} className="inline-flex items-center rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-xs font-medium border border-emerald-500/20">
+                              {label}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {(client as any).peppol_capable === false && (client as any).peppol_lookup_error && (
+                    <div className="pl-6 text-xs text-destructive">{(client as any).peppol_lookup_error}</div>
+                  )}
                 </div>
               </CardContent>
             </Card>

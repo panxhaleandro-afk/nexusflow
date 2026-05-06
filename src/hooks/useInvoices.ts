@@ -18,7 +18,7 @@ export function useInvoices() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name)")
+        .select("*, clients(company_name, peppol_capable, peppol_participant_id)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;

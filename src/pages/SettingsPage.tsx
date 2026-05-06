@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ObligationTypesManager } from "@/components/ObligationTypesManager";
 import { CompanyProfileSettings } from "@/components/CompanyProfileSettings";
 import { PeppolWebhookCard } from "@/components/PeppolWebhookCard";
+import { PeppolProviderSettings } from "@/components/PeppolProviderSettings";
 import { MfaEnroll } from "@/components/MfaEnroll";
 import { useToast } from "@/hooks/use-toast";
 import { Crown, Sparkles } from "lucide-react";
@@ -133,6 +134,8 @@ export default function SettingsPage() {
       <MfaEnroll />
 
       <CompanyProfileSettings />
+
+      <PeppolProviderSettings />
 
       <PeppolWebhookCard />
 

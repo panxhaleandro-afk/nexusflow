@@ -71,7 +71,21 @@ export function PeppolProviderSettings() {
     else toast({ title: "Paramètres e-Invoicing enregistrés" });
   };
 
-  if (loading) return null;
+  const sendFalcoTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    const { data, error } = await supabase.functions.invoke("peppol-falco-test", { body: {} });
+    setTesting(false);
+    if (error) {
+      setTestResult({ ok: false, error: error.message });
+      toast({ title: "Échec du test Falco", description: error.message, variant: "destructive" });
+      return;
+    }
+    setTestResult(data);
+    if (data?.ok) toast({ title: "Test Falco envoyé", description: data?.message_id ? `ID: ${data.message_id}` : "Reçu sans message ID" });
+    else toast({ title: "Falco a refusé l'envoi", description: data?.error || `HTTP ${data?.http_status}`, variant: "destructive" });
+  };
+
 
   return (
     <Card>

@@ -290,6 +290,7 @@ function toMarkdown(report) {
   if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
   L.push(`- **Total failures:** ${report.summary.total_failures} (critical: ${report.summary.critical_failures ?? 0}, warning: ${report.summary.warning_failures ?? 0})`);
   if (report.severity_config) L.push(`- **Severity config:** \`${report.severity_config}\`${report.strict_mode ? " (strict)" : ""}`);
+  if (report.schema) L.push(`- **Schema:** v${report.schema.version} (min compatible: v${report.schema.min_compatible_version}) — \`${report.schema.id}\``);
   L.push("");
   L.push(`## Check results`);
   L.push("");
@@ -435,7 +436,42 @@ function toMarkdown(report) {
   const status = criticalFailures.length === 0 ? "PASS" : "FAIL";
 
   const report = {
-    schema_version: 2,
+    // ----- Schema versioning ------------------------------------------------
+    // Bump `schema.version` whenever the report shape changes in a
+    // backwards-incompatible way. `min_compatible_version` is the lowest
+    // version a parser must understand to read this document safely.
+    //
+    // History:
+    //   v1 — initial: { tag, status, checks: [{id, title, severity, passed, rows, error}] }
+    //   v2 — added: environment, severity_config, strict_mode, summary.{critical,warning}_*,
+    //                check.{threshold, row_limit, row_count, within_threshold, truncated}
+    //   v3 — added: report.schema{...} block, check.threshold_decision{outcome, reason,
+    //                row_count, threshold, row_limit, fetch_cap, fetched, truncated,
+    //                severity, passed}
+    schema: {
+      id: "https://nexusflow.app/schemas/verification-audit",
+      version: 3,
+      min_compatible_version: 2,
+      generator: "scripts/verification-audit.mjs",
+      docs: "DEPLOYMENT.md#annexe-n-thresholds--annexe-o-row-limits",
+      fields: {
+        "checks[].threshold_decision.outcome": {
+          type: "string",
+          enum: ["clean", "within_threshold", "exceeded", "exceeded_truncated", "error"],
+          description: "Machine-readable verdict for the check. Stable across script updates; new values may be added — clients SHOULD treat unknown values as failures unless `passed === true`.",
+        },
+        "checks[].threshold_decision.reason": { type: "string", description: "Human-readable explanation; format may change between versions, do not parse." },
+        "checks[].threshold_decision.row_count": { type: "integer", description: "Offending rows. Lower bound when `truncated === true`." },
+        "checks[].threshold_decision.threshold": { type: "integer", description: "Tolerated offending rows (>= 0). Forced to 0 in --strict." },
+        "checks[].threshold_decision.row_limit": { type: "integer", description: "Configured fetch cap (0 = unlimited)." },
+        "checks[].threshold_decision.fetch_cap": { type: "integer", description: "Effective LIMIT applied to the query (threshold + row_limit aware)." },
+        "checks[].threshold_decision.fetched": { type: "integer", description: "Rows actually returned by psql before truncation." },
+        "checks[].threshold_decision.truncated": { type: "boolean", description: "True when the query hit fetch_cap and row_count is a lower bound." },
+        "checks[].threshold_decision.severity": { type: "string", enum: ["critical", "warning"] },
+        "checks[].threshold_decision.passed": { type: "boolean", description: "Mirrors the parent check.passed. Convenience for clients that consume only threshold_decision." },
+      },
+    },
+    schema_version: 3, // legacy alias for v1/v2 readers; mirrors `schema.version`
     tag: TAG,
     status,
     generated_at: new Date().toISOString(),

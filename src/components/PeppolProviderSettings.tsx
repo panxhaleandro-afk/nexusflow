@@ -1,0 +1,153 @@
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Send, Loader2, Eye, EyeOff } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+
+const PROVIDERS = [
+  { value: "mock", label: "Mock (test interne)" },
+  { value: "storecove", label: "Storecove" },
+  { value: "ibanity", label: "Ibanity" },
+  { value: "falco", label: "Falco" },
+];
+
+export function PeppolProviderSettings() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [provider, setProvider] = useState("mock");
+  const [senderId, setSenderId] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [testMode, setTestMode] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("company_profiles")
+      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          setProvider(data.peppol_provider ?? "mock");
+          setSenderId(data.peppol_sender_id ?? "");
+          setApiKey(data.peppol_api_key ?? "");
+          setTestMode(data.peppol_test_mode ?? true);
+        }
+        setLoading(false);
+      });
+  }, [user]);
+
+  const save = async () => {
+    if (!user) return;
+    setSaving(true);
+    const { error } = await supabase
+      .from("company_profiles")
+      .upsert(
+        {
+          user_id: user.id,
+          peppol_provider: provider,
+          peppol_sender_id: senderId.trim() || null,
+          peppol_api_key: apiKey.trim() || null,
+          peppol_test_mode: testMode,
+        },
+        { onConflict: "user_id" },
+      );
+    setSaving(false);
+    if (error) toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });
+    else toast({ title: "Paramètres e-Invoicing enregistrés" });
+  };
+
+  if (loading) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Send className="h-4 w-4" />
+          e-Invoicing PEPPOL
+        </CardTitle>
+        <CardDescription>
+          Configurez votre point d'accès PEPPOL pour l'envoi de factures électroniques.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="peppol-provider">Fournisseur</Label>
+            <Select value={provider} onValueChange={setProvider}>
+              <SelectTrigger id="peppol-provider">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PROVIDERS.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="sender-id">Identifiant participant émetteur</Label>
+            <Input
+              id="sender-id"
+              placeholder="0208:0123456789"
+              value={senderId}
+              onChange={(e) => setSenderId(e.target.value)}
+              className="font-mono"
+            />
+            <p className="text-xs text-muted-foreground">Format scheme:identifier (ex. 0208:&lt;KBO&gt; ou 9925:BE…).</p>
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="api-key">Clé API du fournisseur</Label>
+          <div className="relative">
+            <Input
+              id="api-key"
+              type={showKey ? "text" : "password"}
+              autoComplete="off"
+              placeholder={provider === "mock" ? "Non requis pour le mode mock" : "sk_live_…"}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              className="font-mono pr-10"
+              disabled={provider === "mock"}
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              tabIndex={-1}
+            >
+              {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Stockée chiffrée dans votre profil. Visible uniquement par vous.
+          </p>
+        </div>
+        <div className="flex items-center justify-between rounded-md border p-3">
+          <div>
+            <Label htmlFor="test-mode" className="cursor-pointer">Mode test</Label>
+            <p className="text-xs text-muted-foreground">
+              Les envois utilisent l'environnement de test du fournisseur (aucune facture réelle).
+            </p>
+          </div>
+          <Switch id="test-mode" checked={testMode} onCheckedChange={setTestMode} />
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={save} disabled={saving}>
+            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Enregistrer
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

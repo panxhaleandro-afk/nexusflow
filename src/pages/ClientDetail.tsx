@@ -36,6 +36,7 @@ import ComplianceTab from "@/components/ComplianceTab";
 import ContactPersonsTab from "@/components/ContactPersonsTab";
 import DocumentsTab from "@/components/DocumentsTab";
 import PeppolStatusBadge from "@/components/PeppolStatusBadge";
+import PeppolHistoryCard from "@/components/PeppolHistoryCard";
 import { usePeppolLookup } from "@/hooks/usePeppolLookup";
 import type { Database } from "@/integrations/supabase/types";
 

@@ -278,13 +278,18 @@ function toMarkdown(report) {
   L.push("");
   L.push(`## Check results`);
   L.push("");
-  L.push(`| ID | Check | Severity | Status | Offending rows |`);
-  L.push(`|----|-------|----------|:------:|---------------:|`);
+  L.push(`| ID | Check | Severity | Threshold | Status | Rows / Limit |`);
+  L.push(`|----|-------|----------|----------:|:------:|-------------:|`);
   for (const c of report.checks) {
     const sev = c.severity === "warning" ? "⚠️ warning" : "🔴 critical";
-    const i = c.passed ? "✅" : c.error ? "⚠️" : c.severity === "warning" ? "⚠️" : "❌";
-    const cnt = c.error ? "—" : c.rows.length;
-    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${i} | ${cnt} |`);
+    const thr = c.threshold ?? 0;
+    let i;
+    if (c.error) i = "⚠️";
+    else if (c.passed && (c.row_count ?? 0) === 0) i = "✅";
+    else if (c.passed) i = "🟡"; // within threshold but non-zero
+    else i = c.severity === "warning" ? "⚠️" : "❌";
+    const cnt = c.error ? "—" : `${c.row_count ?? c.rows.length} / ${thr}`;
+    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${i} | ${cnt} |`);
   }
   L.push("");
   const failed = report.checks.filter((c) => !c.passed);

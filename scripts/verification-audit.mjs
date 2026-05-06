@@ -342,21 +342,35 @@ function toMarkdown(report) {
   for (const def of CHECKS) {
     const severity = severityFor(sevCfg, def.id);
     const threshold = thresholdFor(sevCfg, def.id);
-    const { code, rows, err } = await runPsqlJson(def.sql);
-    const base = { ...def, severity, threshold, sql: def.sql };
+    const rowLimit = rowLimitFor(sevCfg, def.id);
+    // We need at least `threshold + 1` rows to know whether the threshold was
+    // exceeded, plus one extra to flag truncation. Effective fetch cap:
+    const effectiveFetch = rowLimit > 0 ? Math.max(rowLimit, threshold + 1) : 0;
+    const fetchPlusOne = effectiveFetch > 0 ? effectiveFetch + 1 : 0;
+    const { code, rows, err } = await runPsqlJson(def.sql, fetchPlusOne);
+    const base = { ...def, severity, threshold, row_limit: rowLimit, sql: def.sql };
     if (code !== 0) {
       console.log(`⚠️  ${def.id} [${severity}]: query error`);
-      checks.push({ ...base, passed: false, error: err, rows: [], row_count: 0, within_threshold: false });
+      checks.push({ ...base, passed: false, error: err, rows: [], row_count: 0, within_threshold: false, truncated: false });
     } else {
-      const rowCount = rows.length;
-      const withinThreshold = rowCount <= threshold;
+      const fetched = rows.length;
+      const truncated = fetchPlusOne > 0 && fetched >= fetchPlusOne;
+      const reportedRows = truncated ? rows.slice(0, effectiveFetch) : rows;
+      // row_count is what we know: exact when not truncated, otherwise a lower bound
+      const rowCount = truncated ? effectiveFetch : fetched;
+      // For threshold evaluation, if truncated we definitely have > threshold rows.
+      const withinThreshold = !truncated && rowCount <= threshold;
       const passed = withinThreshold;
       const icon = passed
         ? rowCount === 0 ? "✅" : "🟡"
         : severity === "critical" ? "❌" : "⚠️ ";
-      const tail = threshold > 0 ? ` (threshold: ${threshold})` : "";
-      console.log(`${icon} ${def.id} [${severity}]: ${rowCount} offending row(s)${tail}`);
-      checks.push({ ...base, passed, error: null, rows, row_count: rowCount, within_threshold: withinThreshold });
+      const tail = [
+        threshold > 0 ? `threshold: ${threshold}` : null,
+        rowLimit > 0 ? `limit: ${rowLimit}` : null,
+        truncated ? "truncated" : null,
+      ].filter(Boolean).join(", ");
+      console.log(`${icon} ${def.id} [${severity}]: ${truncated ? `≥${rowCount}` : rowCount} offending row(s)${tail ? ` (${tail})` : ""}`);
+      checks.push({ ...base, passed, error: null, rows: reportedRows, row_count: rowCount, within_threshold: withinThreshold, truncated });
     }
   }
 

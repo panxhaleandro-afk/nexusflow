@@ -2070,3 +2070,63 @@ node scripts/verification-audit.mjs --config ./custom.json --tag hotfix-1
 ```
 
 Le markdown généré inclut désormais une ligne `**Environment:** \`<env>\`` permettant de tracer quel profil a été utilisé pour chaque artefact archivé.
+
+---
+
+## Annexe N — Seuils tolérés par check (`threshold`)
+
+Certains checks peuvent tolérer un petit nombre de lignes "offending" sans faire échouer la CI — utile pendant un rollout d'un hardening, ou en dev quand un backlog connu est acceptable.
+
+### N.1 Schéma
+
+Chaque entrée dans `checks` peut désormais inclure un champ `threshold` (entier ≥ 0). Un champ global `default_threshold` peut être défini au niveau racine.
+
+```json
+{
+  "default_severity": "critical",
+  "default_threshold": 0,
+  "checks": {
+    "definer_search_path": { "severity": "warning", "threshold": 5, "rationale": "..." },
+    "no_rls":              { "severity": "critical", "threshold": 0, "rationale": "..." }
+  }
+}
+```
+
+### N.2 Sémantique
+
+- `threshold = 0` → comportement historique : toute ligne offending fait échouer le check.
+- `threshold = N` → le check passe tant que `row_count <= N`. Au-delà, il échoue selon sa `severity`.
+- `--strict` **force** `threshold = 0` pour tous les checks (et passe les warnings en critical).
+- Si aucun `threshold` n'est défini → `default_threshold` du fichier → 0.
+
+### N.3 Statuts visuels
+
+| Icône | Signification |
+|:---:|---|
+| ✅ | 0 ligne offending |
+| 🟡 | `1..threshold` lignes (toléré, check passé) |
+| ⚠️ | dépassement avec severity = `warning` (build passe) |
+| ❌ | dépassement avec severity = `critical` (build échoue) |
+
+### N.4 Champs ajoutés au rapport
+
+```json
+{
+  "checks": [
+    {
+      "id": "definer_search_path",
+      "severity": "warning",
+      "threshold": 5,
+      "row_count": 3,
+      "within_threshold": true,
+      "passed": true
+    }
+  ]
+}
+```
+
+### N.5 Recommandations
+
+- Ne **jamais** définir `threshold > 0` sur `anon_write_leak`, `public_buckets`, `audit_writable` — ce sont des violations de sécurité ou de compliance non négociables.
+- Utiliser un `threshold` non-nul **uniquement** pendant la durée d'un rollout, et le ramener à `0` une fois la migration terminée.
+- Toujours documenter la valeur dans la `rationale` (raison + date de retour à 0 attendue).

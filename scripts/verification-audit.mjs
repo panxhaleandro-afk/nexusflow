@@ -110,6 +110,17 @@ function severityFor(cfg, id) {
   if (STRICT && sev === "warning") return "critical";
   return sev;
 }
+function thresholdFor(cfg, id) {
+  // Maximum number of offending rows tolerated before the check is considered failed.
+  // Default: 0 (any offending row fails the check). --strict forces 0 everywhere.
+  if (STRICT) return 0;
+  const entry = cfg.checks[id];
+  const t = entry?.threshold;
+  if (typeof t === "number" && Number.isFinite(t) && t >= 0) return Math.floor(t);
+  const d = cfg.default_threshold;
+  if (typeof d === "number" && Number.isFinite(d) && d >= 0) return Math.floor(d);
+  return 0;
+}
 
 const DB_URL = process.env.SUPABASE_DB_URL;
 if (!DB_URL) {
@@ -267,13 +278,18 @@ function toMarkdown(report) {
   L.push("");
   L.push(`## Check results`);
   L.push("");
-  L.push(`| ID | Check | Severity | Status | Offending rows |`);
-  L.push(`|----|-------|----------|:------:|---------------:|`);
+  L.push(`| ID | Check | Severity | Threshold | Status | Rows / Limit |`);
+  L.push(`|----|-------|----------|----------:|:------:|-------------:|`);
   for (const c of report.checks) {
     const sev = c.severity === "warning" ? "⚠️ warning" : "🔴 critical";
-    const i = c.passed ? "✅" : c.error ? "⚠️" : c.severity === "warning" ? "⚠️" : "❌";
-    const cnt = c.error ? "—" : c.rows.length;
-    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${i} | ${cnt} |`);
+    const thr = c.threshold ?? 0;
+    let i;
+    if (c.error) i = "⚠️";
+    else if (c.passed && (c.row_count ?? 0) === 0) i = "✅";
+    else if (c.passed) i = "🟡"; // within threshold but non-zero
+    else i = c.severity === "warning" ? "⚠️" : "❌";
+    const cnt = c.error ? "—" : `${c.row_count ?? c.rows.length} / ${thr}`;
+    L.push(`| \`${c.id}\` | ${c.title} | ${sev} | ${thr} | ${i} | ${cnt} |`);
   }
   L.push("");
   const failed = report.checks.filter((c) => !c.passed);
@@ -310,16 +326,22 @@ function toMarkdown(report) {
   const checks = [];
   for (const def of CHECKS) {
     const severity = severityFor(sevCfg, def.id);
+    const threshold = thresholdFor(sevCfg, def.id);
     const { code, rows, err } = await runPsqlJson(def.sql);
-    const base = { ...def, severity, sql: def.sql };
+    const base = { ...def, severity, threshold, sql: def.sql };
     if (code !== 0) {
       console.log(`⚠️  ${def.id} [${severity}]: query error`);
-      checks.push({ ...base, passed: false, error: err, rows: [] });
+      checks.push({ ...base, passed: false, error: err, rows: [], row_count: 0, within_threshold: false });
     } else {
-      const passed = rows.length === 0;
-      const icon = passed ? "✅" : severity === "critical" ? "❌" : "⚠️ ";
-      console.log(`${icon} ${def.id} [${severity}]: ${rows.length} offending row(s)`);
-      checks.push({ ...base, passed, error: null, rows });
+      const rowCount = rows.length;
+      const withinThreshold = rowCount <= threshold;
+      const passed = withinThreshold;
+      const icon = passed
+        ? rowCount === 0 ? "✅" : "🟡"
+        : severity === "critical" ? "❌" : "⚠️ ";
+      const tail = threshold > 0 ? ` (threshold: ${threshold})` : "";
+      console.log(`${icon} ${def.id} [${severity}]: ${rowCount} offending row(s)${tail}`);
+      checks.push({ ...base, passed, error: null, rows, row_count: rowCount, within_threshold: withinThreshold });
     }
   }
 

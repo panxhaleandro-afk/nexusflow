@@ -1,14 +1,15 @@
 {
   "$schema": "./verification-checks.schema.json",
-  "description": "Severity configuration for automated DB verification checks. 'critical' failures fail the CI build (exit 1). 'warning' failures are reported but do not fail the build (exit 0). Unknown checks default to 'critical' (fail-closed).",
+  "description": "Severity + threshold configuration for automated DB verification checks. 'critical' failures fail the CI build (exit 1). 'warning' failures are reported but do not fail the build (exit 0). 'threshold' is the maximum tolerated number of offending rows before a check is considered failed (default 0). --strict forces threshold=0 and warning→critical for every check.",
   "default_severity": "critical",
+  "default_threshold": 0,
   "checks": {
-    "no_rls":               { "severity": "critical", "rationale": "Tables without RLS leak data across tenants." },
-    "rls_no_policy":        { "severity": "critical", "rationale": "RLS enabled with no policy = total lockout or, with FORCE off, full access." },
-    "anon_write_leak":      { "severity": "critical", "rationale": "Anonymous write access on sensitive tables = direct GDPR breach." },
-    "permissive_using_true":{ "severity": "critical", "rationale": "USING true on sensitive tables bypasses tenant isolation." },
-    "audit_writable":       { "severity": "critical", "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
-    "definer_search_path":  { "severity": "warning",  "rationale": "Hardening recommendation; only exploitable via privileged schema injection." },
-    "public_buckets":       { "severity": "critical", "rationale": "Public buckets expose KYC / client documents." }
+    "no_rls":               { "severity": "critical", "threshold": 0, "rationale": "Tables without RLS leak data across tenants." },
+    "rls_no_policy":        { "severity": "critical", "threshold": 0, "rationale": "RLS enabled with no policy = total lockout or, with FORCE off, full access." },
+    "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Anonymous write access on sensitive tables = direct GDPR breach." },
+    "permissive_using_true":{ "severity": "critical", "threshold": 0, "rationale": "USING true on sensitive tables bypasses tenant isolation." },
+    "audit_writable":       { "severity": "critical", "threshold": 0, "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
+    "definer_search_path":  { "severity": "warning",  "threshold": 5, "rationale": "Hardening recommendation; tolerate a small backlog of legacy functions." },
+    "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents." }
   }
 }

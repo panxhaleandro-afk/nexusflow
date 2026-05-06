@@ -37,23 +37,69 @@ const hasFlag = (k) => args.includes(k);
 
 let TAG = getArg("--tag", process.env.RELEASE_TAG || null);
 const OUT_ARG = getArg("--out", null);
-const CONFIG_ARG = getArg(
-  "--config",
-  path.join(path.dirname(fileURLToPath(import.meta.url)), "verification-checks.config.json")
-);
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ENV_ARG = getArg("--env", process.env.DEPLOY_ENV || process.env.NODE_ENV || null);
 const STRICT = hasFlag("--strict"); // treat warnings as critical
 
+// ----- Environment resolution ----------------------------------------------
+// Precedence: --env / DEPLOY_ENV / NODE_ENV → infer from --tag / RELEASE_TAG → "dev".
+// Tag heuristics:
+//   - "vX.Y.Z"                 → prod
+//   - contains "rc", "staging", "stg", "beta" → staging
+//   - "dev", "snapshot", "dirty", untagged    → dev
+function inferEnvFromTag(tag) {
+  if (!tag) return "dev";
+  const t = tag.toLowerCase();
+  if (/(^|[-_])(rc\d*|staging|stg|beta)([-_.]|$)/.test(t)) return "staging";
+  if (/^v?\d+\.\d+\.\d+$/.test(t)) return "prod";
+  if (/(dev|snapshot|dirty|untagged)/.test(t)) return "dev";
+  return "prod"; // default for any other clean tag
+}
+function normaliseEnv(e) {
+  if (!e) return null;
+  const v = e.toLowerCase();
+  if (["prod", "production", "live"].includes(v)) return "prod";
+  if (["staging", "stg", "preprod", "pre-prod"].includes(v)) return "staging";
+  if (["dev", "development", "local", "test"].includes(v)) return "dev";
+  return null;
+}
+const RESOLVED_ENV = normaliseEnv(ENV_ARG) || inferEnvFromTag(TAG);
+
+function resolveConfigPath() {
+  const explicit = getArg("--config", null);
+  if (explicit) return { path: explicit, source: "flag" };
+  const envPath = process.env.VERIFICATION_CONFIG;
+  if (envPath) return { path: envPath, source: "env:VERIFICATION_CONFIG" };
+  const perEnv = path.join(SCRIPT_DIR, `verification-checks.${RESOLVED_ENV}.config.json`);
+  const fallback = path.join(SCRIPT_DIR, "verification-checks.config.json");
+  return { path: perEnv, fallback, source: `env:${RESOLVED_ENV}` };
+}
+const CONFIG_RESOLUTION = resolveConfigPath();
+const CONFIG_ARG = CONFIG_RESOLUTION.path;
+
 // ----- Severity config ------------------------------------------------------
+async function tryLoad(p) {
+  const raw = await readFile(p, "utf8");
+  const cfg = JSON.parse(raw);
+  return {
+    default_severity: cfg.default_severity === "warning" ? "warning" : "critical",
+    checks: cfg.checks || {},
+    source: p,
+  };
+}
 async function loadSeverityConfig(p) {
   try {
-    const raw = await readFile(p, "utf8");
-    const cfg = JSON.parse(raw);
-    return {
-      default_severity: cfg.default_severity === "warning" ? "warning" : "critical",
-      checks: cfg.checks || {},
-      source: p,
-    };
+    return await tryLoad(p);
   } catch (e) {
+    if (CONFIG_RESOLUTION.fallback) {
+      try {
+        const cfg = await tryLoad(CONFIG_RESOLUTION.fallback);
+        console.warn(`⚠️  Per-env config not found (${p}); using fallback ${CONFIG_RESOLUTION.fallback}.`);
+        return cfg;
+      } catch (e2) {
+        console.warn(`⚠️  Could not load fallback config (${CONFIG_RESOLUTION.fallback}): ${e2.message}.`);
+      }
+    }
     console.warn(`⚠️  Could not load severity config (${p}): ${e.message}. Using fail-closed defaults.`);
     return { default_severity: "critical", checks: {}, source: null };
   }
@@ -212,6 +258,7 @@ function toMarkdown(report) {
   L.push(`# Verification Audit — ${icon} ${report.status}`);
   L.push("");
   L.push(`- **Release tag:** \`${report.tag}\``);
+  L.push(`- **Environment:** \`${report.environment}\``);
   L.push(`- **Generated:** ${report.generated_at}`);
   L.push(`- **Database:** ${report.db_host}`);
   if (report.git.sha) L.push(`- **Commit:** \`${report.git.short_sha}\` (${report.git.branch})`);
@@ -255,7 +302,7 @@ function toMarkdown(report) {
 
 // ----- Main -----------------------------------------------------------------
 (async () => {
-  console.log(`\n🔒 Verification audit — tag ${TAG}\n`);
+  console.log(`\n🔒 Verification audit — tag ${TAG} (env: ${RESOLVED_ENV}${ENV_ARG ? `, from ${normaliseEnv(ENV_ARG) ? "explicit" : "inferred"}` : ", inferred from tag"})\n`);
 
   const sevCfg = await loadSeverityConfig(CONFIG_ARG);
   if (sevCfg.source) console.log(`⚙️  Severity config: ${sevCfg.source}${STRICT ? " (strict mode)" : ""}`);
@@ -288,6 +335,7 @@ function toMarkdown(report) {
     generated_at: new Date().toISOString(),
     db_host: (DB_URL.match(/@([^/?]+)/) || [, "unknown"])[1],
     git: gitMeta(),
+    environment: RESOLVED_ENV,
     severity_config: sevCfg.source,
     strict_mode: STRICT,
     summary: {

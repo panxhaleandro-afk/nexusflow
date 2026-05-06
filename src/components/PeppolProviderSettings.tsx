@@ -28,6 +28,8 @@ export function PeppolProviderSettings() {
   const [apiKey, setApiKey] = useState("");
   const [testMode, setTestMode] = useState(true);
   const [endpointUrl, setEndpointUrl] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message_id?: string | null; http_status?: number; error?: string; endpoint?: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Send, Loader2, Eye, EyeOff } from "lucide-react";
+import { Send, Loader2, Eye, EyeOff, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +28,8 @@ export function PeppolProviderSettings() {
   const [apiKey, setApiKey] = useState("");
   const [testMode, setTestMode] = useState(true);
   const [endpointUrl, setEndpointUrl] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message_id?: string | null; http_status?: number; error?: string; endpoint?: string } | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -69,6 +71,20 @@ export function PeppolProviderSettings() {
     else toast({ title: "Paramètres e-Invoicing enregistrés" });
   };
 
+  const sendFalcoTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    const { data, error } = await supabase.functions.invoke("peppol-falco-test", { body: {} });
+    setTesting(false);
+    if (error) {
+      setTestResult({ ok: false, error: error.message });
+      toast({ title: "Échec du test Falco", description: error.message, variant: "destructive" });
+      return;
+    }
+    setTestResult(data);
+    if (data?.ok) toast({ title: "Test Falco envoyé", description: data?.message_id ? `ID: ${data.message_id}` : "Reçu sans message ID" });
+    else toast({ title: "Falco a refusé l'envoi", description: data?.error || `HTTP ${data?.http_status}`, variant: "destructive" });
+  };
   if (loading) return null;
 
   return (
@@ -161,6 +177,30 @@ export function PeppolProviderSettings() {
           </div>
           <Switch id="test-mode" checked={testMode} onCheckedChange={setTestMode} />
         </div>
+        {provider === "falco" && (
+          <div className="rounded-md border p-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Test de connexion Falco</p>
+                <p className="text-xs text-muted-foreground">
+                  Envoie un petit UBL de test à votre endpoint Falco et affiche la réponse.
+                </p>
+              </div>
+              <Button type="button" variant="outline" onClick={sendFalcoTest} disabled={testing}>
+                {testing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Zap className="h-4 w-4 mr-2" />}
+                Envoyer un test via Falco
+              </Button>
+            </div>
+            {testResult && (
+              <div className={`rounded-md border p-2 text-xs font-mono ${testResult.ok ? "border-emerald-500/40 bg-emerald-500/5" : "border-destructive/40 bg-destructive/5"}`}>
+                <div>Statut HTTP: <strong>{testResult.http_status ?? "—"}</strong></div>
+                <div>Message ID: <strong>{testResult.message_id ?? "—"}</strong></div>
+                {testResult.endpoint && <div className="truncate">Endpoint: {testResult.endpoint}</div>}
+                {testResult.error && <div className="text-destructive">Erreur: {testResult.error}</div>}
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex justify-end">
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

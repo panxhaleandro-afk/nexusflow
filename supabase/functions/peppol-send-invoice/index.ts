@@ -300,10 +300,13 @@ Deno.serve(async (req) => {
 
     // Call provider
     const result =
-      provider === "mock" ? await callMockProvider(xml) : await callRealProvider(provider);
+      provider === "mock"
+        ? await callMockProvider(xml)
+        : await callRealProvider(provider, xml, profile, inv, client, senderId);
 
+    // Falco real-mode: don't auto-mark delivered, wait for webhook
     const finalStatus = result.ok
-      ? profile.peppol_test_mode
+      ? (provider === "mock" || profile.peppol_test_mode)
         ? "delivered"
         : "accepted"
       : "error";

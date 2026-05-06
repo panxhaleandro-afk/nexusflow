@@ -23,7 +23,7 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, writeFile, copyFile, stat, readFile } from "node:fs/promises";
+import { mkdir, writeFile, copyFile, stat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -348,12 +348,148 @@ function toMarkdown(report) {
       L.push("");
     }
   }
+  if (report.trend) {
+    const t = report.trend;
+    L.push(`## Trend vs previous run`);
+    L.push("");
+    if (!t.baseline_tag) {
+      L.push(`_No prior audit found in this directory — this is the baseline run._`);
+    } else {
+      L.push(`Baseline: \`${t.baseline_tag}\` (${t.baseline_generated_at}) · ${t.runs_compared} prior run(s) considered.`);
+      L.push("");
+      L.push(`- 🔺 Regressions: **${t.summary.regressions}**${t.summary.regressed_check_ids.length ? ` (${t.summary.regressed_check_ids.map((i) => `\`${i}\``).join(", ")})` : ""}`);
+      L.push(`- 🟢 Improvements: **${t.summary.improvements}**${t.summary.improved_check_ids.length ? ` (${t.summary.improved_check_ids.map((i) => `\`${i}\``).join(", ")})` : ""}`);
+      L.push(`- ➖ Stable: **${t.summary.stable}** · 🆕 New: **${t.summary.new_checks}**`);
+      L.push("");
+      L.push(`| ID | Δ | Prior outcome → current | Prior rows → current | Δ rows |`);
+      L.push(`|----|:--:|--------------------------|----------------------|-------:|`);
+      for (const p of t.checks) {
+        const arrow = p.delta.kind === "regression" ? "🔺" : p.delta.kind === "improvement" ? "🟢" : p.delta.kind === "new" ? "🆕" : "➖";
+        const prevOut = p.baseline?.outcome ?? "—";
+        const prevRc = p.baseline?.row_count ?? "—";
+        const dRc = p.delta.row_count_delta;
+        const dRcDisp = dRc === null ? "—" : (dRc > 0 ? `+${dRc}` : `${dRc}`);
+        L.push(`| \`${p.id}\` | ${arrow} | \`${prevOut}\` → \`${p.current.outcome}\` | ${prevRc} → ${p.current.row_count}${p.current.truncated ? " (≥)" : ""} | ${dRcDisp} |`);
+      }
+    }
+    L.push("");
+  }
   L.push(`---`);
   L.push(`_Linked to deployment tag \`${report.tag}\`. Archive this file alongside the release entry in \`RELEASES.md\`._`);
   return L.join("\n");
 }
 
-// ----- Main -----------------------------------------------------------------
+// ----- Trend computation ---------------------------------------------------
+// Outcome ranking — higher = worse. Used to detect regressions independent
+// of pass/fail (e.g. "clean" → "within_threshold" is still a regression worth
+// surfacing even though the check still passes).
+const OUTCOME_RANK = {
+  clean: 0,
+  within_threshold: 1,
+  exceeded_truncated: 2,
+  exceeded: 3,
+  error: 4,
+};
+function rankOutcome(o) {
+  return OUTCOME_RANK[o] ?? 5;
+}
+
+async function loadPriorReports(outDir, currentTs, maxRuns = 5) {
+  try {
+    const files = await readdir(outDir);
+    const candidates = files
+      .filter((f) => /^verification-.*\.json$/.test(f) && f !== "verification-latest.json")
+      .sort()
+      .reverse(); // newest first by ts in filename
+    const out = [];
+    for (const f of candidates) {
+      if (out.length >= maxRuns) break;
+      try {
+        const raw = await readFile(path.join(outDir, f), "utf8");
+        const r = JSON.parse(raw);
+        if (r.generated_at && r.generated_at !== currentTs) out.push(r);
+      } catch { /* skip unreadable */ }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function deltaFor(curr, prev) {
+  if (!prev) {
+    return { kind: "new", row_count_delta: null, outcome_delta: 0, prior_outcome: null, prior_row_count: null };
+  }
+  const rcd = (curr.row_count ?? 0) - (prev.row_count ?? 0);
+  const od = rankOutcome(curr.outcome) - rankOutcome(prev.outcome);
+  let kind;
+  if (od > 0 || (od === 0 && rcd > 0 && curr.outcome !== "clean")) kind = "regression";
+  else if (od < 0 || (od === 0 && rcd < 0)) kind = "improvement";
+  else kind = "stable";
+  return {
+    kind,
+    row_count_delta: rcd,
+    outcome_delta: od,
+    prior_outcome: prev.outcome,
+    prior_row_count: prev.row_count ?? 0,
+  };
+}
+
+async function computeTrend(outDir, currentReport) {
+  const prior = await loadPriorReports(outDir, currentReport.generated_at, 5);
+  const baseline = prior[0] || null;
+
+  const perCheck = currentReport.checks.map((c) => {
+    const td = c.threshold_decision || { outcome: c.error ? "error" : "clean", row_count: c.row_count ?? 0, threshold: c.threshold ?? 0 };
+    const baselineCheck = baseline?.checks?.find((x) => x.id === c.id)?.threshold_decision || null;
+    // Build a compact history (oldest → newest) for plotting/triage downstream.
+    const history = prior
+      .slice()
+      .reverse()
+      .map((r) => {
+        const x = r.checks?.find((y) => y.id === c.id);
+        const xtd = x?.threshold_decision || null;
+        return {
+          tag: r.tag,
+          generated_at: r.generated_at,
+          outcome: xtd?.outcome ?? (x?.error ? "error" : x ? "clean" : null),
+          row_count: xtd?.row_count ?? x?.row_count ?? null,
+          threshold: xtd?.threshold ?? x?.threshold ?? null,
+          truncated: xtd?.truncated ?? x?.truncated ?? false,
+        };
+      });
+    return {
+      id: c.id,
+      current: { outcome: td.outcome, row_count: td.row_count, threshold: td.threshold, truncated: td.truncated },
+      baseline: baselineCheck
+        ? { outcome: baselineCheck.outcome, row_count: baselineCheck.row_count, threshold: baselineCheck.threshold, tag: baseline.tag, generated_at: baseline.generated_at }
+        : null,
+      delta: deltaFor(td, baselineCheck),
+      history,
+    };
+  });
+
+  const regressions = perCheck.filter((p) => p.delta.kind === "regression");
+  const improvements = perCheck.filter((p) => p.delta.kind === "improvement");
+  const newChecks = perCheck.filter((p) => p.delta.kind === "new");
+
+  return {
+    baseline_tag: baseline?.tag ?? null,
+    baseline_generated_at: baseline?.generated_at ?? null,
+    runs_compared: prior.length,
+    summary: {
+      regressions: regressions.length,
+      improvements: improvements.length,
+      stable: perCheck.filter((p) => p.delta.kind === "stable").length,
+      new_checks: newChecks.length,
+      regressed_check_ids: regressions.map((p) => p.id),
+      improved_check_ids: improvements.map((p) => p.id),
+    },
+    checks: perCheck,
+  };
+}
+
+
 (async () => {
   console.log(`\n🔒 Verification audit — tag ${TAG} (env: ${RESOLVED_ENV}${ENV_ARG ? `, from ${normaliseEnv(ENV_ARG) ? "explicit" : "inferred"}` : ", inferred from tag"})\n`);
 
@@ -450,7 +586,7 @@ function toMarkdown(report) {
     //                severity, passed}
     schema: {
       id: "https://nexusflow.app/schemas/verification-audit",
-      version: 3,
+      version: 4,
       min_compatible_version: 2,
       generator: "scripts/verification-audit.mjs",
       docs: "DEPLOYMENT.md#annexe-n-thresholds--annexe-o-row-limits",
@@ -471,7 +607,7 @@ function toMarkdown(report) {
         "checks[].threshold_decision.passed": { type: "boolean", description: "Mirrors the parent check.passed. Convenience for clients that consume only threshold_decision." },
       },
     },
-    schema_version: 3, // legacy alias for v1/v2 readers; mirrors `schema.version`
+    schema_version: 4, // legacy alias for v1/v2 readers; mirrors `schema.version`
     tag: TAG,
     status,
     generated_at: new Date().toISOString(),
@@ -492,7 +628,7 @@ function toMarkdown(report) {
     checks,
   };
 
-  // Resolve output dir
+  // Resolve output dir (needed early so we can scan prior reports for trends)
   let outDir = OUT_ARG;
   if (!outDir) {
     try {
@@ -503,6 +639,12 @@ function toMarkdown(report) {
     }
   }
   await mkdir(outDir, { recursive: true });
+
+  // ----- Trend summary ------------------------------------------------------
+  // Compare this run's threshold_decision outcomes against previous runs in
+  // the same output dir to surface regressions (rows ↑, outcome worsened) and
+  // improvements (rows ↓, outcome cleared) per check.
+  report.trend = await computeTrend(outDir, report);
 
   const ts = report.generated_at.replace(/[:.]/g, "-");
   const baseName = `verification-${SAFE_TAG}-${ts}`;

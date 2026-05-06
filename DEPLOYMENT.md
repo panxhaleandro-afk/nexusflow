@@ -2180,3 +2180,49 @@ Pour permettre aux clients (CI, dashboards, scripts d'analyse) de parser le rapp
 - Traiter `threshold_decision.outcome` comme une enum extensible : toute valeur inconnue doit être considérée comme un échec sauf si `passed === true`.
 - Ne pas parser `threshold_decision.reason` (texte humain, format susceptible de changer entre versions mineures).
 - Préférer `threshold_decision.passed` à la reconstruction de la décision côté client : la logique vit dans `verification-audit.mjs` et reste source de vérité.
+
+## Annexe Q — Trend summary entre runs (`report.trend`)
+
+À chaque exécution, `verification-audit.mjs` scanne le dossier de sortie pour les rapports JSON antérieurs (jusqu'à 5) et calcule un bloc `trend` dans le rapport :
+
+```json
+{
+  "trend": {
+    "baseline_tag": "v1.4.1",
+    "baseline_generated_at": "2026-05-04T08:12:33.221Z",
+    "runs_compared": 3,
+    "summary": { "regressions": 1, "improvements": 0, "stable": 6, "new_checks": 0,
+                 "regressed_check_ids": ["definer_search_path"], "improved_check_ids": [] },
+    "checks": [
+      {
+        "id": "definer_search_path",
+        "current":  { "outcome": "exceeded", "row_count": 7, "threshold": 5, "truncated": false },
+        "baseline": { "outcome": "within_threshold", "row_count": 4, "threshold": 5, "tag": "v1.4.1", "generated_at": "..." },
+        "delta":    { "kind": "regression", "row_count_delta": 3, "outcome_delta": 2, "prior_outcome": "within_threshold", "prior_row_count": 4 },
+        "history":  [ { "tag": "v1.4.0", "outcome": "clean", "row_count": 0, "threshold": 5, "truncated": false }, /* ... */ ]
+      }
+    ]
+  }
+}
+```
+
+### Classification des deltas
+
+L'`outcome` est rangé sur une échelle monotone : `clean (0) < within_threshold (1) < exceeded_truncated (2) < exceeded (3) < error (4)`.
+
+| `delta.kind` | Condition |
+|--------------|-----------|
+| `regression`  | `outcome_delta > 0` OU (`outcome` inchangé non-clean ET `row_count` ↑) |
+| `improvement` | `outcome_delta < 0` OU (`outcome` inchangé ET `row_count` ↓) |
+| `stable`      | Aucune variation |
+| `new`         | Check absent du rapport baseline |
+
+### Markdown
+
+Le `.md` inclut une section **"Trend vs previous run"** avec compteurs (🔺 regressions, 🟢 improvements, ➖ stable, 🆕 new) et un tableau par check montrant `prior_outcome → current_outcome` et `Δ rows`. Un `row_count_delta > 0` sur un check critique (même s'il reste `within_threshold`) doit être traité comme un signal de pré-régression.
+
+### Conseils CI
+
+- Faire échouer la CI dès que `trend.summary.regressions > 0` sur les checks `critical` est plus strict que `status === "FAIL"` (utile en pré-prod).
+- Conserver les anciens rapports dans le même dossier de sortie pour que la trend reste calculable. Si vous purgez régulièrement, gardez au moins le dernier `verification-latest.json` et un rapport taggé.
+- Le bloc `trend` est ajouté en `schema.version: 4` (rétrocompatible : `min_compatible_version: 2`, les anciens parseurs ignorent simplement le champ).

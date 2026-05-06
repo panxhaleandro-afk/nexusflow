@@ -2130,3 +2130,14 @@ Chaque entrée dans `checks` peut désormais inclure un champ `threshold` (entie
 - Ne **jamais** définir `threshold > 0` sur `anon_write_leak`, `public_buckets`, `audit_writable` — ce sont des violations de sécurité ou de compliance non négociables.
 - Utiliser un `threshold` non-nul **uniquement** pendant la durée d'un rollout, et le ramener à `0` une fois la migration terminée.
 - Toujours documenter la valeur dans la `rationale` (raison + date de retour à 0 attendue).
+
+## Annexe O — Per-check row limits
+
+Each check entry in `scripts/verification-checks.*.config.json` accepts an optional `row_limit` (and `default_row_limit` at the root) that caps how many offending rows are fetched from the DB. Threshold semantics are preserved:
+
+- The runner fetches `max(row_limit, threshold + 1) + 1` rows so it can always tell whether the threshold was exceeded and whether the result was truncated.
+- When truncated, `row_count` in the JSON report becomes a lower bound and is rendered as `≥N` in the Markdown table; the check fails (the actual count is known to be greater than the threshold).
+- `row_limit: 0` (or unset with no `default_row_limit`) means unlimited.
+- `--strict` does not touch `row_limit` (it only forces `threshold = 0` and warning→critical). Set a small `row_limit` on noisy hardening checks (e.g. `definer_search_path`) to keep the audit fast on large schemas.
+
+Each check object in the JSON report now includes `row_limit` and `truncated` fields.

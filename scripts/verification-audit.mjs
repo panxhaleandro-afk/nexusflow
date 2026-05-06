@@ -586,7 +586,7 @@ async function computeTrend(outDir, currentReport) {
     //                severity, passed}
     schema: {
       id: "https://nexusflow.app/schemas/verification-audit",
-      version: 3,
+      version: 4,
       min_compatible_version: 2,
       generator: "scripts/verification-audit.mjs",
       docs: "DEPLOYMENT.md#annexe-n-thresholds--annexe-o-row-limits",

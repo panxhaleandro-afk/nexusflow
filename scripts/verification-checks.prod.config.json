@@ -1,14 +1,15 @@
 {
   "$schema": "./verification-checks.schema.json",
-  "description": "PRODUCTION severity overrides — strictest profile. All checks are critical (fail-closed). No warnings are tolerated against the live database.",
+  "description": "PRODUCTION severity overrides — strictest profile. All checks are critical (fail-closed) with zero-tolerance thresholds. No warnings, no offending rows are tolerated against the live database.",
   "default_severity": "critical",
+  "default_threshold": 0,
   "checks": {
-    "no_rls":               { "severity": "critical", "rationale": "Tables without RLS leak data across tenants." },
-    "rls_no_policy":        { "severity": "critical", "rationale": "RLS without policy = unsafe state." },
-    "anon_write_leak":      { "severity": "critical", "rationale": "Anonymous write access on sensitive tables." },
-    "permissive_using_true":{ "severity": "critical", "rationale": "USING true bypasses tenant isolation." },
-    "audit_writable":       { "severity": "critical", "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
-    "definer_search_path":  { "severity": "critical", "rationale": "Hardening required in production." },
-    "public_buckets":       { "severity": "critical", "rationale": "Public buckets expose KYC / client documents." }
+    "no_rls":               { "severity": "critical", "threshold": 0, "rationale": "Tables without RLS leak data across tenants." },
+    "rls_no_policy":        { "severity": "critical", "threshold": 0, "rationale": "RLS without policy = unsafe state." },
+    "anon_write_leak":      { "severity": "critical", "threshold": 0, "rationale": "Anonymous write access on sensitive tables." },
+    "permissive_using_true":{ "severity": "critical", "threshold": 0, "rationale": "USING true bypasses tenant isolation." },
+    "audit_writable":       { "severity": "critical", "threshold": 0, "rationale": "Mutable audit_log breaks ITAA non-repudiation." },
+    "definer_search_path":  { "severity": "critical", "threshold": 0, "rationale": "Hardening required in production." },
+    "public_buckets":       { "severity": "critical", "threshold": 0, "rationale": "Public buckets expose KYC / client documents." }
   }
 }

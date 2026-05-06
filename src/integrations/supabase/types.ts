@@ -1348,6 +1348,45 @@ export type Database = {
           },
         ]
       }
+      peppol_lookup_history: {
+        Row: {
+          capable: boolean
+          client_id: string
+          created_at: string
+          created_by: string
+          document_types: string[] | null
+          error: string | null
+          id: string
+          participant_id: string | null
+          smp_url: string | null
+          source: string
+        }
+        Insert: {
+          capable: boolean
+          client_id: string
+          created_at?: string
+          created_by: string
+          document_types?: string[] | null
+          error?: string | null
+          id?: string
+          participant_id?: string | null
+          smp_url?: string | null
+          source?: string
+        }
+        Update: {
+          capable?: boolean
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          document_types?: string[] | null
+          error?: string | null
+          id?: string
+          participant_id?: string | null
+          smp_url?: string | null
+          source?: string
+        }
+        Relationships: []
+      }
       peppol_transmissions: {
         Row: {
           attempt_number: number

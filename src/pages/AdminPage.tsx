@@ -102,6 +102,7 @@ export default function AdminPage() {
       </div>
 
       <MaintenanceToggle />
+      <PeppolRecheckSettings />
 
       <Card>
         <CardHeader>

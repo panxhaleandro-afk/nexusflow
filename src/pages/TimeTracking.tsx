@@ -55,6 +55,7 @@ import {
   CalendarIcon,
   Clock,
   Trash2,
+  Pencil,
   Timer,
   CheckCircle2,
   Receipt,

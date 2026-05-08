@@ -434,6 +434,7 @@ export default function TimeTracking() {
 
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<any | null>(null);
   const [viewRange, setViewRange] = useState<"week" | "month">("week");
 
   const now = new Date();

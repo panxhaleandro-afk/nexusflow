@@ -693,6 +693,11 @@ export default function TimeTracking() {
       )}
 
       <ManualEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <ManualEntryDialog
+        open={!!editingEntry}
+        onOpenChange={(o) => { if (!o) setEditingEntry(null); }}
+        entry={editingEntry ?? undefined}
+      />
     </div>
     </>
   );

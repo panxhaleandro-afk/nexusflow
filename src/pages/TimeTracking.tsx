@@ -605,7 +605,7 @@ export default function TimeTracking() {
                           <TableHead className="text-right">Duration</TableHead>
                           <TableHead className="text-right">Amount</TableHead>
                           <TableHead className="text-right">Status</TableHead>
-                          <TableHead className="w-12" />
+                          <TableHead className="w-24" />
                         </TableRow>
                       </TableHeader>
                       <TableBody>

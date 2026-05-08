@@ -165,13 +165,17 @@ function LiveTimer({
 function ManualEntryDialog({
   open,
   onOpenChange,
+  entry,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  entry?: any;
 }) {
   const createEntry = useCreateTimeEntry();
+  const updateEntry = useUpdateTimeEntry();
   const { data: clients = [] } = useClients();
   const { toast } = useToast();
+  const isEdit = !!entry;
   const [date, setDate] = useState<Date>(new Date());
   const [selectedClient, setSelectedClient] = useState("");
   const [hours, setHours] = useState("0");
@@ -183,8 +187,42 @@ function ManualEntryDialog({
   const { data: mandates = [] } = useClientMandates(selectedClient || undefined);
   const [selectedMandate, setSelectedMandate] = useState("");
 
+  // Initialize / reset state when dialog opens or entry changes
   useEffect(() => {
-    setSelectedMandate("");
+    if (!open) return;
+    if (entry) {
+      setDate(parseISO(entry.date));
+      setSelectedClient(entry.client_id || "");
+      setSelectedMandate(entry.mandate_id || "");
+      const total = entry.duration_minutes || 0;
+      setHours(String(Math.floor(total / 60)));
+      setMinutes(String(total % 60));
+      setDescription(entry.description || "");
+      setBillable(!!entry.billable);
+      setHourlyRate(entry.hourly_rate != null ? String(entry.hourly_rate) : "");
+    } else {
+      setDate(new Date());
+      setSelectedClient("");
+      setSelectedMandate("");
+      setHours("0");
+      setMinutes("30");
+      setDescription("");
+      setBillable(true);
+      setHourlyRate("");
+    }
+  }, [open, entry]);
+
+  // Reset mandate when client changes manually (not on initial load with entry)
+  const initialClientRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (initialClientRef.current === null) {
+      initialClientRef.current = selectedClient;
+      return;
+    }
+    if (initialClientRef.current !== selectedClient) {
+      setSelectedMandate("");
+      initialClientRef.current = selectedClient;
+    }
   }, [selectedClient]);
 
   const liveAmount = useMemo(() => {
@@ -201,34 +239,36 @@ function ManualEntryDialog({
       toast({ title: "Duration must be greater than 0", variant: "destructive" });
       return;
     }
+    const payload = {
+      date: format(date, "yyyy-MM-dd"),
+      duration_minutes: totalMinutes,
+      description: description || null,
+      client_id: selectedClient || null,
+      mandate_id: selectedMandate || null,
+      billable,
+      hourly_rate: hourlyRate ? parseFloat(hourlyRate) : null,
+    };
     try {
-      await createEntry.mutateAsync({
-        date: format(date, "yyyy-MM-dd"),
-        duration_minutes: totalMinutes,
-        description: description || null,
-        client_id: selectedClient || null,
-        mandate_id: selectedMandate || null,
-        billable,
-        hourly_rate: hourlyRate ? parseFloat(hourlyRate) : null,
-      });
-      toast({ title: "Time entry added" });
+      if (isEdit) {
+        await updateEntry.mutateAsync({ id: entry.id, ...payload });
+        toast({ title: "Saisie mise à jour" });
+      } else {
+        await createEntry.mutateAsync(payload);
+        toast({ title: "Time entry added" });
+      }
       onOpenChange(false);
-      setDescription("");
-      setHours("0");
-      setMinutes("30");
-      setSelectedClient("");
-      setSelectedMandate("");
-      setHourlyRate("");
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
   };
 
+  const isPending = createEntry.isPending || updateEntry.isPending;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Log Time</DialogTitle>
+          <DialogTitle>{isEdit ? "Modifier la saisie" : "Log Time"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -265,7 +305,7 @@ function ManualEntryDialog({
 
           <div className="space-y-2">
             <Label>Client</Label>
-            <Select value={selectedClient} onValueChange={(v) => setSelectedClient(v === "none" ? "" : v)}>
+            <Select value={selectedClient || "none"} onValueChange={(v) => setSelectedClient(v === "none" ? "" : v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select client" />
               </SelectTrigger>
@@ -281,7 +321,7 @@ function ManualEntryDialog({
           {selectedClient && mandates.length > 0 && (
             <div className="space-y-2">
               <Label>Mandate</Label>
-              <Select value={selectedMandate} onValueChange={(v) => setSelectedMandate(v === "none" ? "" : v)}>
+              <Select value={selectedMandate || "none"} onValueChange={(v) => setSelectedMandate(v === "none" ? "" : v)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select mandate" />
                 </SelectTrigger>
@@ -321,8 +361,8 @@ function ManualEntryDialog({
           )}
 
           <div className="flex gap-2 pt-2">
-            <Button type="submit" disabled={createEntry.isPending}>
-              {createEntry.isPending ? "Saving…" : "Save entry"}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving…" : isEdit ? "Enregistrer" : "Save entry"}
             </Button>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

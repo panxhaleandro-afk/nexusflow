@@ -141,6 +141,59 @@ export default function SettingsPage() {
 
       <ObligationTypesManager />
 
+      {/* Invoice number change history */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="h-4 w-4" /> Historique des modifications de numéros de facture
+          </CardTitle>
+          <CardDescription>Trace des renumérotations effectuées sur les factures (ancien → nouveau)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {(() => {
+            const invoiceNumberChanges = (auditEntries as any[]).filter(
+              (e) => e.action === "update_invoice_number"
+            );
+            if (isLoading) {
+              return (
+                <div className="flex items-center justify-center py-8">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                </div>
+              );
+            }
+            if (invoiceNumberChanges.length === 0) {
+              return (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  Aucune modification de numéro de facture enregistrée.
+                </p>
+              );
+            }
+            return (
+              <ScrollArea className="h-[300px]">
+                <div className="space-y-2">
+                  {invoiceNumberChanges.map((entry: any) => {
+                    const from = entry.details?.from ?? "—";
+                    const to = entry.details?.to ?? "—";
+                    return (
+                      <div key={entry.id} className="flex items-center justify-between p-3 rounded-md border text-sm">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Badge variant="outline" className="font-mono shrink-0">{from}</Badge>
+                          <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <Badge className="font-mono shrink-0">{to}</Badge>
+                        </div>
+                        <div className="text-xs text-muted-foreground text-right shrink-0 ml-3">
+                          {new Date(entry.created_at).toLocaleString()}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
+            );
+          })()}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">RGPD & Journal d'audit</CardTitle>

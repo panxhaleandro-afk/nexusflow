@@ -616,17 +616,103 @@ export default function TimeTracking() {
 
       <InvoiceRecap entries={entries} onMarkInvoiced={handleMarkInvoiced} />
 
-      <div className="flex items-center gap-2">
-        <Select value={viewRange} onValueChange={(v) => setViewRange(v as "week" | "month")}>
-          <SelectTrigger className="w-40">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="week">This week</SelectItem>
-            <SelectItem value="month">This month</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher description ou client…"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <Select value={viewRange} onValueChange={(v) => setViewRange(v as any)}>
+              <SelectTrigger className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="week">Cette semaine</SelectItem>
+                <SelectItem value="month">Ce mois</SelectItem>
+                <SelectItem value="custom">Plage personnalisée</SelectItem>
+              </SelectContent>
+            </Select>
+            {viewRange === "custom" && (
+              <>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="justify-start text-left font-normal">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {customFrom ? format(customFrom, "dd/MM/yyyy") : "Du"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={customFrom} onSelect={setCustomFrom} initialFocus className={cn("p-3 pointer-events-auto")} />
+                  </PopoverContent>
+                </Popover>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="justify-start text-left font-normal">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {customTo ? format(customTo, "dd/MM/yyyy") : "Au"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar mode="single" selected={customTo} onSelect={setCustomTo} initialFocus className={cn("p-3 pointer-events-auto")} />
+                  </PopoverContent>
+                </Popover>
+              </>
+            )}
+            <Select value={filterClientId} onValueChange={setFilterClientId}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Client" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les clients</SelectItem>
+                <SelectItem value="none">Sans client</SelectItem>
+                {clients.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterMandateType} onValueChange={setFilterMandateType}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Mandat" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les mandats</SelectItem>
+                <SelectItem value="none">Sans mandat</SelectItem>
+                {(Object.keys(mandateTypeLabels) as MandateType[]).map((mt) => (
+                  <SelectItem key={mt} value={mt}>{mandateTypeLabels[mt]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Statut" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les statuts</SelectItem>
+                <SelectItem value="billable">Facturable</SelectItem>
+                <SelectItem value="non_billable">Non facturable</SelectItem>
+                <SelectItem value="uninvoiced">À facturer</SelectItem>
+                <SelectItem value="invoiced">Facturé</SelectItem>
+              </SelectContent>
+            </Select>
+            {hasActiveFilters && (
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="gap-1">
+                <X className="h-4 w-4" /> Réinitialiser
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {entries.length} saisie{entries.length === 1 ? "" : "s"}
+            {hasActiveFilters && allEntries.length !== entries.length && ` sur ${allEntries.length}`}
+          </p>
+        </CardContent>
+      </Card>
+
 
       {isLoading ? (
         <div className="flex items-center justify-center py-12">

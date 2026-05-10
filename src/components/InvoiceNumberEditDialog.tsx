@@ -130,7 +130,7 @@ export function InvoiceNumberEditDialog({
               <div className="flex items-center gap-2 text-sm">
                 <Badge variant="outline" className="font-mono">{originalNumber || "—"}</Badge>
                 <span className="text-muted-foreground" aria-hidden="true">→</span>
-                <Badge className="font-mono">{trimmed || "—"}</Badge>
+                <Badge className="font-mono">{(formatOk ? normalized : trimmed) || "—"}</Badge>
               </div>
               <p className={`text-xs ${previewState.color}`}>{previewState.msg}</p>
             </div>

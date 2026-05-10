@@ -23,6 +23,8 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";

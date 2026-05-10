@@ -41,6 +41,7 @@ import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
 import CreditNoteDialog from "@/components/CreditNoteDialog";
 import PurchaseOrderDialog from "@/components/PurchaseOrderDialog";
+import InvoiceNumberEditDialog from "@/components/InvoiceNumberEditDialog";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";

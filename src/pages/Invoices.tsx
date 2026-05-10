@@ -168,6 +168,17 @@ export default function Invoices() {
       setEditNumberInvoice(null);
       return;
     }
+    const duplicate = (invoices as any[]).some(
+      (i) => i.id !== editNumberInvoice.id && i.invoice_number?.toLowerCase() === next.toLowerCase()
+    );
+    if (duplicate) {
+      toast({
+        title: "Numéro déjà utilisé",
+        description: `Le numéro ${next} est déjà attribué à une autre facture.`,
+        variant: "destructive",
+      });
+      return;
+    }
     setSavingNumber(true);
     try {
       await updateInvoice.mutateAsync({ id: editNumberInvoice.id, invoice_number: next });

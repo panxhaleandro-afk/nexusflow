@@ -9,6 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
+/**
+ * Normalize a free-form invoice number entry into the canonical AAAA-NNN format.
+ * - Trims surrounding whitespace
+ * - Accepts separators `-`, `_`, `/`, space, or no separator between year and sequence
+ * - Pads the sequence to at least 3 digits with leading zeros (preserves longer sequences)
+ * - Returns the trimmed input unchanged if it does not match the year+sequence shape
+ */
+export function normalizeInvoiceNumber(raw: string): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  const m = trimmed.match(/^(\d{4})[\s\-_/]*?(\d{1,})$/);
+  if (!m) return trimmed;
+  const [, year, seq] = m;
+  const padded = seq.padStart(3, "0");
+  return `${year}-${padded}`;
+}
+
 export interface InvoiceNumberEditDialogProps {
   open: boolean;
   originalNumber: string;

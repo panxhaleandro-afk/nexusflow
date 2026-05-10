@@ -437,7 +437,15 @@ export default function TimeTracking() {
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
-  const [viewRange, setViewRange] = useState<"week" | "month">("week");
+  const [viewRange, setViewRange] = useState<"week" | "month" | "custom">("week");
+  const [customFrom, setCustomFrom] = useState<Date | undefined>(startOfMonth(new Date()));
+  const [customTo, setCustomTo] = useState<Date | undefined>(endOfMonth(new Date()));
+
+  // Filters
+  const [searchText, setSearchText] = useState("");
+  const [filterClientId, setFilterClientId] = useState<string>("all");
+  const [filterMandateType, setFilterMandateType] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
 
   const now = new Date();
   const dateRange =
@@ -446,12 +454,55 @@ export default function TimeTracking() {
           from: format(startOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd"),
           to: format(endOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd"),
         }
-      : {
+      : viewRange === "month"
+      ? {
           from: format(startOfMonth(now), "yyyy-MM-dd"),
           to: format(endOfMonth(now), "yyyy-MM-dd"),
+        }
+      : {
+          from: format(customFrom ?? startOfMonth(now), "yyyy-MM-dd"),
+          to: format(customTo ?? endOfMonth(now), "yyyy-MM-dd"),
         };
 
-  const { data: entries = [], isLoading } = useTimeEntries(dateRange);
+  const { data: allEntries = [], isLoading } = useTimeEntries(dateRange);
+
+  const entries = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return allEntries.filter((e: any) => {
+      if (filterClientId !== "all") {
+        if (filterClientId === "none" ? !!e.client_id : e.client_id !== filterClientId) return false;
+      }
+      if (filterMandateType !== "all") {
+        const mt = e.client_mandates?.mandate_type;
+        if (filterMandateType === "none" ? !!mt : mt !== filterMandateType) return false;
+      }
+      if (filterStatus !== "all") {
+        if (filterStatus === "billable" && !e.billable) return false;
+        if (filterStatus === "non_billable" && e.billable) return false;
+        if (filterStatus === "invoiced" && !e.invoiced) return false;
+        if (filterStatus === "uninvoiced" && (e.invoiced || !e.billable)) return false;
+      }
+      if (q) {
+        const hay = `${e.description || ""} ${e.clients?.company_name || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allEntries, searchText, filterClientId, filterMandateType, filterStatus]);
+
+  const hasActiveFilters =
+    searchText !== "" ||
+    filterClientId !== "all" ||
+    filterMandateType !== "all" ||
+    filterStatus !== "all";
+
+  const resetFilters = () => {
+    setSearchText("");
+    setFilterClientId("all");
+    setFilterMandateType("all");
+    setFilterStatus("all");
+  };
+
 
   const totalMinutes = entries.reduce((sum: number, e: any) => sum + (e.duration_minutes || 0), 0);
   const billableMinutes = entries.filter((e: any) => e.billable).reduce((sum: number, e: any) => sum + (e.duration_minutes || 0), 0);

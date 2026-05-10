@@ -178,6 +178,7 @@ export type Database = {
           gdpr_consent: boolean | null
           gdpr_consent_date: string | null
           id: string
+          is_test_data: boolean
           kyc_status: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date: string | null
           next_review_date: string | null
@@ -198,6 +199,7 @@ export type Database = {
           gdpr_consent?: boolean | null
           gdpr_consent_date?: string | null
           id?: string
+          is_test_data?: boolean
           kyc_status?: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date?: string | null
           next_review_date?: string | null
@@ -218,6 +220,7 @@ export type Database = {
           gdpr_consent?: boolean | null
           gdpr_consent_date?: string | null
           id?: string
+          is_test_data?: boolean
           kyc_status?: Database["public"]["Enums"]["kyc_status"]
           kyc_verified_date?: string | null
           next_review_date?: string | null
@@ -351,6 +354,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          is_test_data: boolean
         }
         Insert: {
           client_id: string
@@ -358,6 +362,7 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
+          is_test_data?: boolean
         }
         Update: {
           client_id?: string
@@ -365,6 +370,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          is_test_data?: boolean
         }
         Relationships: [
           {
@@ -422,6 +428,7 @@ export type Database = {
           email: string | null
           id: string
           intervat_access: string | null
+          is_test_data: boolean
           legal_form: string | null
           linked_client_id: string | null
           myminfin_access: string | null
@@ -458,6 +465,7 @@ export type Database = {
           email?: string | null
           id?: string
           intervat_access?: string | null
+          is_test_data?: boolean
           legal_form?: string | null
           linked_client_id?: string | null
           myminfin_access?: string | null
@@ -494,6 +502,7 @@ export type Database = {
           email?: string | null
           id?: string
           intervat_access?: string | null
+          is_test_data?: boolean
           legal_form?: string | null
           linked_client_id?: string | null
           myminfin_access?: string | null
@@ -649,6 +658,7 @@ export type Database = {
           id: string
           id_document_path: string | null
           is_primary: boolean
+          is_test_data: boolean
           notes: string | null
           phone: string | null
           role: Database["public"]["Enums"]["contact_role"]
@@ -663,6 +673,7 @@ export type Database = {
           id?: string
           id_document_path?: string | null
           is_primary?: boolean
+          is_test_data?: boolean
           notes?: string | null
           phone?: string | null
           role?: Database["public"]["Enums"]["contact_role"]
@@ -677,6 +688,7 @@ export type Database = {
           id?: string
           id_document_path?: string | null
           is_primary?: boolean
+          is_test_data?: boolean
           notes?: string | null
           phone?: string | null
           role?: Database["public"]["Enums"]["contact_role"]
@@ -800,6 +812,7 @@ export type Database = {
           filing_date: string | null
           filing_reference: string | null
           id: string
+          is_test_data: boolean
           obligation_type_id: string | null
           priority: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval: string | null
@@ -821,6 +834,7 @@ export type Database = {
           filing_date?: string | null
           filing_reference?: string | null
           id?: string
+          is_test_data?: boolean
           obligation_type_id?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
@@ -842,6 +856,7 @@ export type Database = {
           filing_date?: string | null
           filing_reference?: string | null
           id?: string
+          is_test_data?: boolean
           obligation_type_id?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
           recurrence_interval?: string | null
@@ -972,6 +987,7 @@ export type Database = {
           document_path: string | null
           expense_date: string
           id: string
+          is_test_data: boolean
           updated_at: string
           vat_amount: number | null
         }
@@ -986,6 +1002,7 @@ export type Database = {
           document_path?: string | null
           expense_date?: string
           id?: string
+          is_test_data?: boolean
           updated_at?: string
           vat_amount?: number | null
         }
@@ -1000,6 +1017,7 @@ export type Database = {
           document_path?: string | null
           expense_date?: string
           id?: string
+          is_test_data?: boolean
           updated_at?: string
           vat_amount?: number | null
         }
@@ -1066,6 +1084,7 @@ export type Database = {
           description: string
           id: string
           invoice_id: string
+          is_test_data: boolean
           line_total: number
           quantity: number
           time_entry_id: string | null
@@ -1077,6 +1096,7 @@ export type Database = {
           description: string
           id?: string
           invoice_id: string
+          is_test_data?: boolean
           line_total?: number
           quantity?: number
           time_entry_id?: string | null
@@ -1088,6 +1108,7 @@ export type Database = {
           description?: string
           id?: string
           invoice_id?: string
+          is_test_data?: boolean
           line_total?: number
           quantity?: number
           time_entry_id?: string | null
@@ -1152,6 +1173,7 @@ export type Database = {
           einvoice_status: Database["public"]["Enums"]["einvoice_status"] | null
           id: string
           invoice_number: string
+          is_test_data: boolean
           issue_date: string
           notes: string | null
           peppol_delivered_at: string | null
@@ -1175,6 +1197,7 @@ export type Database = {
             | null
           id?: string
           invoice_number: string
+          is_test_data?: boolean
           issue_date?: string
           notes?: string | null
           peppol_delivered_at?: string | null
@@ -1198,6 +1221,7 @@ export type Database = {
             | null
           id?: string
           invoice_number?: string
+          is_test_data?: boolean
           issue_date?: string
           notes?: string | null
           peppol_delivered_at?: string | null
@@ -1456,6 +1480,7 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          is_test_data: boolean
           updated_at: string
           user_id: string
         }
@@ -1464,6 +1489,7 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          is_test_data?: boolean
           updated_at?: string
           user_id: string
         }
@@ -1472,6 +1498,7 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          is_test_data?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -1582,6 +1609,7 @@ export type Database = {
           billing_period: string
           created_at: string
           id: string
+          is_test_data: boolean
           plan: string
           trial_ends_at: string | null
           updated_at: string
@@ -1591,6 +1619,7 @@ export type Database = {
           billing_period?: string
           created_at?: string
           id?: string
+          is_test_data?: boolean
           plan?: string
           trial_ends_at?: string | null
           updated_at?: string
@@ -1600,6 +1629,7 @@ export type Database = {
           billing_period?: string
           created_at?: string
           id?: string
+          is_test_data?: boolean
           plan?: string
           trial_ends_at?: string | null
           updated_at?: string
@@ -1692,6 +1722,7 @@ export type Database = {
           description: string | null
           due_date: string | null
           id: string
+          is_test_data: boolean
           sort_order: number
           status: Database["public"]["Enums"]["task_status"]
           title: string
@@ -1706,6 +1737,7 @@ export type Database = {
           description?: string | null
           due_date?: string | null
           id?: string
+          is_test_data?: boolean
           sort_order?: number
           status?: Database["public"]["Enums"]["task_status"]
           title: string
@@ -1720,6 +1752,7 @@ export type Database = {
           description?: string | null
           due_date?: string | null
           id?: string
+          is_test_data?: boolean
           sort_order?: number
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
@@ -1756,6 +1789,7 @@ export type Database = {
           id: string
           invoiced: boolean
           invoiced_at: string | null
+          is_test_data: boolean
           mandate_id: string | null
           start_time: string | null
           updated_at: string
@@ -1773,6 +1807,7 @@ export type Database = {
           id?: string
           invoiced?: boolean
           invoiced_at?: string | null
+          is_test_data?: boolean
           mandate_id?: string | null
           start_time?: string | null
           updated_at?: string
@@ -1790,6 +1825,7 @@ export type Database = {
           id?: string
           invoiced?: boolean
           invoiced_at?: string | null
+          is_test_data?: boolean
           mandate_id?: string | null
           start_time?: string | null
           updated_at?: string
@@ -1864,16 +1900,19 @@ export type Database = {
       user_roles: {
         Row: {
           id: string
+          is_test_data: boolean
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Insert: {
           id?: string
+          is_test_data?: boolean
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
           id?: string
+          is_test_data?: boolean
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
         }
@@ -1891,6 +1930,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      count_test_data: { Args: never; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1909,6 +1949,12 @@ export type Database = {
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
       next_po_number: { Args: { _user_id: string }; Returns: string }
+      purge_test_data: {
+        Args: never
+        Returns: {
+          deleted_user_ids: string[]
+        }[]
+      }
     }
     Enums: {
       aml_risk: "low" | "medium" | "high"

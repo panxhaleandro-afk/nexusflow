@@ -1012,28 +1012,72 @@ export default function Invoices() {
           <DialogHeader>
             <DialogTitle>Modifier le numéro de facture</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="invoice-number-edit">Numéro</Label>
-              <Input
-                id="invoice-number-edit"
-                value={editNumberValue}
-                onChange={(e) => setEditNumberValue(e.target.value)}
-                placeholder="AAAA-NNN"
-                autoFocus
-                onKeyDown={(e) => { if (e.key === "Enter" && !savingNumber) handleSaveInvoiceNumber(); }}
-              />
-              <p className="text-xs text-muted-foreground">
-                Format conseillé : <span className="font-mono">AAAA-NNN</span> (ex. {new Date().getFullYear()}-001). Le numéro doit être unique.
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setEditNumberInvoice(null)} disabled={savingNumber}>Annuler</Button>
-              <Button onClick={handleSaveInvoiceNumber} disabled={savingNumber}>
-                {savingNumber ? "Enregistrement..." : "Enregistrer"}
-              </Button>
-            </div>
-          </div>
+          {(() => {
+            const trimmed = editNumberValue.trim();
+            const original = editNumberInvoice?.current ?? "";
+            const formatOk = /^\d{4}-\d{3,}$/.test(trimmed);
+            const isDuplicate = !!trimmed && trimmed !== original && (invoices as any[]).some(
+              (i) => i.id !== editNumberInvoice?.id && i.invoice_number?.toLowerCase() === trimmed.toLowerCase()
+            );
+            const unchanged = trimmed === original;
+            const previewState = !trimmed
+              ? { color: "text-muted-foreground", msg: "Saisissez un numéro pour voir l'aperçu." }
+              : unchanged
+                ? { color: "text-muted-foreground", msg: "Aucun changement par rapport à la valeur actuelle." }
+                : !formatOk
+                  ? { color: "text-destructive", msg: "Format invalide — utilisez AAAA-NNN." }
+                  : isDuplicate
+                    ? { color: "text-destructive", msg: "Numéro déjà utilisé par une autre facture." }
+                    : { color: "text-emerald-600", msg: "Numéro valide et disponible." };
+            return (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="invoice-number-edit">Numéro</Label>
+                  <Input
+                    id="invoice-number-edit"
+                    value={editNumberValue}
+                    onChange={(e) => setEditNumberValue(e.target.value)}
+                    placeholder="AAAA-NNN"
+                    autoFocus
+                    onKeyDown={(e) => { if (e.key === "Enter" && !savingNumber) handleSaveInvoiceNumber(); }}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Format conseillé : <span className="font-mono">AAAA-NNN</span> (ex. {new Date().getFullYear()}-001). Le numéro doit être unique.
+                  </p>
+                </div>
+
+                <div className="rounded-md border bg-muted/40 p-3 space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Aperçu</p>
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge variant="outline" className="font-mono">{original || "—"}</Badge>
+                    <span className="text-muted-foreground">→</span>
+                    <Badge className="font-mono">{trimmed || "—"}</Badge>
+                  </div>
+                  <p className={`text-xs ${previewState.color}`}>{previewState.msg}</p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditNumberValue(original)}
+                    disabled={savingNumber || unchanged}
+                  >
+                    Restaurer la valeur originale
+                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setEditNumberInvoice(null)} disabled={savingNumber}>Annuler</Button>
+                    <Button
+                      onClick={handleSaveInvoiceNumber}
+                      disabled={savingNumber || unchanged || !formatOk || isDuplicate}
+                    >
+                      {savingNumber ? "Enregistrement..." : "Enregistrer"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

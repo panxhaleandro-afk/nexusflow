@@ -138,6 +138,52 @@ export default function Invoices() {
   const updatePO = useUpdatePurchaseOrder();
   const deletePO = useDeletePurchaseOrder();
   const [poDialogOpen, setPoDialogOpen] = useState(false);
+  const [editNumberInvoice, setEditNumberInvoice] = useState<{ id: string; current: string } | null>(null);
+  const [editNumberValue, setEditNumberValue] = useState("");
+  const [savingNumber, setSavingNumber] = useState(false);
+
+  const openEditNumber = (inv: any) => {
+    setEditNumberInvoice({ id: inv.id, current: inv.invoice_number });
+    setEditNumberValue(inv.invoice_number);
+  };
+
+  const handleSaveInvoiceNumber = async () => {
+    if (!editNumberInvoice) return;
+    const next = editNumberValue.trim();
+    if (!next) {
+      toast({ title: "Numéro requis", variant: "destructive" });
+      return;
+    }
+    if (next === editNumberInvoice.current) {
+      setEditNumberInvoice(null);
+      return;
+    }
+    setSavingNumber(true);
+    try {
+      await updateInvoice.mutateAsync({ id: editNumberInvoice.id, invoice_number: next });
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("audit_log").insert({
+            user_id: user.id,
+            action: "update_invoice_number",
+            table_name: "invoices",
+            record_id: editNumberInvoice.id,
+            details: { from: editNumberInvoice.current, to: next },
+          });
+        }
+      } catch {}
+      toast({ title: "Numéro de facture mis à jour" });
+      setEditNumberInvoice(null);
+    } catch (err: any) {
+      const msg = err?.code === "23505" || /duplicate|unique/i.test(err?.message || "")
+        ? "Ce numéro est déjà utilisé"
+        : err?.message || "Erreur de mise à jour";
+      toast({ title: "Erreur", description: msg, variant: "destructive" });
+    } finally {
+      setSavingNumber(false);
+    }
+  };
 
   const handleExportCreditNotePdf = async (cn: any) => {
     try {

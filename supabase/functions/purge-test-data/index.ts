@@ -33,8 +33,8 @@ Deno.serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
-    // Run SQL purge — returns array of user ids to delete
-    const { data: purgeResult, error: purgeErr } = await admin.rpc("purge_test_data");
+    // Run SQL purge via the user client so auth.uid() resolves and the admin check passes.
+    const { data: purgeResult, error: purgeErr } = await userClient.rpc("purge_test_data");
     if (purgeErr) throw purgeErr;
 
     const userIds: string[] = (purgeResult?.[0]?.deleted_user_ids ?? []) as string[];

@@ -143,6 +143,7 @@ export default function Invoices() {
   const [editNumberInvoice, setEditNumberInvoice] = useState<{ id: string; current: string } | null>(null);
   const [editNumberValue, setEditNumberValue] = useState("");
   const [savingNumber, setSavingNumber] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
   const openEditNumber = (inv: any) => {
     setEditNumberInvoice({ id: inv.id, current: inv.invoice_number });

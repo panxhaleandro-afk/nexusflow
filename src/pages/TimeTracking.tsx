@@ -789,15 +789,47 @@ export default function TimeTracking() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => { setEditingEntry(entry); }}
-                                    disabled={isInvoiced}
-                                    title={isInvoiced ? "Désactivez le statut facturé pour modifier" : "Modifier"}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
+                                  {isInvoiced ? (
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon" title="Annuler la facturation puis modifier">
+                                          <Pencil className="h-4 w-4" />
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>Annuler la facturation puis modifier ?</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            Cette saisie est marquée comme facturée. Pour la modifier, son statut sera repassé à « à facturer ». Si elle est liée à une facture en brouillon, la ligne sera ensuite mise à jour automatiquement.
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                          <AlertDialogAction
+                                            onClick={async () => {
+                                              try {
+                                                await toggleInvoiced.mutateAsync({ id: entry.id, invoiced: false });
+                                                setEditingEntry({ ...entry, invoiced: false, invoiced_at: null });
+                                              } catch {
+                                                toast({ title: "Erreur lors de l'annulation", variant: "destructive" });
+                                              }
+                                            }}
+                                          >
+                                            Annuler la facturation et modifier
+                                          </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  ) : (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => setEditingEntry(entry)}
+                                      title="Modifier"
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                   <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                       <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">

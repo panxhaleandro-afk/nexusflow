@@ -987,6 +987,36 @@ export default function Invoices() {
         invoiceId={creditNoteInvoiceId}
       />
       <PurchaseOrderDialog open={poDialogOpen} onOpenChange={setPoDialogOpen} />
+
+      <Dialog open={!!editNumberInvoice} onOpenChange={(o) => !o && setEditNumberInvoice(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modifier le numéro de facture</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="invoice-number-edit">Numéro</Label>
+              <Input
+                id="invoice-number-edit"
+                value={editNumberValue}
+                onChange={(e) => setEditNumberValue(e.target.value)}
+                placeholder="AAAA-NNN"
+                autoFocus
+                onKeyDown={(e) => { if (e.key === "Enter" && !savingNumber) handleSaveInvoiceNumber(); }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Format conseillé : <span className="font-mono">AAAA-NNN</span> (ex. {new Date().getFullYear()}-001). Le numéro doit être unique.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditNumberInvoice(null)} disabled={savingNumber}>Annuler</Button>
+              <Button onClick={handleSaveInvoiceNumber} disabled={savingNumber}>
+                {savingNumber ? "Enregistrement..." : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

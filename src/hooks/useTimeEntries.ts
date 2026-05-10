@@ -54,9 +54,64 @@ export function useUpdateTimeEntry() {
         .select()
         .single();
       if (error) throw error;
+
+      // Sync any draft invoice lines linked to this time entry
+      const { data: linkedLines } = await supabase
+        .from("invoice_lines")
+        .select("id, invoice_id, vat_rate, invoices!inner(id, status)")
+        .eq("time_entry_id", id);
+
+      const draftInvoiceIds = new Set<string>();
+      for (const line of (linkedLines as any[]) || []) {
+        if (line.invoices?.status !== "draft") continue;
+        const entry: any = data;
+        const hours = (entry.duration_minutes || 0) / 60;
+        const unitPrice = Number(entry.hourly_rate || 0);
+        const quantity = parseFloat(hours.toFixed(2));
+        const lineTotal = parseFloat((hours * unitPrice).toFixed(2));
+        const dateStr = new Date(entry.date).toLocaleDateString("fr-BE", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+        });
+        const description = `${entry.description || "Time entry"} (${dateStr})`;
+        await supabase
+          .from("invoice_lines")
+          .update({
+            description,
+            quantity,
+            unit_price: unitPrice,
+            line_total: lineTotal,
+          } as any)
+          .eq("id", line.id);
+        draftInvoiceIds.add(line.invoice_id);
+      }
+
+      // Recompute totals for affected draft invoices
+      for (const invId of draftInvoiceIds) {
+        const { data: allLines } = await supabase
+          .from("invoice_lines")
+          .select("line_total, vat_rate")
+          .eq("invoice_id", invId);
+        const subtotal = (allLines || []).reduce((s, l: any) => s + Number(l.line_total || 0), 0);
+        const vatAmount = (allLines || []).reduce(
+          (s, l: any) => s + Number(l.line_total || 0) * (Number(l.vat_rate || 0) / 100),
+          0
+        );
+        await supabase
+          .from("invoices")
+          .update({
+            subtotal: parseFloat(subtotal.toFixed(2)),
+            vat_amount: parseFloat(vatAmount.toFixed(2)),
+            total: parseFloat((subtotal + vatAmount).toFixed(2)),
+          } as any)
+          .eq("id", invId);
+      }
+
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["time_entries"] });
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    },
   });
 }
 

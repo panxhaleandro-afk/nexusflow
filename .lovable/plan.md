@@ -1,23 +1,28 @@
-## Plan: éditer un time entry
+## Modifier le numéro d'une facture
 
-Ajouter la possibilité de modifier une saisie de temps existante depuis la page Time Tracking.
+Permettre la modification manuelle du numéro de facture, uniquement pour les factures en brouillon (les factures envoyées/payées restent verrouillées comme aujourd'hui — légalement requis).
 
-### Changements
+### UI
 
-1. **`src/pages/TimeTracking.tsx`** — généraliser `ManualEntryDialog` pour gérer création **et** édition :
-   - Nouvelle prop optionnelle `entry?: TimeEntry`. Si fournie, le dialog pré-remplit tous les champs (date, heures/minutes, client, mandat, description, billable, taux horaire) et appelle `useUpdateTimeEntry` au submit ; sinon comportement actuel (`useCreateTimeEntry`).
-   - Titre dynamique « Log Time » / « Modifier la saisie ».
-   - Reset des champs quand `entry` ou `open` change.
+Sur `src/pages/Invoices.tsx`, dans la cellule « N° » du tableau des factures :
+- Pour les factures **draft** : ajouter un petit bouton crayon discret à droite du numéro.
+- Pour les factures **sent / paid / cancelled** : aucun changement (icône cadenas conservée, pas d'édition).
 
-2. **Bouton « Modifier » dans le tableau** (à côté de la corbeille) :
-   - Icône crayon (`Pencil` de lucide-react), `variant="ghost"`, `size="icon"`.
-   - Ouvre le dialog d'édition avec l'entry sélectionné via un nouveau state `editingEntry`.
-   - Désactivé / masqué si `entry.invoiced` (cohérent avec la logique métier — on ne modifie pas une saisie déjà facturée). Sinon le badge « Invoiced » reste cliquable pour annuler le statut puis éditer.
+Au clic sur le crayon, ouvrir une petite boîte de dialogue avec :
+- Un champ texte pré-rempli avec le numéro actuel.
+- Un message d'aide rappelant le format conseillé (`AAAA-NNN`).
+- Boutons « Annuler » / « Enregistrer ».
 
-3. **Réutilisation du hook existant** `useUpdateTimeEntry` déjà présent dans `src/hooks/useTimeEntries.ts` — aucun changement backend ou DB requis.
+### Logique
 
-### Détails techniques
+- Sauvegarde via `useUpdateInvoice` (déjà existant) → `update({ invoice_number })`.
+- Validation côté client : champ non vide, trim des espaces.
+- Si la base renvoie une erreur d'unicité (code `23505` sur `invoice_number`), afficher un toast clair : « Ce numéro est déjà utilisé ». La contrainte unique existante en base reste la garantie finale.
+- En cas de succès : toast + invalidation de la query `invoices` (déjà gérée par le hook).
+- Trace dans `audit_log` (action `update_invoice_number`, ancien et nouveau numéro) pour tracer la modification.
 
-- Un seul composant dialog réutilisé pour create/edit afin d'éviter la duplication.
-- Toast de succès « Saisie mise à jour » / erreur en cas d'échec.
-- Pas de migration, pas de RLS à modifier (la policy `Users can manage own time entries` couvre déjà UPDATE).
+### Hors périmètre
+
+- Pas de renumérotation automatique en série.
+- Pas de modification du compteur `next_invoice_number` (la prochaine facture créée continuera la séquence depuis le max existant).
+- Pas d'édition pour les factures verrouillées (sent / paid).

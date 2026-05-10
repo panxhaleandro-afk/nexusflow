@@ -23,6 +23,8 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import { Plus, Trash2, Receipt, Download, PenLine, FileCode, BarChart3, Eye, Lock, FileX, Bell, ClipboardList } from "lucide-react";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
@@ -138,6 +140,52 @@ export default function Invoices() {
   const updatePO = useUpdatePurchaseOrder();
   const deletePO = useDeletePurchaseOrder();
   const [poDialogOpen, setPoDialogOpen] = useState(false);
+  const [editNumberInvoice, setEditNumberInvoice] = useState<{ id: string; current: string } | null>(null);
+  const [editNumberValue, setEditNumberValue] = useState("");
+  const [savingNumber, setSavingNumber] = useState(false);
+
+  const openEditNumber = (inv: any) => {
+    setEditNumberInvoice({ id: inv.id, current: inv.invoice_number });
+    setEditNumberValue(inv.invoice_number);
+  };
+
+  const handleSaveInvoiceNumber = async () => {
+    if (!editNumberInvoice) return;
+    const next = editNumberValue.trim();
+    if (!next) {
+      toast({ title: "Numéro requis", variant: "destructive" });
+      return;
+    }
+    if (next === editNumberInvoice.current) {
+      setEditNumberInvoice(null);
+      return;
+    }
+    setSavingNumber(true);
+    try {
+      await updateInvoice.mutateAsync({ id: editNumberInvoice.id, invoice_number: next });
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("audit_log").insert({
+            user_id: user.id,
+            action: "update_invoice_number",
+            table_name: "invoices",
+            record_id: editNumberInvoice.id,
+            details: { from: editNumberInvoice.current, to: next },
+          });
+        }
+      } catch {}
+      toast({ title: "Numéro de facture mis à jour" });
+      setEditNumberInvoice(null);
+    } catch (err: any) {
+      const msg = err?.code === "23505" || /duplicate|unique/i.test(err?.message || "")
+        ? "Ce numéro est déjà utilisé"
+        : err?.message || "Erreur de mise à jour";
+      toast({ title: "Erreur", description: msg, variant: "destructive" });
+    } finally {
+      setSavingNumber(false);
+    }
+  };
 
   const handleExportCreditNotePdf = async (cn: any) => {
     try {
@@ -606,8 +654,18 @@ export default function Invoices() {
                       <TableCell className="font-mono text-sm">
                         <span className="flex items-center gap-1.5">
                           {inv.invoice_number}
-                          {(inv.status === "sent" || inv.status === "paid") && (
+                          {(inv.status === "sent" || inv.status === "paid") ? (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-muted-foreground hover:text-primary"
+                              onClick={() => openEditNumber(inv)}
+                              title="Modifier le numéro"
+                            >
+                              <PenLine className="h-3.5 w-3.5" />
+                            </Button>
                           )}
                         </span>
                       </TableCell>
@@ -929,6 +987,36 @@ export default function Invoices() {
         invoiceId={creditNoteInvoiceId}
       />
       <PurchaseOrderDialog open={poDialogOpen} onOpenChange={setPoDialogOpen} />
+
+      <Dialog open={!!editNumberInvoice} onOpenChange={(o) => !o && setEditNumberInvoice(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modifier le numéro de facture</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="invoice-number-edit">Numéro</Label>
+              <Input
+                id="invoice-number-edit"
+                value={editNumberValue}
+                onChange={(e) => setEditNumberValue(e.target.value)}
+                placeholder="AAAA-NNN"
+                autoFocus
+                onKeyDown={(e) => { if (e.key === "Enter" && !savingNumber) handleSaveInvoiceNumber(); }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Format conseillé : <span className="font-mono">AAAA-NNN</span> (ex. {new Date().getFullYear()}-001). Le numéro doit être unique.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditNumberInvoice(null)} disabled={savingNumber}>Annuler</Button>
+              <Button onClick={handleSaveInvoiceNumber} disabled={savingNumber}>
+                {savingNumber ? "Enregistrement..." : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

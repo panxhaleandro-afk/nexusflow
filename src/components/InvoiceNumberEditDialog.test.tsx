@@ -123,6 +123,28 @@ describe("InvoiceNumberEditDialog — accessibility & behaviour", () => {
     expect(onSave).toHaveBeenCalledWith("2025-099");
   });
 
+  it("normalizes 'AAAA-N' to 'AAAA-NNN' before saving", async () => {
+    const user = userEvent.setup();
+    const { onSave } = setup();
+    const input = screen.getByLabelText("Numéro");
+    await user.clear(input);
+    await user.type(input, "  2025-7  ");
+    expect(screen.getByText(/Sera enregistré sous : 2025-007/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(onSave).toHaveBeenCalledWith("2025-007");
+  });
+
+  it("treats normalized value as duplicate against existing numbers", async () => {
+    const user = userEvent.setup();
+    const { onSave } = setup({ otherInvoiceNumbers: ["2025-002"] });
+    const input = screen.getByLabelText("Numéro");
+    await user.clear(input);
+    await user.type(input, "2025-2");
+    expect(screen.getByText(/déjà utilisé/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("restores the original value via the restore button", async () => {
     const user = userEvent.setup();
     setup();

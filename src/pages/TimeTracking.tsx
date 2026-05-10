@@ -59,6 +59,8 @@ import {
   Timer,
   CheckCircle2,
   Receipt,
+  Search,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";

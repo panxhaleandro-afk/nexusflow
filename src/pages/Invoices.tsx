@@ -156,6 +156,14 @@ export default function Invoices() {
       toast({ title: "Numéro requis", variant: "destructive" });
       return;
     }
+    if (!/^\d{4}-\d{3,}$/.test(next)) {
+      toast({
+        title: "Format invalide",
+        description: "Le numéro doit suivre le format AAAA-NNN (ex. 2025-001).",
+        variant: "destructive",
+      });
+      return;
+    }
     if (next === editNumberInvoice.current) {
       setEditNumberInvoice(null);
       return;

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import PeppolRecheckSettings from "@/components/PeppolRecheckSettings";
+import TestDataPanel from "@/components/TestDataPanel";
 
 function MaintenanceToggle() {
   const [active, setActive] = useState(false);
@@ -103,6 +104,7 @@ export default function AdminPage() {
 
       <MaintenanceToggle />
       <PeppolRecheckSettings />
+      <TestDataPanel />
 
       <Card>
         <CardHeader>

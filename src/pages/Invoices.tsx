@@ -41,6 +41,7 @@ import BillingAnalytics from "@/components/BillingAnalytics";
 import ExpensesTab from "@/components/ExpensesTab";
 import CreditNoteDialog from "@/components/CreditNoteDialog";
 import PurchaseOrderDialog from "@/components/PurchaseOrderDialog";
+import InvoiceNumberEditDialog from "@/components/InvoiceNumberEditDialog";
 import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";
@@ -150,9 +151,9 @@ export default function Invoices() {
     setEditNumberValue(inv.invoice_number);
   };
 
-  const handleSaveInvoiceNumber = async () => {
+  const handleSaveInvoiceNumber = async (explicit?: string) => {
     if (!editNumberInvoice) return;
-    const next = editNumberValue.trim();
+    const next = (explicit ?? editNumberValue).trim();
     if (!next) {
       toast({ title: "Numéro requis", variant: "destructive" });
       return;
@@ -1008,119 +1009,20 @@ export default function Invoices() {
       />
       <PurchaseOrderDialog open={poDialogOpen} onOpenChange={setPoDialogOpen} />
 
-      {(() => {
-        const trimmed = editNumberValue.trim();
-        const original = editNumberInvoice?.current ?? "";
-        const formatOk = /^\d{4}-\d{3,}$/.test(trimmed);
-        const isDuplicate = !!trimmed && trimmed !== original && (invoices as any[]).some(
-          (i) => i.id !== editNumberInvoice?.id && i.invoice_number?.toLowerCase() === trimmed.toLowerCase()
-        );
-        const unchanged = trimmed === original;
-        const hasUnsavedChanges = !unchanged;
-        const previewState = !trimmed
-          ? { color: "text-muted-foreground", msg: "Saisissez un numéro pour voir l'aperçu." }
-          : unchanged
-            ? { color: "text-muted-foreground", msg: "Aucun changement par rapport à la valeur actuelle." }
-            : !formatOk
-              ? { color: "text-destructive", msg: "Format invalide — utilisez AAAA-NNN." }
-              : isDuplicate
-                ? { color: "text-destructive", msg: "Numéro déjà utilisé par une autre facture." }
-                : { color: "text-emerald-600", msg: "Numéro valide et disponible." };
-
-        const tryClose = () => {
-          if (hasUnsavedChanges) {
-            setConfirmCancelOpen(true);
-          } else {
-            setEditNumberInvoice(null);
-          }
-        };
-
-        return (
-          <>
-            <Dialog
-              open={!!editNumberInvoice}
-              onOpenChange={(o) => {
-                if (o) return;
-                tryClose();
-              }}
-            >
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Modifier le numéro de facture</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="invoice-number-edit">Numéro</Label>
-                    <Input
-                      id="invoice-number-edit"
-                      value={editNumberValue}
-                      onChange={(e) => setEditNumberValue(e.target.value)}
-                      placeholder="AAAA-NNN"
-                      autoFocus
-                      onKeyDown={(e) => { if (e.key === "Enter" && !savingNumber) handleSaveInvoiceNumber(); }}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Format conseillé : <span className="font-mono">AAAA-NNN</span> (ex. {new Date().getFullYear()}-001). Le numéro doit être unique.
-                    </p>
-                  </div>
-
-                  <div className="rounded-md border bg-muted/40 p-3 space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Aperçu</p>
-                    <div className="flex items-center gap-2 text-sm">
-                      <Badge variant="outline" className="font-mono">{original || "—"}</Badge>
-                      <span className="text-muted-foreground">→</span>
-                      <Badge className="font-mono">{trimmed || "—"}</Badge>
-                    </div>
-                    <p className={`text-xs ${previewState.color}`}>{previewState.msg}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditNumberValue(original)}
-                      disabled={savingNumber || unchanged}
-                    >
-                      Restaurer la valeur originale
-                    </Button>
-                    <div className="flex gap-2">
-                      <Button variant="outline" onClick={tryClose} disabled={savingNumber}>Annuler</Button>
-                      <Button
-                        onClick={handleSaveInvoiceNumber}
-                        disabled={savingNumber || unchanged || !formatOk || isDuplicate}
-                      >
-                        {savingNumber ? "Enregistrement..." : "Enregistrer"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
-
-            <AlertDialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Annuler les modifications ?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Vous avez une saisie non enregistrée ({original || "—"} → {trimmed || "—"}). Si vous fermez maintenant, elle sera perdue.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Continuer la modification</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      setConfirmCancelOpen(false);
-                      setEditNumberInvoice(null);
-                    }}
-                  >
-                    Abandonner les modifications
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </>
-        );
-      })()}
+      <InvoiceNumberEditDialog
+        open={!!editNumberInvoice}
+        originalNumber={editNumberInvoice?.current ?? ""}
+        otherInvoiceNumbers={(invoices as any[])
+          .filter((i) => i.id !== editNumberInvoice?.id)
+          .map((i) => i.invoice_number)
+          .filter(Boolean)}
+        saving={savingNumber}
+        onClose={() => setEditNumberInvoice(null)}
+        onSave={async (next) => {
+          setEditNumberValue(next);
+          await handleSaveInvoiceNumber(next);
+        }}
+      />
     </div>
   );
 }

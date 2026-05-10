@@ -9,6 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
+/**
+ * Normalize a free-form invoice number entry into the canonical AAAA-NNN format.
+ * - Trims surrounding whitespace
+ * - Accepts separators `-`, `_`, `/`, space, or no separator between year and sequence
+ * - Pads the sequence to at least 3 digits with leading zeros (preserves longer sequences)
+ * - Returns the trimmed input unchanged if it does not match the year+sequence shape
+ */
+export function normalizeInvoiceNumber(raw: string): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  const m = trimmed.match(/^(\d{4})[\s\-_/]*?(\d{1,})$/);
+  if (!m) return trimmed;
+  const [, year, seq] = m;
+  const padded = seq.padStart(3, "0");
+  return `${year}-${padded}`;
+}
+
 export interface InvoiceNumberEditDialogProps {
   open: boolean;
   originalNumber: string;
@@ -38,22 +55,26 @@ export function InvoiceNumberEditDialog({
   }, [open, originalNumber]);
 
   const trimmed = value.trim();
-  const formatOk = /^\d{4}-\d{3,}$/.test(trimmed);
-  const isDuplicate = !!trimmed && trimmed !== originalNumber && otherInvoiceNumbers.some(
-    (n) => n?.toLowerCase() === trimmed.toLowerCase()
+  const normalized = normalizeInvoiceNumber(trimmed);
+  const formatOk = /^\d{4}-\d{3,}$/.test(normalized);
+  const isDuplicate = !!normalized && normalized !== originalNumber && otherInvoiceNumbers.some(
+    (n) => n?.toLowerCase() === normalized.toLowerCase()
   );
-  const unchanged = trimmed === originalNumber;
-  const hasUnsavedChanges = !unchanged;
+  const unchanged = normalized === originalNumber;
+  const hasUnsavedChanges = trimmed !== originalNumber;
+  const willNormalize = !!trimmed && normalized !== trimmed && formatOk;
 
   const previewState = !trimmed
     ? { color: "text-muted-foreground", msg: "Saisissez un numéro pour voir l'aperçu." }
-    : unchanged
-      ? { color: "text-muted-foreground", msg: "Aucun changement par rapport à la valeur actuelle." }
-      : !formatOk
-        ? { color: "text-destructive", msg: "Format invalide — utilisez AAAA-NNN." }
+    : !formatOk
+      ? { color: "text-destructive", msg: "Format invalide — utilisez AAAA-NNN." }
+      : unchanged
+        ? { color: "text-muted-foreground", msg: "Aucun changement par rapport à la valeur actuelle." }
         : isDuplicate
           ? { color: "text-destructive", msg: "Numéro déjà utilisé par une autre facture." }
-          : { color: "text-emerald-600", msg: "Numéro valide et disponible." };
+          : willNormalize
+            ? { color: "text-emerald-600", msg: `Numéro valide. Sera enregistré sous : ${normalized}.` }
+            : { color: "text-emerald-600", msg: "Numéro valide et disponible." };
 
   const tryClose = () => {
     if (hasUnsavedChanges) {
@@ -65,7 +86,7 @@ export function InvoiceNumberEditDialog({
 
   const handleSave = () => {
     if (saving || unchanged || !formatOk || isDuplicate) return;
-    void onSave(trimmed);
+    void onSave(normalized);
   };
 
   return (
@@ -109,7 +130,7 @@ export function InvoiceNumberEditDialog({
               <div className="flex items-center gap-2 text-sm">
                 <Badge variant="outline" className="font-mono">{originalNumber || "—"}</Badge>
                 <span className="text-muted-foreground" aria-hidden="true">→</span>
-                <Badge className="font-mono">{trimmed || "—"}</Badge>
+                <Badge className="font-mono">{(formatOk ? normalized : trimmed) || "—"}</Badge>
               </div>
               <p className={`text-xs ${previewState.color}`}>{previewState.msg}</p>
             </div>

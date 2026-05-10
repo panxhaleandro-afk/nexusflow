@@ -1,7 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import InvoiceNumberEditDialog from "./InvoiceNumberEditDialog";
+import InvoiceNumberEditDialog, { normalizeInvoiceNumber } from "./InvoiceNumberEditDialog";
+
+describe("normalizeInvoiceNumber", () => {
+  it("trims whitespace", () => {
+    expect(normalizeInvoiceNumber("  2025-099  ")).toBe("2025-099");
+  });
+  it("pads sequence to 3 digits", () => {
+    expect(normalizeInvoiceNumber("2025-1")).toBe("2025-001");
+    expect(normalizeInvoiceNumber("2025-12")).toBe("2025-012");
+  });
+  it("preserves sequences longer than 3 digits", () => {
+    expect(normalizeInvoiceNumber("2025-1234")).toBe("2025-1234");
+  });
+  it("accepts alternative separators and missing separator", () => {
+    expect(normalizeInvoiceNumber("2025_7")).toBe("2025-007");
+    expect(normalizeInvoiceNumber("2025/7")).toBe("2025-007");
+    expect(normalizeInvoiceNumber("2025 7")).toBe("2025-007");
+    expect(normalizeInvoiceNumber("20257")).toBe("2025-007");
+  });
+  it("returns empty string for empty input", () => {
+    expect(normalizeInvoiceNumber("")).toBe("");
+    expect(normalizeInvoiceNumber("   ")).toBe("");
+  });
+  it("leaves unrecognized input unchanged (still trimmed)", () => {
+    expect(normalizeInvoiceNumber("  abc  ")).toBe("abc");
+  });
+});
 
 function setup(overrides: Partial<React.ComponentProps<typeof InvoiceNumberEditDialog>> = {}) {
   const onClose = vi.fn();
@@ -95,6 +121,28 @@ describe("InvoiceNumberEditDialog — accessibility & behaviour", () => {
     await user.clear(input);
     await user.type(input, "2025-099{Enter}");
     expect(onSave).toHaveBeenCalledWith("2025-099");
+  });
+
+  it("normalizes 'AAAA-N' to 'AAAA-NNN' before saving", async () => {
+    const user = userEvent.setup();
+    const { onSave } = setup();
+    const input = screen.getByLabelText("Numéro");
+    await user.clear(input);
+    await user.type(input, "  2025-7  ");
+    expect(screen.getByText(/Sera enregistré sous : 2025-007/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(onSave).toHaveBeenCalledWith("2025-007");
+  });
+
+  it("treats normalized value as duplicate against existing numbers", async () => {
+    const user = userEvent.setup();
+    const { onSave } = setup({ otherInvoiceNumbers: ["2025-002"] });
+    const input = screen.getByLabelText("Numéro");
+    await user.clear(input);
+    await user.type(input, "2025-2");
+    expect(screen.getByText(/déjà utilisé/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("restores the original value via the restore button", async () => {

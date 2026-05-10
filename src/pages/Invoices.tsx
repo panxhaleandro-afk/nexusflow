@@ -654,8 +654,18 @@ export default function Invoices() {
                       <TableCell className="font-mono text-sm">
                         <span className="flex items-center gap-1.5">
                           {inv.invoice_number}
-                          {(inv.status === "sent" || inv.status === "paid") && (
+                          {(inv.status === "sent" || inv.status === "paid") ? (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-muted-foreground hover:text-primary"
+                              onClick={() => openEditNumber(inv)}
+                              title="Modifier le numéro"
+                            >
+                              <PenLine className="h-3.5 w-3.5" />
+                            </Button>
                           )}
                         </span>
                       </TableCell>

@@ -150,9 +150,9 @@ export default function Invoices() {
     setEditNumberValue(inv.invoice_number);
   };
 
-  const handleSaveInvoiceNumber = async () => {
+  const handleSaveInvoiceNumber = async (explicit?: string) => {
     if (!editNumberInvoice) return;
-    const next = editNumberValue.trim();
+    const next = (explicit ?? editNumberValue).trim();
     if (!next) {
       toast({ title: "Numéro requis", variant: "destructive" });
       return;

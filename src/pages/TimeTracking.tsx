@@ -648,6 +648,7 @@ export default function TimeTracking() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="all">Tout l'historique</SelectItem>
                 <SelectItem value="week">Cette semaine</SelectItem>
                 <SelectItem value="month">Ce mois</SelectItem>
                 <SelectItem value="custom">Plage personnalisée</SelectItem>

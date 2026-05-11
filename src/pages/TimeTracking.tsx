@@ -437,15 +437,28 @@ export default function TimeTracking() {
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
-  const [viewRange, setViewRange] = useState<"week" | "month" | "custom">("month");
+  const [viewRange, setViewRange] = useState<"week" | "month" | "all" | "custom">(
+    () => (localStorage.getItem("tt:viewRange") as any) || "all"
+  );
   const [customFrom, setCustomFrom] = useState<Date | undefined>(startOfMonth(new Date()));
   const [customTo, setCustomTo] = useState<Date | undefined>(endOfMonth(new Date()));
 
   // Filters
   const [searchText, setSearchText] = useState("");
-  const [filterClientId, setFilterClientId] = useState<string>("all");
-  const [filterMandateType, setFilterMandateType] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("uninvoiced");
+  const [filterClientId, setFilterClientId] = useState<string>(
+    () => localStorage.getItem("tt:filterClientId") || "all"
+  );
+  const [filterMandateType, setFilterMandateType] = useState<string>(
+    () => localStorage.getItem("tt:filterMandateType") || "all"
+  );
+  const [filterStatus, setFilterStatus] = useState<string>(
+    () => localStorage.getItem("tt:filterStatus") || "uninvoiced"
+  );
+
+  useEffect(() => { localStorage.setItem("tt:viewRange", viewRange); }, [viewRange]);
+  useEffect(() => { localStorage.setItem("tt:filterClientId", filterClientId); }, [filterClientId]);
+  useEffect(() => { localStorage.setItem("tt:filterMandateType", filterMandateType); }, [filterMandateType]);
+  useEffect(() => { localStorage.setItem("tt:filterStatus", filterStatus); }, [filterStatus]);
 
   const now = new Date();
   const dateRange =

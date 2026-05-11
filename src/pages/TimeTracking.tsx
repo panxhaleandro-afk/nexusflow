@@ -437,7 +437,7 @@ export default function TimeTracking() {
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
-  const [viewRange, setViewRange] = useState<"week" | "month" | "custom">("week");
+  const [viewRange, setViewRange] = useState<"week" | "month" | "custom">("month");
   const [customFrom, setCustomFrom] = useState<Date | undefined>(startOfMonth(new Date()));
   const [customTo, setCustomTo] = useState<Date | undefined>(endOfMonth(new Date()));
 

@@ -445,7 +445,7 @@ export default function TimeTracking() {
   const [searchText, setSearchText] = useState("");
   const [filterClientId, setFilterClientId] = useState<string>("all");
   const [filterMandateType, setFilterMandateType] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("uninvoiced");
 
   const now = new Date();
   const dateRange =

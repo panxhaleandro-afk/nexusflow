@@ -472,6 +472,8 @@ export default function TimeTracking() {
           from: format(startOfMonth(now), "yyyy-MM-dd"),
           to: format(endOfMonth(now), "yyyy-MM-dd"),
         }
+      : viewRange === "all"
+      ? { from: "1970-01-01", to: format(new Date(now.getFullYear() + 5, 11, 31), "yyyy-MM-dd") }
       : {
           from: format(customFrom ?? startOfMonth(now), "yyyy-MM-dd"),
           to: format(customTo ?? endOfMonth(now), "yyyy-MM-dd"),

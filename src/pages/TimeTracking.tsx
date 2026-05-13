@@ -64,6 +64,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
+import { useUserPreference } from "@/hooks/useUserPreference";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 
@@ -437,28 +438,15 @@ export default function TimeTracking() {
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
-  const [viewRange, setViewRange] = useState<"week" | "month" | "all" | "custom">(
-    () => (localStorage.getItem("tt:viewRange") as any) || "all"
-  );
+  const [viewRange, setViewRange] = useUserPreference<"week" | "month" | "all" | "custom">("tt:viewRange", "all");
   const [customFrom, setCustomFrom] = useState<Date | undefined>(startOfMonth(new Date()));
   const [customTo, setCustomTo] = useState<Date | undefined>(endOfMonth(new Date()));
 
-  // Filters
+  // Filters (account-level persisted)
   const [searchText, setSearchText] = useState("");
-  const [filterClientId, setFilterClientId] = useState<string>(
-    () => localStorage.getItem("tt:filterClientId") || "all"
-  );
-  const [filterMandateType, setFilterMandateType] = useState<string>(
-    () => localStorage.getItem("tt:filterMandateType") || "all"
-  );
-  const [filterStatus, setFilterStatus] = useState<string>(
-    () => localStorage.getItem("tt:filterStatus") || "uninvoiced"
-  );
-
-  useEffect(() => { localStorage.setItem("tt:viewRange", viewRange); }, [viewRange]);
-  useEffect(() => { localStorage.setItem("tt:filterClientId", filterClientId); }, [filterClientId]);
-  useEffect(() => { localStorage.setItem("tt:filterMandateType", filterMandateType); }, [filterMandateType]);
-  useEffect(() => { localStorage.setItem("tt:filterStatus", filterStatus); }, [filterStatus]);
+  const [filterClientId, setFilterClientId] = useUserPreference<string>("tt:filterClientId", "all");
+  const [filterMandateType, setFilterMandateType] = useUserPreference<string>("tt:filterMandateType", "all");
+  const [filterStatus, setFilterStatus] = useUserPreference<string>("tt:filterStatus", "uninvoiced");
 
   const now = new Date();
   const dateRange =

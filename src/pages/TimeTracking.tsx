@@ -64,6 +64,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
+import { useUserPreference } from "@/hooks/useUserPreference";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 

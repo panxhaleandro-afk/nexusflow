@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, GripVertical } from "lucide-react";
+import TaskDocumentsPopover from "@/components/TaskDocumentsPopover";
 
 const statusColors: Record<string, string> = {
   todo: "bg-muted text-muted-foreground",
@@ -66,6 +67,7 @@ export default function TaskList({ deadlineId, clientId }: { deadlineId: string;
           <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusColors[t.status] || ""}`}>
             {t.status.replace("_", " ")}
           </Badge>
+          <TaskDocumentsPopover taskId={t.id} clientId={t.client_id || clientId} deadlineId={deadlineId} />
           <Button
             variant="ghost"
             size="icon"

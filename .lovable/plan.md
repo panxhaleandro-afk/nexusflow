@@ -1,28 +1,28 @@
-## Modifier le numéro d'une facture
+## Objectif
+Permettre d'attacher des documents (liasse fiscale, PV d'AGO, etc.) à chaque tâche dans la liste des tâches d'une échéance.
 
-Permettre la modification manuelle du numéro de facture, uniquement pour les factures en brouillon (les factures envoyées/payées restent verrouillées comme aujourd'hui — légalement requis).
+## Changements
 
-### UI
+### 1. Base de données
+Ajouter une colonne `task_id uuid` (nullable) à la table `documents`, avec index, pour lier un document à une tâche précise. On garde `client_id` et `deadline_id` pour la rétro-compatibilité et la navigation existante.
 
-Sur `src/pages/Invoices.tsx`, dans la cellule « N° » du tableau des factures :
-- Pour les factures **draft** : ajouter un petit bouton crayon discret à droite du numéro.
-- Pour les factures **sent / paid / cancelled** : aucun changement (icône cadenas conservée, pas d'édition).
+### 2. Hook `useDocuments`
+Ajouter une variante `useTaskDocuments(taskId)` qui liste les documents liés à une tâche, et adapter `useCreateDocument` pour accepter `task_id`.
 
-Au clic sur le crayon, ouvrir une petite boîte de dialogue avec :
-- Un champ texte pré-rempli avec le numéro actuel.
-- Un message d'aide rappelant le format conseillé (`AAAA-NNN`).
-- Boutons « Annuler » / « Enregistrer ».
+### 3. Composant `TaskList.tsx`
+Pour chaque tâche :
+- Ajouter un bouton "trombone" (icône Paperclip) à côté de la corbeille
+- Au clic : ouvrir un petit popover/dialog permettant
+  - d'uploader un fichier dans le bucket `client-documents` (chemin: `{client_id}/tasks/{task_id}/{filename}`)
+  - de saisir un type (liasse fiscale, PV AGO, autre…) et des notes optionnelles
+  - de lister les documents déjà attachés à la tâche avec téléchargement et suppression
+- Badge avec le compteur de documents si > 0
 
-### Logique
+### 4. Aucune modif sur DocumentsTab existant
+Les documents attachés à une tâche apparaîtront aussi dans l'onglet Documents du client (puisque `client_id` est rempli), ce qui garde une vue centralisée.
 
-- Sauvegarde via `useUpdateInvoice` (déjà existant) → `update({ invoice_number })`.
-- Validation côté client : champ non vide, trim des espaces.
-- Si la base renvoie une erreur d'unicité (code `23505` sur `invoice_number`), afficher un toast clair : « Ce numéro est déjà utilisé ». La contrainte unique existante en base reste la garantie finale.
-- En cas de succès : toast + invalidation de la query `invoices` (déjà gérée par le hook).
-- Trace dans `audit_log` (action `update_invoice_number`, ancien et nouveau numéro) pour tracer la modification.
-
-### Hors périmètre
-
-- Pas de renumérotation automatique en série.
-- Pas de modification du compteur `next_invoice_number` (la prochaine facture créée continuera la séquence depuis le max existant).
-- Pas d'édition pour les factures verrouillées (sent / paid).
+## Détails techniques
+- Migration SQL : `ALTER TABLE documents ADD COLUMN task_id uuid; CREATE INDEX idx_documents_task_id ON documents(task_id);`
+- RLS inchangée (déjà basée sur `created_by`)
+- Upload via `supabase.storage.from("client-documents").upload(...)` comme dans `DocumentsTab`
+- Réutiliser un mini-composant `TaskDocumentsPopover` dans `src/components/` pour garder `TaskList` lisible

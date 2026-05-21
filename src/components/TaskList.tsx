@@ -67,6 +67,7 @@ export default function TaskList({ deadlineId, clientId }: { deadlineId: string;
           <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${statusColors[t.status] || ""}`}>
             {t.status.replace("_", " ")}
           </Badge>
+          <TaskDocumentsPopover taskId={t.id} clientId={t.client_id || clientId} deadlineId={deadlineId} />
           <Button
             variant="ghost"
             size="icon"

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, GripVertical } from "lucide-react";
+import TaskDocumentsPopover from "@/components/TaskDocumentsPopover";
 
 const statusColors: Record<string, string> = {
   todo: "bg-muted text-muted-foreground",

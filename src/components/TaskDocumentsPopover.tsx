@@ -38,13 +38,13 @@ export default function TaskDocumentsPopover({ taskId, clientId, deadlineId }: P
   const { data: docs = [] } = useQuery({
     queryKey: ["task_documents", taskId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("documents")
         .select("*")
-        .eq("task_id" as any, taskId)
+        .eq("task_id", taskId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data as any[];
+      return (data || []) as any[];
     },
     enabled: !!user && !!taskId,
   });

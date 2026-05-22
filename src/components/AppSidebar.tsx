@@ -28,6 +28,7 @@ const navItems = [
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: true },
   { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: false },
   { title: "Invoices", url: "/invoices", icon: Receipt, requiresPro: false },
+  { title: "Compliance", url: "/compliance", icon: ShieldCheck, requiresPro: false },
   { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },
 ];
 

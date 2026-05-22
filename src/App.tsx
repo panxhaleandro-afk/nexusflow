@@ -18,6 +18,7 @@ import ClientDetail from "./pages/ClientDetail";
 import Deadlines from "./pages/Deadlines";
 import TimeTracking from "./pages/TimeTracking";
 import Invoices from "./pages/Invoices";
+import Compliance from "./pages/Compliance";
 import SettingsPage from "./pages/SettingsPage";
 import AdminPage from "./pages/AdminPage";
 import { AdminRoute } from "./components/AdminRoute";

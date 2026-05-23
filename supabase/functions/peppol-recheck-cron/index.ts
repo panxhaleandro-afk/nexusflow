@@ -5,10 +5,11 @@
 //   - peppol_recheck_batch_size    (integer, default 50)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { crypto as stdCrypto } from "https://deno.land/std@0.224.0/crypto/mod.ts";
+import { requireCron } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 
 const SML_DOMAIN = "iso6523-actorid-upis.edelivery.tech.ec.europa.eu";

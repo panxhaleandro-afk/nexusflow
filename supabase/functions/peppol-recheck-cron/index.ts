@@ -67,6 +67,16 @@ async function fetchDocTypes(smpUrl: string, participantId: string): Promise<str
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
+  const cronCheck = requireCron(req);
+  if (cronCheck) {
+    return new Response(cronCheck.body, {
+      status: cronCheck.status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

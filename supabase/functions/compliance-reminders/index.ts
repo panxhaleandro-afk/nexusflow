@@ -1,9 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireCron } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "authorization, x-client-info, apikey, content-type, x-cron-secret, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 Deno.serve(async (req) => {
@@ -16,19 +17,39 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // Determine which user to process - from auth header or all users (cron)
+    // Determine which user to process - from user JWT (manual) or cron (all users)
     let userFilter: string | null = null;
     const authHeader = req.headers.get("authorization");
+    const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!;
+
+    // First try: user JWT (anon key context)
+    let isUserJwt = false;
     if (authHeader?.startsWith("Bearer ")) {
       const token = authHeader.replace("Bearer ", "");
-      // Try to get user from token (for manual triggers)
-      const anonKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-      const { data: { user } } = await userClient.auth.getUser();
-      if (user) userFilter = user.id;
+      // Not the service role key? Treat as user JWT.
+      if (token !== serviceRoleKey) {
+        const userClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+        const { data: { user } } = await userClient.auth.getUser();
+        if (user) {
+          userFilter = user.id;
+          isUserJwt = true;
+        }
+      }
     }
+
+    // If no user JWT, require cron-grade auth (service-role bearer or CRON_SECRET).
+    if (!isUserJwt) {
+      const cronCheck = requireCron(req);
+      if (cronCheck) {
+        return new Response(cronCheck.body, {
+          status: cronCheck.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
 
     const today = new Date();
     const todayStr = today.toISOString().split("T")[0];

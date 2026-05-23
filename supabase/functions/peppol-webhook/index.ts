@@ -43,8 +43,14 @@ Deno.serve(async (req) => {
     const rawBody = await req.text();
     const secret = Deno.env.get("PEPPOL_WEBHOOK_SECRET");
 
-    // Auth
-    if (secret) {
+    // Auth — secret is mandatory; refuse all traffic if missing.
+    if (!secret) {
+      return new Response(
+        JSON.stringify({ ok: false, error: "Webhook secret not configured" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    {
       const sig = req.headers.get("x-peppol-signature");
       const token = req.headers.get("x-peppol-token");
       let ok = false;
@@ -60,9 +66,8 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-    } else {
-      console.warn("PEPPOL_WEBHOOK_SECRET not set — accepting unsigned requests (dev mode)");
     }
+
 
     let payload: any;
     try {

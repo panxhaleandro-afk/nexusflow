@@ -5,6 +5,28 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// SSRF guard — allowlist of approved PEPPOL access-point hostnames.
+const PEPPOL_ALLOWED_HOSTS = new Set([
+  "api.falco.be",
+  "api.storecove.com",
+  "api.ibanity.com",
+  "api.sandbox.ibanity.com",
+]);
+
+function resolvePeppolBaseUrl(rawUrl: string | null | undefined, fallback: string): string {
+  const candidate = (rawUrl && rawUrl.trim().length > 0 ? rawUrl : fallback).trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return fallback.replace(/\/+$/, "");
+  }
+  if (parsed.protocol !== "https:" || !PEPPOL_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return fallback.replace(/\/+$/, "");
+  }
+  return (parsed.origin + parsed.pathname).replace(/\/+$/, "");
+}
+
 function buildTestUbl(senderId: string) {
   const now = new Date().toISOString();
   const id = `TEST-${Date.now()}`;

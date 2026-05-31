@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
 
     const xml = buildTestUbl(senderId);
     const xmlB64 = btoa(xml);
-    const baseUrl = (profile.peppol_endpoint_url || "https://api.falco.be").replace(/\/+$/, "");
+    const baseUrl = resolvePeppolBaseUrl(profile.peppol_endpoint_url, "https://api.falco.be");
     const url = `${baseUrl}/v1/peppol/outbound`;
 
     const body = {

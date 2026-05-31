@@ -147,7 +147,13 @@ export function PeppolProviderSettings() {
               id="api-key"
               type={showKey ? "text" : "password"}
               autoComplete="off"
-              placeholder={provider === "mock" ? "Non requis pour le mode mock" : "sk_live_…"}
+              placeholder={
+                provider === "mock"
+                  ? "Non requis pour le mode mock"
+                  : keyAlreadySet
+                  ? "•••••••• (clé enregistrée — saisir pour remplacer)"
+                  : "sk_live_…"
+              }
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               className="font-mono pr-10"
@@ -163,7 +169,9 @@ export function PeppolProviderSettings() {
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Stockée chiffrée dans votre profil. Visible uniquement par vous.
+            {keyAlreadySet
+              ? "Une clé est déjà enregistrée. Pour des raisons de sécurité, elle ne s'affiche jamais : laissez vide pour la conserver, ou saisissez une nouvelle valeur pour la remplacer."
+              : "Stockée côté serveur. Jamais renvoyée au navigateur après enregistrement."}
           </p>
         </div>
         {provider !== "mock" && (

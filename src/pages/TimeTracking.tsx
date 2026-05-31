@@ -553,6 +553,71 @@ export default function TimeTracking() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (entries.length === 0) return;
+    setExportingPdf(true);
+    try {
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      const periodLabel =
+        viewRange === "week"
+          ? `Semaine du ${format(startOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")} au ${format(endOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")}`
+          : viewRange === "month"
+          ? format(now, "MMMM yyyy")
+          : viewRange === "custom"
+          ? `${customFrom ? format(customFrom, "dd/MM/yyyy") : "—"} → ${customTo ? format(customTo, "dd/MM/yyyy") : "—"}`
+          : "Tout l'historique";
+
+      const clientFilterName =
+        filterClientId !== "all" && filterClientId !== "none"
+          ? clients.find((c) => c.id === filterClientId)?.company_name ?? null
+          : null;
+
+      const filterBits: string[] = [];
+      if (filterMandateType !== "all") {
+        filterBits.push(
+          `Mandat : ${filterMandateType === "none" ? "Sans mandat" : mandateTypeLabels[filterMandateType as MandateType]}`
+        );
+      }
+      if (filterStatus !== "all") {
+        const statusMap: Record<string, string> = {
+          billable: "Facturable",
+          non_billable: "Non facturable",
+          uninvoiced: "À facturer",
+          invoiced: "Facturé",
+        };
+        filterBits.push(`Statut : ${statusMap[filterStatus] ?? filterStatus}`);
+      }
+      if (searchText.trim()) filterBits.push(`Recherche : "${searchText.trim()}"`);
+
+      await generateTimesheetPdf(
+        entries as any,
+        { ...(companyProfile ?? {}), logoBase64 } as any,
+        {
+          periodLabel,
+          clientFilterName,
+          filtersLabel: filterBits.length ? filterBits.join(" · ") : null,
+        }
+      );
+      toast({ title: "PDF généré" });
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const handleToggleInvoiced = async (id: string, currentValue: boolean) => {
     try {
       await toggleInvoiced.mutateAsync({ id, invoiced: !currentValue });

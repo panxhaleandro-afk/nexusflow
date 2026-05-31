@@ -26,6 +26,7 @@ export function PeppolProviderSettings() {
   const [provider, setProvider] = useState("mock");
   const [senderId, setSenderId] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [keyAlreadySet, setKeyAlreadySet] = useState(false);
   const [testMode, setTestMode] = useState(true);
   const [endpointUrl, setEndpointUrl] = useState("");
   const [testing, setTesting] = useState(false);
@@ -33,22 +34,26 @@ export function PeppolProviderSettings() {
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("company_profiles")
-      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode, peppol_endpoint_url")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(({ data }: any) => {
-        if (data) {
-          setProvider(data.peppol_provider ?? "mock");
-          setSenderId(data.peppol_sender_id ?? "");
-          setApiKey(data.peppol_api_key ?? "");
-          setTestMode(data.peppol_test_mode ?? true);
-          setEndpointUrl(data.peppol_endpoint_url ?? "");
-        }
-        setLoading(false);
-      });
+    (async () => {
+      const [{ data }, { data: hasKey }] = await Promise.all([
+        supabase
+          .from("company_profiles")
+          .select("peppol_provider, peppol_sender_id, peppol_test_mode, peppol_endpoint_url")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase.rpc("peppol_api_key_is_set" as any),
+      ]);
+      if (data) {
+        setProvider((data as any).peppol_provider ?? "mock");
+        setSenderId((data as any).peppol_sender_id ?? "");
+        setTestMode((data as any).peppol_test_mode ?? true);
+        setEndpointUrl((data as any).peppol_endpoint_url ?? "");
+      }
+      setKeyAlreadySet(!!hasKey);
+      setLoading(false);
+    })();
   }, [user]);
+
 
   const save = async () => {
     if (!user) return;

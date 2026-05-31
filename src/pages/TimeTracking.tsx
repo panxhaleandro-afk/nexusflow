@@ -61,10 +61,13 @@ import {
   Receipt,
   Search,
   X,
+  FileDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { useUserPreference } from "@/hooks/useUserPreference";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
+import { generateTimesheetPdf } from "@/lib/generateTimesheetPdf";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 

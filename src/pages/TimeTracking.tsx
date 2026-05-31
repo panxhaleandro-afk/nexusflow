@@ -433,10 +433,12 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
 export default function TimeTracking() {
   const { toast } = useToast();
   const { data: clients = [] } = useClients();
+  const { data: companyProfile } = useCompanyProfile();
   const createEntry = useCreateTimeEntry();
   const deleteEntry = useDeleteTimeEntry();
   const markInvoiced = useMarkAsInvoiced();
   const toggleInvoiced = useToggleInvoiced();
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);

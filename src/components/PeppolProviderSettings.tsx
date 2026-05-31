@@ -26,6 +26,7 @@ export function PeppolProviderSettings() {
   const [provider, setProvider] = useState("mock");
   const [senderId, setSenderId] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [keyAlreadySet, setKeyAlreadySet] = useState(false);
   const [testMode, setTestMode] = useState(true);
   const [endpointUrl, setEndpointUrl] = useState("");
   const [testing, setTesting] = useState(false);
@@ -33,43 +34,57 @@ export function PeppolProviderSettings() {
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("company_profiles")
-      .select("peppol_provider, peppol_sender_id, peppol_api_key, peppol_test_mode, peppol_endpoint_url")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(({ data }: any) => {
-        if (data) {
-          setProvider(data.peppol_provider ?? "mock");
-          setSenderId(data.peppol_sender_id ?? "");
-          setApiKey(data.peppol_api_key ?? "");
-          setTestMode(data.peppol_test_mode ?? true);
-          setEndpointUrl(data.peppol_endpoint_url ?? "");
-        }
-        setLoading(false);
-      });
+    (async () => {
+      const [{ data }, { data: hasKey }] = await Promise.all([
+        supabase
+          .from("company_profiles")
+          .select("peppol_provider, peppol_sender_id, peppol_test_mode, peppol_endpoint_url")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase.rpc("peppol_api_key_is_set" as any),
+      ]);
+      if (data) {
+        setProvider((data as any).peppol_provider ?? "mock");
+        setSenderId((data as any).peppol_sender_id ?? "");
+        setTestMode((data as any).peppol_test_mode ?? true);
+        setEndpointUrl((data as any).peppol_endpoint_url ?? "");
+      }
+      setKeyAlreadySet(!!hasKey);
+      setLoading(false);
+    })();
   }, [user]);
+
 
   const save = async () => {
     if (!user) return;
     setSaving(true);
+    const payload: Record<string, unknown> = {
+      user_id: user.id,
+      peppol_provider: provider,
+      peppol_sender_id: senderId.trim() || null,
+      peppol_test_mode: testMode,
+      peppol_endpoint_url: endpointUrl.trim() || null,
+    };
+    // Only write peppol_api_key when the user typed a new value.
+    // The existing key is never sent back to the browser.
+    if (apiKey.trim().length > 0) {
+      payload.peppol_api_key = apiKey.trim();
+    }
     const { error } = await supabase
       .from("company_profiles")
-      .upsert(
-        {
-          user_id: user.id,
-          peppol_provider: provider,
-          peppol_sender_id: senderId.trim() || null,
-          peppol_api_key: apiKey.trim() || null,
-          peppol_test_mode: testMode,
-          peppol_endpoint_url: endpointUrl.trim() || null,
-        },
-        { onConflict: "user_id" },
-      );
+      .upsert(payload as any, { onConflict: "user_id" });
     setSaving(false);
-    if (error) toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });
-    else toast({ title: "Paramètres e-Invoicing enregistrés" });
+    if (error) {
+      toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Paramètres e-Invoicing enregistrés" });
+      if (apiKey.trim().length > 0) {
+        setKeyAlreadySet(true);
+        setApiKey("");
+      }
+    }
   };
+
 
   const sendFalcoTest = async () => {
     setTesting(true);
@@ -132,7 +147,13 @@ export function PeppolProviderSettings() {
               id="api-key"
               type={showKey ? "text" : "password"}
               autoComplete="off"
-              placeholder={provider === "mock" ? "Non requis pour le mode mock" : "sk_live_…"}
+              placeholder={
+                provider === "mock"
+                  ? "Non requis pour le mode mock"
+                  : keyAlreadySet
+                  ? "•••••••• (clé enregistrée — saisir pour remplacer)"
+                  : "sk_live_…"
+              }
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               className="font-mono pr-10"
@@ -148,7 +169,9 @@ export function PeppolProviderSettings() {
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Stockée chiffrée dans votre profil. Visible uniquement par vous.
+            {keyAlreadySet
+              ? "Une clé est déjà enregistrée. Pour des raisons de sécurité, elle ne s'affiche jamais : laissez vide pour la conserver, ou saisissez une nouvelle valeur pour la remplacer."
+              : "Stockée côté serveur. Jamais renvoyée au navigateur après enregistrement."}
           </p>
         </div>
         {provider !== "mock" && (

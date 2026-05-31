@@ -6,6 +6,28 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+// SSRF guard — allowlist of approved PEPPOL access-point hostnames.
+const PEPPOL_ALLOWED_HOSTS = new Set([
+  "api.falco.be",
+  "api.storecove.com",
+  "api.ibanity.com",
+  "api.sandbox.ibanity.com",
+]);
+
+function resolvePeppolBaseUrl(rawUrl: string | null | undefined, fallback: string): string {
+  const candidate = (rawUrl && rawUrl.trim().length > 0 ? rawUrl : fallback).trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return fallback.replace(/\/+$/, "");
+  }
+  if (parsed.protocol !== "https:" || !PEPPOL_ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return fallback.replace(/\/+$/, "");
+  }
+  return (parsed.origin + parsed.pathname).replace(/\/+$/, "");
+}
+
 function esc(s: string | null | undefined): string {
   if (!s) return "";
   return s
@@ -101,7 +123,7 @@ async function callFalco(
   client: any,
   senderId: string,
 ): Promise<SendResult> {
-  const baseUrl = (profile.peppol_endpoint_url || "https://api.falco.be").replace(/\/+$/, "");
+  const baseUrl = resolvePeppolBaseUrl(profile.peppol_endpoint_url, "https://api.falco.be");
   const apiKey = profile.peppol_api_key as string;
   const url = `${baseUrl}/v1/peppol/outbound`;
 

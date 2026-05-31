@@ -58,23 +58,33 @@ export function PeppolProviderSettings() {
   const save = async () => {
     if (!user) return;
     setSaving(true);
+    const payload: Record<string, unknown> = {
+      user_id: user.id,
+      peppol_provider: provider,
+      peppol_sender_id: senderId.trim() || null,
+      peppol_test_mode: testMode,
+      peppol_endpoint_url: endpointUrl.trim() || null,
+    };
+    // Only write peppol_api_key when the user typed a new value.
+    // The existing key is never sent back to the browser.
+    if (apiKey.trim().length > 0) {
+      payload.peppol_api_key = apiKey.trim();
+    }
     const { error } = await supabase
       .from("company_profiles")
-      .upsert(
-        {
-          user_id: user.id,
-          peppol_provider: provider,
-          peppol_sender_id: senderId.trim() || null,
-          peppol_api_key: apiKey.trim() || null,
-          peppol_test_mode: testMode,
-          peppol_endpoint_url: endpointUrl.trim() || null,
-        },
-        { onConflict: "user_id" },
-      );
+      .upsert(payload as any, { onConflict: "user_id" });
     setSaving(false);
-    if (error) toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });
-    else toast({ title: "Paramètres e-Invoicing enregistrés" });
+    if (error) {
+      toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Paramètres e-Invoicing enregistrés" });
+      if (apiKey.trim().length > 0) {
+        setKeyAlreadySet(true);
+        setApiKey("");
+      }
+    }
   };
+
 
   const sendFalcoTest = async () => {
     setTesting(true);

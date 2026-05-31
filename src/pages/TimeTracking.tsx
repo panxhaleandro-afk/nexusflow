@@ -644,6 +644,15 @@ export default function TimeTracking() {
           <p className="text-sm text-muted-foreground">Track time spent on client work</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportPdf}
+            disabled={entries.length === 0 || exportingPdf}
+            className="gap-2"
+            title={entries.length === 0 ? "Aucune prestation à exporter" : "Exporter en PDF"}
+          >
+            <FileDown className="h-4 w-4" /> {exportingPdf ? "Export…" : "Exporter PDF"}
+          </Button>
           {!timerActive && (
             <Button variant="outline" onClick={() => setTimerActive(true)} className="gap-2">
               <Play className="h-4 w-4" /> Start timer

@@ -1979,6 +1979,7 @@ export type Database = {
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
       next_po_number: { Args: { _user_id: string }; Returns: string }
+      peppol_api_key_is_set: { Args: never; Returns: boolean }
       purge_test_data: {
         Args: never
         Returns: {

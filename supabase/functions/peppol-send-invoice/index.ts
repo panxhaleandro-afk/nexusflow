@@ -101,7 +101,7 @@ async function callFalco(
   client: any,
   senderId: string,
 ): Promise<SendResult> {
-  const baseUrl = (profile.peppol_endpoint_url || "https://api.falco.be").replace(/\/+$/, "");
+  const baseUrl = resolvePeppolBaseUrl(profile.peppol_endpoint_url, "https://api.falco.be");
   const apiKey = profile.peppol_api_key as string;
   const url = `${baseUrl}/v1/peppol/outbound`;
 

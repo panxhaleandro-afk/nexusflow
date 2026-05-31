@@ -1,28 +1,37 @@
+
 ## Objectif
-Permettre d'attacher des documents (liasse fiscale, PV d'AGO, etc.) à chaque tâche dans la liste des tâches d'une échéance.
 
-## Changements
+Permettre de télécharger un PDF récapitulatif des prestations affichées dans l'onglet **Time Tracking**, à joindre éventuellement à une facture.
 
-### 1. Base de données
-Ajouter une colonne `task_id uuid` (nullable) à la table `documents`, avec index, pour lier un document à une tâche précise. On garde `client_id` et `deadline_id` pour la rétro-compatibilité et la navigation existante.
+## Comportement
 
-### 2. Hook `useDocuments`
-Ajouter une variante `useTaskDocuments(taskId)` qui liste les documents liés à une tâche, et adapter `useCreateDocument` pour accepter `task_id`.
+- Nouveau bouton **"Exporter PDF"** dans l'en-tête de la page Time Tracking, à côté de "Log Time".
+- Le PDF reflète exactement la liste actuellement affichée — il respecte les filtres actifs (période week/month/all/custom, client, type de mandat, statut, recherche texte).
+- Si un seul client est sélectionné dans le filtre, le PDF est intitulé au nom de ce client. Sinon, un PDF global groupé par client.
+- Désactivé (avec tooltip) si la liste filtrée est vide.
 
-### 3. Composant `TaskList.tsx`
-Pour chaque tâche :
-- Ajouter un bouton "trombone" (icône Paperclip) à côté de la corbeille
-- Au clic : ouvrir un petit popover/dialog permettant
-  - d'uploader un fichier dans le bucket `client-documents` (chemin: `{client_id}/tasks/{task_id}/{filename}`)
-  - de saisir un type (liasse fiscale, PV AGO, autre…) et des notes optionnelles
-  - de lister les documents déjà attachés à la tâche avec téléchargement et suppression
-- Badge avec le compteur de documents si > 0
+## Contenu du PDF
 
-### 4. Aucune modif sur DocumentsTab existant
-Les documents attachés à une tâche apparaîtront aussi dans l'onglet Documents du client (puisque `client_id` est rempli), ce qui garde une vue centralisée.
+- En-tête avec logo + infos société (réutilisation des données `useCompanyProfile`, comme la facture).
+- Titre : « Relevé de prestations » + période couverte.
+- Pour chaque client (groupé) :
+  - Nom du client
+  - Tableau : Date · Description · Mandat · Durée · Taux horaire · Montant · Statut (facturé/non)
+  - Sous-total heures + montant facturable
+- Total général en bas (heures + €).
+- Pied de page identique aux autres documents (mentions société).
 
 ## Détails techniques
-- Migration SQL : `ALTER TABLE documents ADD COLUMN task_id uuid; CREATE INDEX idx_documents_task_id ON documents(task_id);`
-- RLS inchangée (déjà basée sur `created_by`)
-- Upload via `supabase.storage.from("client-documents").upload(...)` comme dans `DocumentsTab`
-- Réutiliser un mini-composant `TaskDocumentsPopover` dans `src/components/` pour garder `TaskList` lisible
+
+- Nouveau fichier `src/lib/generateTimesheetPdf.ts` basé sur le même style que `src/lib/generateInvoicePdf.ts` (jsPDF + autoTable, mêmes helpers de couleurs, même header/footer accent).
+- Signature : `generateTimesheetPdf(entries, seller, { periodLabel, clientFilterName })`.
+- Bouton ajouté dans `src/pages/TimeTracking.tsx` ; handler async qui :
+  1. Récupère `companyProfile` (déjà disponible via hook),
+  2. Construit le `periodLabel` depuis `viewRange`/`customFrom`/`customTo`,
+  3. Appelle `generateTimesheetPdf(entries, profile, …)` qui déclenche le téléchargement.
+- Aucune migration DB, aucun changement backend.
+
+## Fichiers
+
+- **Nouveau** : `src/lib/generateTimesheetPdf.ts`
+- **Modifié** : `src/pages/TimeTracking.tsx` (bouton + handler)

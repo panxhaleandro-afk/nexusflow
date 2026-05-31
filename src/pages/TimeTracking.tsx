@@ -61,10 +61,13 @@ import {
   Receipt,
   Search,
   X,
+  FileDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { useUserPreference } from "@/hooks/useUserPreference";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
+import { generateTimesheetPdf } from "@/lib/generateTimesheetPdf";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 
@@ -430,10 +433,12 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
 export default function TimeTracking() {
   const { toast } = useToast();
   const { data: clients = [] } = useClients();
+  const { data: companyProfile } = useCompanyProfile();
   const createEntry = useCreateTimeEntry();
   const deleteEntry = useDeleteTimeEntry();
   const markInvoiced = useMarkAsInvoiced();
   const toggleInvoiced = useToggleInvoiced();
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const [timerActive, setTimerActive] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -548,6 +553,71 @@ export default function TimeTracking() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (entries.length === 0) return;
+    setExportingPdf(true);
+    try {
+      let logoBase64: string | null = null;
+      if (companyProfile?.logo_url) {
+        try {
+          const resp = await fetch(companyProfile.logo_url);
+          const blob = await resp.blob();
+          logoBase64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch { /* skip */ }
+      }
+
+      const periodLabel =
+        viewRange === "week"
+          ? `Semaine du ${format(startOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")} au ${format(endOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")}`
+          : viewRange === "month"
+          ? format(now, "MMMM yyyy")
+          : viewRange === "custom"
+          ? `${customFrom ? format(customFrom, "dd/MM/yyyy") : "—"} → ${customTo ? format(customTo, "dd/MM/yyyy") : "—"}`
+          : "Tout l'historique";
+
+      const clientFilterName =
+        filterClientId !== "all" && filterClientId !== "none"
+          ? clients.find((c) => c.id === filterClientId)?.company_name ?? null
+          : null;
+
+      const filterBits: string[] = [];
+      if (filterMandateType !== "all") {
+        filterBits.push(
+          `Mandat : ${filterMandateType === "none" ? "Sans mandat" : mandateTypeLabels[filterMandateType as MandateType]}`
+        );
+      }
+      if (filterStatus !== "all") {
+        const statusMap: Record<string, string> = {
+          billable: "Facturable",
+          non_billable: "Non facturable",
+          uninvoiced: "À facturer",
+          invoiced: "Facturé",
+        };
+        filterBits.push(`Statut : ${statusMap[filterStatus] ?? filterStatus}`);
+      }
+      if (searchText.trim()) filterBits.push(`Recherche : "${searchText.trim()}"`);
+
+      await generateTimesheetPdf(
+        entries as any,
+        { ...(companyProfile ?? {}), logoBase64 } as any,
+        {
+          periodLabel,
+          clientFilterName,
+          filtersLabel: filterBits.length ? filterBits.join(" · ") : null,
+        }
+      );
+      toast({ title: "PDF généré" });
+    } catch (err: any) {
+      toast({ title: "Erreur export PDF", description: err.message, variant: "destructive" });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const handleToggleInvoiced = async (id: string, currentValue: boolean) => {
     try {
       await toggleInvoiced.mutateAsync({ id, invoiced: !currentValue });
@@ -574,6 +644,15 @@ export default function TimeTracking() {
           <p className="text-sm text-muted-foreground">Track time spent on client work</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={handleExportPdf}
+            disabled={entries.length === 0 || exportingPdf}
+            className="gap-2"
+            title={entries.length === 0 ? "Aucune prestation à exporter" : "Exporter en PDF"}
+          >
+            <FileDown className="h-4 w-4" /> {exportingPdf ? "Export…" : "Exporter PDF"}
+          </Button>
           {!timerActive && (
             <Button variant="outline" onClick={() => setTimerActive(true)} className="gap-2">
               <Play className="h-4 w-4" /> Start timer

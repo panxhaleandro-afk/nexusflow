@@ -153,21 +153,21 @@ export default function Onboarding() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="co_address">Adresse</Label>
-                <Input id="co_address" placeholder="Rue de la Loi 1" value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
+                <Input id="co_address" placeholder={isAL ? "Rruga e Durrësit 1" : "Rue de la Loi 1"} value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="co_postal">Code postal</Label>
-                  <Input id="co_postal" placeholder="1000" value={company.postal_code} onChange={(e) => setCompany({ ...company, postal_code: e.target.value })} />
+                  <Input id="co_postal" placeholder={isAL ? "1001" : "1000"} value={company.postal_code} onChange={(e) => setCompany({ ...company, postal_code: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="co_city">Ville</Label>
-                  <Input id="co_city" placeholder="Bruxelles" value={company.city} onChange={(e) => setCompany({ ...company, city: e.target.value })} />
+                  <Input id="co_city" placeholder={isAL ? "Tiranë" : "Bruxelles"} value={company.city} onChange={(e) => setCompany({ ...company, city: e.target.value })} />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="co_iban">IBAN</Label>
-                <Input id="co_iban" placeholder="BE00 0000 0000 0000" value={company.iban} onChange={(e) => setCompany({ ...company, iban: e.target.value })} />
+                <Input id="co_iban" placeholder={isAL ? "AL00 0000 0000 0000 0000 0000 0000" : "BE00 0000 0000 0000"} value={company.iban} onChange={(e) => setCompany({ ...company, iban: e.target.value })} />
               </div>
             </CardContent>
             <CardFooter className="flex justify-between">

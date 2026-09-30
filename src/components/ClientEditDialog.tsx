@@ -78,6 +78,11 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
 
   const update = (field: string, value: string) => setForm((prev) => {
     const next = { ...prev, [field]: value };
+    if (/^alban/i.test(next.country)) {
+      if (field === "company_number" && value) next.vat_number = value.toUpperCase().replace(/\s/g, "");
+      if (field === "vat_number" && value && !next.company_number) next.company_number = value.toUpperCase().replace(/\s/g, "");
+      return next;
+    }
     if (field === "company_number" && value) {
       next.vat_number = deriveVat(value);
     }
@@ -197,6 +202,10 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
                       <SelectItem value="Société simple">Société simple</SelectItem>
                       <SelectItem value="GIE">GIE</SelectItem>
                       <SelectItem value="SE">SE (Société Européenne)</SelectItem>
+                      <SelectItem value="SH.P.K.">SH.P.K. (Albanie – SARL)</SelectItem>
+                      <SelectItem value="SH.A.">SH.A. (Albanie – SA)</SelectItem>
+                      <SelectItem value="Person Fizik">Person Fizik (Albanie – indépendant)</SelectItem>
+                      <SelectItem value="OJF">OJF (Albanie – ASBL)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

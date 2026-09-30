@@ -773,8 +773,8 @@ export default function Invoices() {
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => setPreviewInvoiceId(inv.id)} title="Aperçu">
                             <Eye className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportPdf(inv.id)} title="Télécharger PDF">
-                            <Download className="h-4 w-4" />
+                          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => handleExportPdf(inv.id)} title={`Télécharger la facture ${inv.invoice_number} en PDF`} aria-label={`Télécharger la facture ${inv.invoice_number} en PDF`}>
+                            <Download className="h-4 w-4" /> PDF
                           </Button>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
                             <FileCode className="h-4 w-4" />

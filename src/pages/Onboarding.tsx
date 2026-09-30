@@ -30,7 +30,9 @@ export default function Onboarding() {
     city: "",
     email: "",
     iban: "",
+    country: "Belgium",
   });
+  const isAL = company.country === "Albania";
 
   // Client form
   const [client, setClient] = useState({
@@ -126,13 +128,23 @@ export default function Onboarding() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
+                <Label>Pays du cabinet</Label>
+                <Select value={company.country} onValueChange={(v) => setCompany({ ...company, country: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Belgium">Belgique</SelectItem>
+                    <SelectItem value="Albania">Albanie</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="co_name">Nom du cabinet *</Label>
-                <Input id="co_name" placeholder="Mon Cabinet SPRL" value={company.company_name} onChange={(e) => setCompany({ ...company, company_name: e.target.value })} />
+                <Input id="co_name" placeholder={isAL ? "Zyra Kontabiliteti SH.P.K." : "Mon Cabinet SPRL"} value={company.company_name} onChange={(e) => setCompany({ ...company, company_name: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="co_vat">Numéro de TVA</Label>
-                  <Input id="co_vat" placeholder="BE0123456789" value={company.vat_number} onChange={(e) => setCompany({ ...company, vat_number: e.target.value })} />
+                  <Label htmlFor="co_vat">{isAL ? "NIPT (TVA)" : "Numéro de TVA"}</Label>
+                  <Input id="co_vat" placeholder={isAL ? "K12345678L" : "BE0123456789"} value={company.vat_number} onChange={(e) => setCompany({ ...company, vat_number: e.target.value.toUpperCase() })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="co_email">Email</Label>

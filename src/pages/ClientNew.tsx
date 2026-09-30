@@ -152,7 +152,7 @@ export default function ClientNew() {
         <ArrowLeft className="h-4 w-4" /> Back to clients
       </Button>
 
-      <BceLookupButton
+      {!isAlbania && <BceLookupButton
         onExtracted={(data) => setForm((prev) => {
           const next = { ...prev, ...data };
           if (data.legal_form) {
@@ -268,8 +268,8 @@ export default function ClientNew() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>{isBusiness ? "VAT number" : "National register / VAT"}</Label>
-                <Input placeholder="BE0123.456.789" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} />
+                <Label>{isAlbania ? "NIPT (TVA albanaise)" : isBusiness ? "VAT number" : "National register / VAT"}</Label>
+                <Input placeholder={isAlbania ? "K12345678L" : "BE0123.456.789"} value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Link to {isBusiness ? "physical person" : "business"}</Label>

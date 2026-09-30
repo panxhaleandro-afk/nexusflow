@@ -1327,6 +1327,39 @@ export type Database = {
           },
         ]
       }
+      monthly_invoice_runs: {
+        Row: {
+          created_at: string
+          details: Json
+          error: string | null
+          id: string
+          invoices_created: number
+          period: string
+          trigger: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          error?: string | null
+          id?: string
+          invoices_created?: number
+          period: string
+          trigger?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          error?: string | null
+          id?: string
+          invoices_created?: number
+          period?: string
+          trigger?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       obligation_types: {
         Row: {
           applies_to: string

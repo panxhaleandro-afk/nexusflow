@@ -55,6 +55,8 @@ export default function ExpensesTab() {
     vat_amount: "",
     expense_date: format(new Date(), "yyyy-MM-dd"),
     client_id: "",
+    rebillable: false,
+    markup_percent: "",
   });
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -90,13 +92,15 @@ export default function ExpensesTab() {
         vat_amount: form.vat_amount ? Number(form.vat_amount) : undefined,
         expense_date: form.expense_date,
         client_id: form.client_id || undefined,
+        rebillable: !!form.client_id && form.rebillable,
+        markup_percent: form.markup_percent ? Number(form.markup_percent) : 0,
         document_path,
         document_name,
       });
 
       toast({ title: "Dépense ajoutée" });
       setDialogOpen(false);
-      setForm({ category: "divers", description: "", amount: "", vat_amount: "", expense_date: format(new Date(), "yyyy-MM-dd"), client_id: "" });
+      setForm({ category: "divers", description: "", amount: "", vat_amount: "", expense_date: format(new Date(), "yyyy-MM-dd"), client_id: "", rebillable: false, markup_percent: "" });
       setFile(null);
     } catch (err: any) {
       toast({ title: "Erreur", description: err.message, variant: "destructive" });
@@ -176,6 +180,7 @@ export default function ExpensesTab() {
                   <TableCell>{format(new Date(exp.expense_date), "dd/MM/yyyy")}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs">{categoryLabel(exp.category)}</Badge>
+                    {(exp as any).rebillable && <Badge variant="secondary" className="text-xs ml-1">{(exp as any).invoiced ? "Refacturé" : "À refacturer"}</Badge>}
                   </TableCell>
                   <TableCell className="max-w-[200px] truncate">{exp.description || "—"}</TableCell>
                   <TableCell className="text-right font-medium">{formatCurrency(Number(exp.amount))}</TableCell>
@@ -266,6 +271,21 @@ export default function ExpensesTab() {
                 </SelectContent>
               </Select>
             </div>
+
+            {form.client_id && (
+              <div className="grid grid-cols-2 gap-3 items-end">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.rebillable} onChange={(e) => setForm({ ...form, rebillable: e.target.checked })} />
+                  À refacturer au client
+                </label>
+                {form.rebillable && (
+                  <div className="space-y-1">
+                    <Label>Majoration (%)</Label>
+                    <Input type="number" min="0" value={form.markup_percent} onChange={(e) => setForm({ ...form, markup_percent: e.target.value })} placeholder="0" />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Document justificatif</Label>

@@ -13,6 +13,10 @@ export interface Expense {
   expense_date: string;
   document_path: string | null;
   document_name: string | null;
+  rebillable: boolean;
+  markup_percent: number;
+  invoiced: boolean;
+  invoice_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -46,6 +50,8 @@ export function useCreateExpense() {
       client_id?: string;
       document_path?: string;
       document_name?: string;
+      rebillable?: boolean;
+      markup_percent?: number;
     }) => {
       const { data, error } = await supabase
         .from("expenses")

@@ -57,10 +57,11 @@ export function useCreateInvoice() {
       vat_amount: number;
       total: number;
       notes?: string;
-      lines: { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
+      lines: { time_entry_id?: string; expense_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
       time_entry_ids?: string[];
+      expense_ids?: string[];
     }) => {
-      const { lines, time_entry_ids, ...invoiceData } = invoice;
+      const { lines, time_entry_ids, expense_ids, ...invoiceData } = invoice;
 
       const attemptInsert = async (invoiceNumber: string) => {
         const { data: inv, error } = await supabase
@@ -101,10 +102,18 @@ export function useCreateInvoice() {
           .in("id", timeEntryIds);
       }
 
+      if (expense_ids && expense_ids.length > 0) {
+        await supabase
+          .from("expenses")
+          .update({ invoiced: true, invoice_id: (inv as any).id } as any)
+          .in("id", expense_ids);
+      }
+
       return inv;
     },
     onSuccess: (inv) => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["expenses"] });
       qc.invalidateQueries({ queryKey: ["time_entries"] });
       if (user) {
         supabase.from("audit_log").insert({

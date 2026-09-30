@@ -23,6 +23,8 @@ export interface CompanyProfile {
   legal_mentions: string | null;
   footer_text: string | null;
   ago_deadline_days_before: number | null;
+  default_vat_rate: number | null;
+  vat_registration_date: string | null;
 }
 
 export function useCompanyProfile() {

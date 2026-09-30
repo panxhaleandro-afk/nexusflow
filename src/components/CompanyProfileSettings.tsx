@@ -42,6 +42,8 @@ export function CompanyProfileSettings() {
     legal_mentions: DEFAULT_LEGAL_MENTIONS,
     footer_text: DEFAULT_FOOTER,
     ago_deadline_days_before: 15,
+    default_vat_rate: "",
+    vat_registration_date: "",
   });
 
   useEffect(() => {
@@ -65,6 +67,8 @@ export function CompanyProfileSettings() {
         legal_mentions: profile.legal_mentions || DEFAULT_LEGAL_MENTIONS,
         footer_text: profile.footer_text || DEFAULT_FOOTER,
         ago_deadline_days_before: profile.ago_deadline_days_before ?? 15,
+        default_vat_rate: profile.default_vat_rate != null ? String(profile.default_vat_rate) : "",
+        vat_registration_date: profile.vat_registration_date || "",
       });
     }
   }, [profile]);
@@ -93,9 +97,15 @@ export function CompanyProfileSettings() {
 
   const handleRemoveLogo = () => setForm((f) => ({ ...f, logo_url: "" }));
 
+  const isAL = /alban/i.test(form.country || "");
+
   const handleSave = async () => {
     try {
-      await upsert.mutateAsync(form);
+      await upsert.mutateAsync({
+        ...form,
+        default_vat_rate: form.default_vat_rate === "" ? null : Number(form.default_vat_rate),
+        vat_registration_date: form.vat_registration_date || null,
+      } as any);
       toast({ title: "Company profile saved" });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -158,8 +168,23 @@ export function CompanyProfileSettings() {
               <Input id="cp_name" value={form.company_name} onChange={(e) => update("company_name", e.target.value)} placeholder="My Company BVBA" maxLength={200} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cp_vat">VAT Number</Label>
-              <Input id="cp_vat" value={form.vat_number} onChange={(e) => update("vat_number", e.target.value)} placeholder="BE0123.456.789" maxLength={20} />
+              <Label htmlFor="cp_country">Pays du cabinet</Label>
+              <select id="cp_country" value={isAL ? "Albania" : "Belgium"} onChange={(e) => update("country", e.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="Belgium">Belgique</option>
+                <option value="Albania">Albanie</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_vat">{isAL ? "NIPT (TVA)" : "VAT Number"}</Label>
+              <Input id="cp_vat" value={form.vat_number} onChange={(e) => update("vat_number", isAL ? e.target.value.toUpperCase() : e.target.value)} placeholder={isAL ? "K12345678L" : "BE0123.456.789"} maxLength={20} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_vat_rate">Taux de TVA par défaut (%)</Label>
+              <Input id="cp_vat_rate" type="number" min={0} max={100} step="0.01" value={form.default_vat_rate} onChange={(e) => update("default_vat_rate", e.target.value)} placeholder={isAL ? "20" : "21"} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_vat_date">Date d'assujettissement TVA</Label>
+              <Input id="cp_vat_date" type="date" value={form.vat_registration_date} onChange={(e) => update("vat_registration_date", e.target.value)} />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="cp_address">Address</Label>

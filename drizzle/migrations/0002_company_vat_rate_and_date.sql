@@ -1,0 +1,1 @@
+ALTER TABLE public.company_profiles ADD COLUMN IF NOT EXISTS default_vat_rate numeric, ADD COLUMN IF NOT EXISTS vat_registration_date date;

@@ -544,6 +544,7 @@ export type Database = {
           company_name: string | null
           country: string | null
           created_at: string
+          default_vat_rate: number | null
           email: string | null
           footer_text: string | null
           iban: string | null
@@ -563,6 +564,7 @@ export type Database = {
           updated_at: string
           user_id: string
           vat_number: string | null
+          vat_registration_date: string | null
         }
         Insert: {
           accent_color?: string | null
@@ -573,6 +575,7 @@ export type Database = {
           company_name?: string | null
           country?: string | null
           created_at?: string
+          default_vat_rate?: number | null
           email?: string | null
           footer_text?: string | null
           iban?: string | null
@@ -592,6 +595,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           vat_number?: string | null
+          vat_registration_date?: string | null
         }
         Update: {
           accent_color?: string | null
@@ -602,6 +606,7 @@ export type Database = {
           company_name?: string | null
           country?: string | null
           created_at?: string
+          default_vat_rate?: number | null
           email?: string | null
           footer_text?: string | null
           iban?: string | null
@@ -621,6 +626,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           vat_number?: string | null
+          vat_registration_date?: string | null
         }
         Relationships: []
       }

@@ -116,6 +116,10 @@ export default function ClientNew() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAlbania && form.vat_number && !NIPT_RE.test(form.vat_number.trim().toUpperCase())) {
+      toast({ title: "NIPT invalide", description: "Format attendu : 1 lettre, 8 chiffres, 1 lettre (ex. K12345678L).", variant: "destructive" });
+      return;
+    }
     try {
       const { linked_client_id, date_of_birth, nace_codes, payment_delay_days, ago_month, legal_form, start_date, ...rest } = form;
       const client = await createClient.mutateAsync({
@@ -179,6 +183,17 @@ export default function ClientNew() {
             <CardDescription>Basic identification and type</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Pays</Label>
+              <Select value={form.country === "Albania" ? "Albania" : form.country === "Belgium" ? "Belgium" : "other"} onValueChange={(v) => setForm((p) => ({ ...p, country: v === "other" ? "" : v, vat_frequency: v === "Albania" ? "monthly" : p.vat_frequency }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Belgium">Belgique</SelectItem>
+                  <SelectItem value="Albania">Albanie</SelectItem>
+                  <SelectItem value="other">Autre</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label>Client type</Label>
@@ -209,8 +224,8 @@ export default function ClientNew() {
               </div>
               {isBusiness ? (
                 <div className="space-y-2">
-                  <Label>Company number (KBO/BCE)</Label>
-                  <Input placeholder="0123.456.789" value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
+                  <Label>{isAlbania ? "NIPT (QKB)" : "Company number (KBO/BCE)"}</Label>
+                  <Input placeholder={isAlbania ? "K12345678L" : "0123.456.789"} value={form.company_number} onChange={(e) => update("company_number", e.target.value)} />
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -241,6 +256,10 @@ export default function ClientNew() {
                       <SelectItem value="Société simple">Société simple</SelectItem>
                       <SelectItem value="GIE">GIE</SelectItem>
                       <SelectItem value="SE">SE (Société Européenne)</SelectItem>
+                      <SelectItem value="SH.P.K.">SH.P.K. (Albanie – SARL)</SelectItem>
+                      <SelectItem value="SH.A.">SH.A. (Albanie – SA)</SelectItem>
+                      <SelectItem value="Person Fizik">Person Fizik (Albanie – indépendant)</SelectItem>
+                      <SelectItem value="OJF">OJF (Albanie – ASBL)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

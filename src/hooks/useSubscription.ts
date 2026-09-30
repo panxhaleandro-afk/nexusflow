@@ -15,7 +15,7 @@ export interface Subscription {
   updated_at: string;
 }
 
-const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com"];
+const FULL_ACCESS_EMAILS = ["lpanxha@gmail.com", "panxhaarmida@gmail.com"];
 
 export function useSubscription() {
   const { user } = useAuth();

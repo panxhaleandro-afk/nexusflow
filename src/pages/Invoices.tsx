@@ -367,8 +367,30 @@ export default function Invoices() {
   }, [entries]);
 
   const selectedEntries = selectedClientId ? uninvoicedByClient[selectedClientId]?.entries || [] : [];
-  const subtotal = selectedEntries.reduce((s: number, e: any) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
-  const vatAmount = subtotal * 0.21;
+  const rebillableExpenses = selectedClientId
+    ? (expenses as any[]).filter((x) => x.client_id === selectedClientId && x.rebillable && !x.invoiced)
+    : [];
+  const [excludedExpenseIds, setExcludedExpenseIds] = useState<Set<string>>(new Set());
+  const selectedExpenses = rebillableExpenses.filter((x) => !excludedExpenseIds.has(x.id));
+  const expenseLine = (x: any) => {
+    const base = Number(x.amount) * (1 + Number(x.markup_percent || 0) / 100);
+    const rate = Number(x.amount) > 0 && x.vat_amount != null
+      ? Math.round((Number(x.vat_amount) / Number(x.amount)) * 100)
+      : 21;
+    return {
+      expense_id: x.id,
+      description: `Frais refacturés — ${x.description || x.category} (${format(new Date(x.expense_date), "dd/MM/yyyy")})`,
+      quantity: 1,
+      unit_price: parseFloat(base.toFixed(2)),
+      vat_rate: rate,
+      line_total: parseFloat(base.toFixed(2)),
+    };
+  };
+  const expenseLines = selectedExpenses.map(expenseLine);
+  const timeSubtotal = selectedEntries.reduce((s: number, e: any) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
+  const expSubtotal = expenseLines.reduce((s, l) => s + l.line_total, 0);
+  const subtotal = timeSubtotal + expSubtotal;
+  const vatAmount = parseFloat((timeSubtotal * 0.21 + expenseLines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0)).toFixed(2));
   const total = subtotal + vatAmount;
 
   const mandateLabels: Record<string, string> = {
@@ -382,7 +404,7 @@ export default function Invoices() {
     other: "Autres prestations",
   };
 
-  type MergedLine = { time_entry_id?: string; description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number };
+  type MergedLine = { time_entry_id?: string; expense_id?: string; description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number };
 
   const buildMergedLines = (entries: any[]): MergedLine[] => {
     const groups = new Map<string, any[]>();
@@ -435,6 +457,15 @@ export default function Invoices() {
             vat_rate: 21,
             line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
           }));
+      if (groupByCategory && expenseLines.length > 1) {
+        const byRate = new Map<number, number>();
+        for (const l of expenseLines) byRate.set(l.vat_rate, (byRate.get(l.vat_rate) || 0) + l.line_total);
+        for (const [rate, amt] of byRate) {
+          lines.push({ description: "Frais refacturés", quantity: 1, unit_price: parseFloat(amt.toFixed(2)), vat_rate: rate, line_total: parseFloat(amt.toFixed(2)) });
+        }
+      } else {
+        lines.push(...expenseLines);
+      }
 
       // Calculate due_date from client's payment_delay_days
       const selectedClient = (clients as any[]).find((c: any) => c.id === selectedClientId);
@@ -453,6 +484,7 @@ export default function Invoices() {
         total,
         lines,
         time_entry_ids: selectedEntries.map((e: any) => e.id),
+        expense_ids: selectedExpenses.map((x: any) => x.id),
       });
       toast({ title: "Facture créée" });
       setDialogOpen(false);
@@ -978,9 +1010,35 @@ export default function Invoices() {
                         </div>
                       ))}
                 </div>
+                {rebillableExpenses.length > 0 && (
+                  <div className="border rounded-md p-2 space-y-1">
+                    <p className="text-sm font-medium">Frais à refacturer</p>
+                    {rebillableExpenses.map((x: any) => {
+                      const l = expenseLine(x);
+                      return (
+                        <label key={x.id} className="flex items-center justify-between gap-2 text-sm cursor-pointer">
+                          <span className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={!excludedExpenseIds.has(x.id)}
+                              onChange={(ev) => {
+                                const n = new Set(excludedExpenseIds);
+                                ev.target.checked ? n.delete(x.id) : n.add(x.id);
+                                setExcludedExpenseIds(n);
+                              }}
+                            />
+                            <span className="truncate">{x.description || x.category}</span>
+                            <span className="text-xs text-muted-foreground">{format(new Date(x.expense_date), "dd/MM")}</span>
+                          </span>
+                          <span className="font-mono text-xs shrink-0">{formatCurrency(l.line_total)} · TVA {l.vat_rate}%</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatCurrency(subtotal)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">TVA (21%)</span><span>{formatCurrency(vatAmount)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">TVA</span><span>{formatCurrency(vatAmount)}</span></div>
                   <div className="flex justify-between font-bold border-t pt-1"><span>Total</span><span>{formatCurrency(total)}</span></div>
                 </div>
                 <div className="flex gap-2 pt-2">

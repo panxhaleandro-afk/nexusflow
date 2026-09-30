@@ -990,7 +990,11 @@ export type Database = {
           document_path: string | null
           expense_date: string
           id: string
+          invoice_id: string | null
+          invoiced: boolean
           is_test_data: boolean
+          markup_percent: number
+          rebillable: boolean
           updated_at: string
           vat_amount: number | null
         }
@@ -1005,7 +1009,11 @@ export type Database = {
           document_path?: string | null
           expense_date?: string
           id?: string
+          invoice_id?: string | null
+          invoiced?: boolean
           is_test_data?: boolean
+          markup_percent?: number
+          rebillable?: boolean
           updated_at?: string
           vat_amount?: number | null
         }
@@ -1020,7 +1028,11 @@ export type Database = {
           document_path?: string | null
           expense_date?: string
           id?: string
+          invoice_id?: string | null
+          invoiced?: boolean
           is_test_data?: boolean
+          markup_percent?: number
+          rebillable?: boolean
           updated_at?: string
           vat_amount?: number | null
         }
@@ -1030,6 +1042,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -1085,6 +1104,7 @@ export type Database = {
         Row: {
           created_at: string
           description: string
+          expense_id: string | null
           id: string
           invoice_id: string
           is_test_data: boolean
@@ -1097,6 +1117,7 @@ export type Database = {
         Insert: {
           created_at?: string
           description: string
+          expense_id?: string | null
           id?: string
           invoice_id: string
           is_test_data?: boolean
@@ -1109,6 +1130,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string
+          expense_id?: string | null
           id?: string
           invoice_id?: string
           is_test_data?: boolean
@@ -1119,6 +1141,13 @@ export type Database = {
           vat_rate?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "invoice_lines_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "invoice_lines_invoice_id_fkey"
             columns: ["invoice_id"]

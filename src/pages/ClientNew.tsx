@@ -88,6 +88,11 @@ export default function ClientNew() {
 
   const update = (field: string, value: string) => setForm((prev) => {
     const next = { ...prev, [field]: value };
+    if (next.country === "Albania") {
+      if (field === "company_number" && value) next.vat_number = value.toUpperCase().replace(/\s/g, "");
+      if (field === "vat_number" && value && !next.company_number) next.company_number = value.toUpperCase().replace(/\s/g, "");
+      return next;
+    }
     if (field === "company_number" && value) {
       next.vat_number = deriveVat(value);
     }
@@ -101,6 +106,8 @@ export default function ClientNew() {
   });
 
   const isBusiness = form.client_type === "business";
+  const isAlbania = form.country === "Albania";
+  const NIPT_RE = /^[A-Z]\d{8}[A-Z]$/;
 
   const linkableClients = existingClients.filter((c) => {
     const oppositeType = isBusiness ? "physical_person" : "business";

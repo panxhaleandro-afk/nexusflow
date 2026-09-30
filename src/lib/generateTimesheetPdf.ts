@@ -16,6 +16,9 @@ export interface TimesheetEntry {
 interface SellerInfo {
   company_name?: string | null;
   vat_number?: string | null;
+  country?: string | null;
+  default_vat_rate?: number | null;
+  vat_registration_date?: string | null;
   address?: string | null;
   postal_code?: string | null;
   city?: string | null;
@@ -144,7 +147,10 @@ export async function generateTimesheetPdf(
   const sellerLines: string[] = [];
   if (s.address) sellerLines.push(s.address);
   if (s.postal_code || s.city) sellerLines.push(`${s.postal_code || ""} ${s.city || ""}`.trim());
-  if (s.vat_number) sellerLines.push(`TVA : ${s.vat_number}`);
+  const isAL = /alban/i.test(s.country || "");
+  if (s.vat_number) sellerLines.push(`${isAL ? "NIPT" : "TVA"} : ${s.vat_number}`);
+  if (s.default_vat_rate != null) sellerLines.push(`Taux TVA : ${s.default_vat_rate} %`);
+  if (s.vat_registration_date) sellerLines.push(`Assujetti TVA depuis : ${new Date(s.vat_registration_date).toLocaleDateString("fr-BE")}`);
   if (s.phone) sellerLines.push(s.phone);
   if (s.email) sellerLines.push(s.email);
   sellerLines.forEach((line) => {

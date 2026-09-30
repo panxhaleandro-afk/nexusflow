@@ -8,6 +8,13 @@
       "when": 1790781221887,
       "tag": "0000_rebillable_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790784864030,
+      "tag": "0001_monthly_invoice_runs",
+      "breakpoints": true
     }
   ]
 }

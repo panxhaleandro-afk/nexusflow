@@ -48,6 +48,7 @@ import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } fro
 import { useSuppliers } from "@/hooks/useSuppliers";
 import { Wallet, Paperclip } from "lucide-react";
 import QuickRebillableExpenseForm from "@/components/QuickRebillableExpenseForm";
+import MonthlyBillingCalendar from "@/components/MonthlyBillingCalendar";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -684,6 +685,7 @@ export default function Invoices() {
         </TabsList>
 
         <TabsContent value="invoices" className="mt-4">
+          <MonthlyBillingCalendar entries={entries as any[]} expenses={expenses as any[]} />
           {isLoading ? (
             <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
           ) : invoices.length === 0 ? (

@@ -46,7 +46,8 @@ import { useExpenses } from "@/hooks/useExpenses";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import { usePurchaseOrders, useUpdatePurchaseOrder, useDeletePurchaseOrder } from "@/hooks/usePurchaseOrders";
 import { useSuppliers } from "@/hooks/useSuppliers";
-import { Wallet } from "lucide-react";
+import { Wallet, Paperclip } from "lucide-react";
+import QuickRebillableExpenseForm from "@/components/QuickRebillableExpenseForm";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -1029,6 +1030,20 @@ export default function Invoices() {
                             />
                             <span className="truncate">{x.description || x.category}</span>
                             <span className="text-xs text-muted-foreground">{format(new Date(x.expense_date), "dd/MM")}</span>
+                            {x.document_path && (
+                              <button
+                                type="button"
+                                title={x.document_name || "Pièce justificative"}
+                                className="text-muted-foreground hover:text-foreground"
+                                onClick={async (ev) => {
+                                  ev.preventDefault();
+                                  const { data } = await supabase.storage.from("expense-documents").createSignedUrl(x.document_path, 300);
+                                  if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+                                }}
+                              >
+                                <Paperclip className="h-3 w-3" />
+                              </button>
+                            )}
                           </span>
                           <span className="font-mono text-xs shrink-0">{formatCurrency(l.line_total)} · TVA {l.vat_rate}%</span>
                         </label>
@@ -1036,6 +1051,7 @@ export default function Invoices() {
                     })}
                   </div>
                 )}
+                <QuickRebillableExpenseForm clientId={selectedClientId} />
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatCurrency(subtotal)}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">TVA</span><span>{formatCurrency(vatAmount)}</span></div>

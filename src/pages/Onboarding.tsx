@@ -30,7 +30,9 @@ export default function Onboarding() {
     city: "",
     email: "",
     iban: "",
+    country: "Belgium",
   });
+  const isAL = company.country === "Albania";
 
   // Client form
   const [client, setClient] = useState({
@@ -126,13 +128,23 @@ export default function Onboarding() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
+                <Label>Pays du cabinet</Label>
+                <Select value={company.country} onValueChange={(v) => setCompany({ ...company, country: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Belgium">Belgique</SelectItem>
+                    <SelectItem value="Albania">Albanie</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="co_name">Nom du cabinet *</Label>
-                <Input id="co_name" placeholder="Mon Cabinet SPRL" value={company.company_name} onChange={(e) => setCompany({ ...company, company_name: e.target.value })} />
+                <Input id="co_name" placeholder={isAL ? "Zyra Kontabiliteti SH.P.K." : "Mon Cabinet SPRL"} value={company.company_name} onChange={(e) => setCompany({ ...company, company_name: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="co_vat">Numéro de TVA</Label>
-                  <Input id="co_vat" placeholder="BE0123456789" value={company.vat_number} onChange={(e) => setCompany({ ...company, vat_number: e.target.value })} />
+                  <Label htmlFor="co_vat">{isAL ? "NIPT (TVA)" : "Numéro de TVA"}</Label>
+                  <Input id="co_vat" placeholder={isAL ? "K12345678L" : "BE0123456789"} value={company.vat_number} onChange={(e) => setCompany({ ...company, vat_number: e.target.value.toUpperCase() })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="co_email">Email</Label>
@@ -141,21 +153,21 @@ export default function Onboarding() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="co_address">Adresse</Label>
-                <Input id="co_address" placeholder="Rue de la Loi 1" value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
+                <Input id="co_address" placeholder={isAL ? "Rruga e Durrësit 1" : "Rue de la Loi 1"} value={company.address} onChange={(e) => setCompany({ ...company, address: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="co_postal">Code postal</Label>
-                  <Input id="co_postal" placeholder="1000" value={company.postal_code} onChange={(e) => setCompany({ ...company, postal_code: e.target.value })} />
+                  <Input id="co_postal" placeholder={isAL ? "1001" : "1000"} value={company.postal_code} onChange={(e) => setCompany({ ...company, postal_code: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="co_city">Ville</Label>
-                  <Input id="co_city" placeholder="Bruxelles" value={company.city} onChange={(e) => setCompany({ ...company, city: e.target.value })} />
+                  <Input id="co_city" placeholder={isAL ? "Tiranë" : "Bruxelles"} value={company.city} onChange={(e) => setCompany({ ...company, city: e.target.value })} />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="co_iban">IBAN</Label>
-                <Input id="co_iban" placeholder="BE00 0000 0000 0000" value={company.iban} onChange={(e) => setCompany({ ...company, iban: e.target.value })} />
+                <Input id="co_iban" placeholder={isAL ? "AL00 0000 0000 0000 0000 0000 0000" : "BE00 0000 0000 0000"} value={company.iban} onChange={(e) => setCompany({ ...company, iban: e.target.value })} />
               </div>
             </CardContent>
             <CardFooter className="flex justify-between">

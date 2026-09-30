@@ -169,7 +169,7 @@ export default function ClientNew() {
           return next;
         })}
         initialNumber={form.company_number}
-      />
+      />}
       <ClientAIExtractor onExtracted={(data) => setForm((prev) => ({ ...prev, ...data }))} />
 
       <form onSubmit={handleSubmit} className="space-y-6">

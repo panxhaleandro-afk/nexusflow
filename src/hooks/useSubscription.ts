@@ -39,12 +39,12 @@ export function useSubscription() {
   const now = new Date();
   const trialEndsAt = sub?.trial_ends_at ? new Date(sub.trial_ends_at) : null;
   const isTrialExpired = trialEndsAt ? trialEndsAt < now : false;
-  const isTrialing = sub?.plan === "pro" && trialEndsAt !== null && !isTrialExpired;
+  const isTrialing = (sub?.plan === "pro" || sub?.plan === "enterprise") && trialEndsAt !== null && !isTrialExpired;
   const trialDaysLeft = trialEndsAt && !isTrialExpired ? Math.max(0, differenceInDays(trialEndsAt, now)) : 0;
 
   // If pro trial expired, effective plan is freemium
   const effectivePlan: SubscriptionPlan =
-    sub?.plan === "pro" && isTrialExpired ? "freemium" : (sub?.plan ?? "freemium");
+    (sub?.plan === "pro" || sub?.plan === "enterprise") && isTrialExpired ? "freemium" : (sub?.plan ?? "freemium");
 
   return {
     ...query,

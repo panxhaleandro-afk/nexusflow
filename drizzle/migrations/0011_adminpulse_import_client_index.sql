@@ -1,0 +1,1 @@
+CREATE INDEX adminpulse_import_records_client_id_idx ON public.adminpulse_import_records(client_id);

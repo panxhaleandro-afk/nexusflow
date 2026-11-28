@@ -10,7 +10,7 @@ function setting(name: string) {
 }
 const url = setting("VITE_SUPABASE_URL");
 const key = setting("VITE_SUPABASE_PUBLISHABLE_KEY");
-async function request(table: string, body?: Record<string, string>) {
+async function request(table: string, body?: Record<string, unknown>) {
   if (!url || !key) throw new Error("Backend test configuration is missing");
   return fetch(`${url}/rest/v1/${table}`, {
     method: body ? "POST" : "GET",
@@ -20,6 +20,18 @@ async function request(table: string, body?: Record<string, string>) {
 }
 
 describe.skipIf(!live)("public access security integration", () => {
+  it.each(["adminpulse_import_records", "adminpulse_import_runs"])("does not expose %s to anonymous callers", async (table) => {
+    const response = await request(table);
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe("42501");
+  });
+
+  it("does not let anonymous callers import AdminPulse data", async () => {
+    const response = await request("rpc/import_adminpulse", { _kind: "clients", _file_name: "security-test.csv", _rows: [] });
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe("42501");
+  });
+
   it("exposes maintenance status but no internal settings", async () => {
     const response = await request("app_settings?select=key");
     expect(response.status).toBe(200);

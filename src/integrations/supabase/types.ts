@@ -14,6 +14,77 @@ export type Database = {
   }
   public: {
     Tables: {
+      adminpulse_import_records: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          kind: string
+          original_data: Json
+          source_id: string | null
+          source_key: string
+          target_id: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          original_data: Json
+          source_id?: string | null
+          source_key: string
+          target_id: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          original_data?: Json
+          source_id?: string | null
+          source_key?: string
+          target_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "adminpulse_import_records_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      adminpulse_import_runs: {
+        Row: {
+          created_at: string
+          file_name: string
+          id: string
+          kind: string
+          report: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          file_name: string
+          id?: string
+          kind: string
+          report: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          id?: string
+          kind?: string
+          report?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       aml_assessments: {
         Row: {
           answers: Json
@@ -2490,6 +2561,15 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      import_adminpulse: {
+        Args: {
+          _file_name: string
+          _kind: string
+          _rows: Json
+          _update_existing?: boolean
+        }
+        Returns: Json
       }
       is_collaborator: { Args: { _user_id: string }; Returns: boolean }
       is_firm_approver: { Args: never; Returns: boolean }

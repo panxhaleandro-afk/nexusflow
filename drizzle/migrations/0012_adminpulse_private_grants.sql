@@ -1,0 +1,1 @@
+REVOKE ALL ON public.adminpulse_import_records, public.adminpulse_import_runs FROM anon, PUBLIC;

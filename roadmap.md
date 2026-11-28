@@ -6,3 +6,4 @@
 - [ ] Vérifier le format réel AdminPulse — en attente d’un export utilisateur.
 - [x] Adapter les correspondances à la capture AdminPulse, accepter les champs facultatifs incomplets et tester l’import.
 - [x] Retirer les communications du mapping et résoudre automatiquement les références fiscales belges.
+- [ ] Connect Graphify (user approved) and verify repository/workspace/revision for the duplicate-label investigation; application code remains unchanged.

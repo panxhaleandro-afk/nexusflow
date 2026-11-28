@@ -15,7 +15,9 @@ import { useClientAcceptance, useUpsertClientAcceptance } from "@/hooks/useClien
 import { useGdprRequests, useAddGdprRequest, useUpdateGdprRequest } from "@/hooks/useGdprRequests";
 import { useUpsertCompliance } from "@/hooks/useClients";
 import { useGenerateComplianceReminders } from "@/hooks/useComplianceReminders";
-import { Plus, Trash2, Upload, AlertTriangle, Shield, FileText, Users, CheckCircle2, Bell } from "lucide-react";
+import { Plus, Trash2, Upload, AlertTriangle, Shield, FileText, Users, CheckCircle2, Bell, ExternalLink } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { KYC_TYPE_LABELS } from "@/lib/compliance/riskScore";
 
 interface ComplianceTabProps {
   clientId: string;
@@ -312,6 +314,8 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
                   <SelectItem value="eid">eID</SelectItem>
                   <SelectItem value="company_extract">Company Extract</SelectItem>
                   <SelectItem value="proof_of_address">Proof of Address</SelectItem>
+                  <SelectItem value="ubo_extract">Extrait registre UBO</SelectItem>
+                  <SelectItem value="source_of_funds">Origine des fonds</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
@@ -336,16 +340,26 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
               {kycDocs.map((doc: any) => (
                 <div key={doc.id} className="flex items-center justify-between p-3 rounded-md border">
                   <div>
-                    <p className="text-sm font-medium capitalize">{doc.document_type.replace("_", " ")}</p>
+                    <p className="text-sm font-medium">{KYC_TYPE_LABELS[doc.document_type] ?? doc.document_type.replace(/_/g, " ")}</p>
                     <p className="text-xs text-muted-foreground">
                       {doc.reference && `Ref: ${doc.reference} · `}
                       Uploaded: {new Date(doc.upload_date).toLocaleDateString()}
                       {doc.expiry_date && ` · Expires: ${new Date(doc.expiry_date).toLocaleDateString()}`}
                     </p>
+                    {doc.notes && <p className="text-xs text-muted-foreground">{doc.notes}</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     {doc.expiry_date && isExpired(doc.expiry_date) && (
                       <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" /> Expired</Badge>
+                    )}
+                    {doc.file_path && (
+                      <Button variant="ghost" size="icon" aria-label="Ouvrir la pièce" onClick={async () => {
+                        const { data, error } = await supabase.storage.from("kyc-documents").createSignedUrl(doc.file_path, 300);
+                        if (error || !data) { toast({ title: "Fichier inaccessible", variant: "destructive" }); return; }
+                        window.open(data.signedUrl, "_blank", "noopener");
+                      }}>
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
                     )}
                     <Button variant="ghost" size="icon" onClick={() => deleteKycDoc.mutate({ id: doc.id, clientId, filePath: doc.file_path })}>
                       <Trash2 className="h-4 w-4" />

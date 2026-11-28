@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useKycDocuments, useAddKycDocument } from "@/hooks/useKycDocuments";
+import { Input } from "@/components/ui/input";
+import { CheckCircle2, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -11,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
 import {
   AML_QUESTIONS, AmlAnswers, computeScore, riskLevelFor, nextReviewDate, REQUIRED_DOCUMENTS,
-  needsPartnerApproval, ReviewYears, RiskLevel,
+  needsPartnerApproval, ReviewYears, RiskLevel, missingDocuments, KYC_TYPE_LABELS,
 } from "@/lib/compliance/riskScore";
 
 export const RISK_LABEL: Record<RiskLevel, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
@@ -37,6 +40,21 @@ export function AmlAssessmentDialog({ open, onOpenChange, client, prefill, revie
   const complete = AML_QUESTIONS.every((q) => answers[q.key] !== undefined);
   const level = riskLevelFor(answers);
   const score = computeScore(answers);
+  const { data: kycDocs = [] } = useKycDocuments(open ? client?.id : undefined);
+  const addKyc = useAddKycDocument();
+  const [expiry, setExpiry] = useState<Record<string, string>>({});
+  const missing = missingDocuments(level, kycDocs.map((d: any) => d.document_type));
+  const upload = async (type: string, file: File | undefined) => {
+    if (!file || !client) return;
+    try {
+      await addKyc.mutateAsync({ clientId: client.id, documentType: type, file, expiryDate: expiry[type] || undefined,
+        notes: `Ajouté via l'évaluation AML du ${new Date().toLocaleDateString("fr-BE")}` });
+      qc.invalidateQueries({ queryKey: ["compliance_overview"] });
+      toast({ title: "Pièce ajoutée au dossier", description: KYC_TYPE_LABELS[type] ?? type });
+    } catch (e: any) {
+      toast({ title: "Échec du téléversement", description: e.message, variant: "destructive" });
+    }
+  };
   const next = useMemo(() => nextReviewDate(new Date(), level, reviewYears), [level, reviewYears]);
 
   const save = useMutation({
@@ -109,10 +127,28 @@ export function AmlAssessmentDialog({ open, onOpenChange, client, prefill, revie
               <Badge variant={level === "high" ? "destructive" : level === "medium" ? "default" : "secondary"}>Risque {RISK_LABEL[level]}</Badge>
               <span className="text-sm text-muted-foreground">score {score} — prochaine revue {new Date(next).toLocaleDateString("fr-BE")}</span>
             </div>
-            <div className="text-sm">
-              Pièces requises : {REQUIRED_DOCUMENTS[level].join(", ")}.
-              {level === "high" && " Vigilance renforcée obligatoire."}
-            </div>
+            {level === "high" && <div className="text-sm">Vigilance renforcée obligatoire.</div>}
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Pièces KYC requises</p>
+            {REQUIRED_DOCUMENTS[level].map((d) => {
+              const isMissing = missing.some((m) => m.type === d.type);
+              return (
+                <div key={d.type} className="flex flex-wrap items-center gap-2 border rounded-md p-2">
+                  <span className="flex-1 min-w-[180px] text-sm flex items-center gap-1">
+                    {!isMissing && <CheckCircle2 className="h-4 w-4 text-primary" />}{d.label}
+                    {!isMissing && <span className="text-muted-foreground">(au dossier)</span>}
+                  </span>
+                  <Input type="date" aria-label={`Expiration ${d.label}`} className="w-40"
+                    value={expiry[d.type] ?? ""} onChange={(e) => setExpiry((x) => ({ ...x, [d.type]: e.target.value }))} />
+                  <Label className="cursor-pointer inline-flex items-center gap-1 text-sm border rounded-md px-3 h-10">
+                    <Upload className="h-4 w-4" />{isMissing ? "Téléverser" : "Ajouter"}
+                    <input type="file" className="sr-only" aria-label={`Téléverser ${d.label}`} disabled={addKyc.isPending}
+                      onChange={(e) => { upload(d.type, e.target.files?.[0]); e.target.value = ""; }} />
+                  </Label>
+                </div>
+              );
+            })}
             {needsPartnerApproval(level) && !canApprove && (
               <div className="text-sm text-destructive">Un associé devra valider cette évaluation.</div>
             )}

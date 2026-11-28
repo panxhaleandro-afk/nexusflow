@@ -46,11 +46,26 @@ export function nextReviewDate(from: Date, level: RiskLevel, years: ReviewYears 
   return d.toISOString().slice(0, 10);
 }
 
-export const REQUIRED_DOCUMENTS: Record<RiskLevel, string[]> = {
-  low: ["Pièce d'identité du représentant", "Extrait registre UBO"],
-  medium: ["Pièce d'identité du représentant", "Extrait registre UBO", "Preuve d'adresse"],
-  high: ["Pièce d'identité du représentant", "Extrait registre UBO", "Preuve d'adresse", "Justificatif d'origine des fonds"],
+export type RequiredDoc = { type: string; label: string };
+const ID: RequiredDoc = { type: "eid", label: "Pièce d'identité du représentant" };
+const UBO: RequiredDoc = { type: "ubo_extract", label: "Extrait registre UBO" };
+const ADDR: RequiredDoc = { type: "proof_of_address", label: "Preuve d'adresse" };
+const FUNDS: RequiredDoc = { type: "source_of_funds", label: "Justificatif d'origine des fonds" };
+export const REQUIRED_DOCUMENTS: Record<RiskLevel, RequiredDoc[]> = {
+  low: [ID, UBO],
+  medium: [ID, UBO, ADDR],
+  high: [ID, UBO, ADDR, FUNDS],
 };
+export const KYC_TYPE_LABELS: Record<string, string> = {
+  passport: "Passeport", eid: "Carte d'identité (eID)", company_extract: "Extrait BCE", proof_of_address: "Preuve d'adresse",
+  ubo_extract: "Extrait registre UBO", source_of_funds: "Origine des fonds", other: "Autre",
+};
+/** Required documents not yet on file (eID or passport both satisfy identity). */
+export function missingDocuments(level: RiskLevel, onFile: string[]): RequiredDoc[] {
+  const have = new Set(onFile);
+  if (have.has("passport")) have.add("eid");
+  return REQUIRED_DOCUMENTS[level].filter((d) => !have.has(d.type));
+}
 
 export const needsPartnerApproval = (level: RiskLevel) => level === "high";
 

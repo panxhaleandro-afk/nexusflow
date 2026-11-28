@@ -14,3 +14,4 @@
 - Monthly closing balance rules live in `src/lib/monthlyClosing.ts` (tested); closings store a snapshot so later changes are flagged.
 - SPF IBAN/BIC/OGM come from the uploaded acknowledgement/notice first; profile defaults are fallback only. EPC QR payload in `src/lib/vat/epcQr.ts` puts the OGM in remittance text.
 - Until an e-mail domain is set up, VAT/VA mails go via mailto with a 30-day signed link to the QR PNG stored in `client-documents`.
+- AML risk scoring, review delays (per-user pref `aml_review_years`) and GDPR 30-day due date live in `src/lib/compliance/riskScore.ts` (tested); assessments are stored in `aml_assessments` and mirrored to `client_compliance`; firm owners/admins see members' compliance rows via `firm_managed_user_ids()` RLS.

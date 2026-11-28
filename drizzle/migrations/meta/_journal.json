@@ -57,6 +57,13 @@
       "when": 1795878087428,
       "tag": "0007_firms_team_access_closings_va",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795878823005,
+      "tag": "0008_compliance_guided_assessments",
+      "breakpoints": true
     }
   ]
 }

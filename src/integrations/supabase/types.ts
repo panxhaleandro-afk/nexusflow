@@ -16,6 +16,9 @@ export type Database = {
     Tables: {
       aml_assessments: {
         Row: {
+          answers: Json
+          approved_at: string | null
+          approved_by: string | null
           assessment_date: string
           assessor_notes: string | null
           business_activity: string | null
@@ -26,12 +29,18 @@ export type Database = {
           created_by: string
           high_risk_country: boolean | null
           id: string
+          next_review_date: string | null
           overall_risk: string
           pep_status: boolean | null
+          renewed: boolean
+          score: number | null
           source_of_funds: string | null
           updated_at: string
         }
         Insert: {
+          answers?: Json
+          approved_at?: string | null
+          approved_by?: string | null
           assessment_date?: string
           assessor_notes?: string | null
           business_activity?: string | null
@@ -42,12 +51,18 @@ export type Database = {
           created_by: string
           high_risk_country?: boolean | null
           id?: string
+          next_review_date?: string | null
           overall_risk?: string
           pep_status?: boolean | null
+          renewed?: boolean
+          score?: number | null
           source_of_funds?: string | null
           updated_at?: string
         }
         Update: {
+          answers?: Json
+          approved_at?: string | null
+          approved_by?: string | null
           assessment_date?: string
           assessor_notes?: string | null
           business_activity?: string | null
@@ -58,8 +73,11 @@ export type Database = {
           created_by?: string
           high_risk_country?: boolean | null
           id?: string
+          next_review_date?: string | null
           overall_risk?: string
           pep_status?: boolean | null
+          renewed?: boolean
+          score?: number | null
           source_of_funds?: string | null
           updated_at?: string
         }

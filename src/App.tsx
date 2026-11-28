@@ -16,6 +16,7 @@ import Clients from "./pages/Clients";
 import ClientNew from "./pages/ClientNew";
 import ClientDetail from "./pages/ClientDetail";
 import Deadlines from "./pages/Deadlines";
+import Documents from "./pages/Documents";
 import TimeTracking from "./pages/TimeTracking";
 import Profitability from "./pages/Profitability";
 import MonthlyClosing from "./pages/MonthlyClosing";
@@ -68,6 +69,7 @@ const App = () => (
               <Route path="/clients/new" element={<ClientNew />} />
               <Route path="/clients/:id" element={<ClientDetail />} />
               <Route path="/deadlines" element={<Deadlines />} />
+              <Route path="/documents" element={<Documents />} />
               <Route path="/time" element={<TimeTracking />} />
               <Route path="/invoices" element={<Invoices />} />
               <Route path="/profitability" element={<Profitability />} />

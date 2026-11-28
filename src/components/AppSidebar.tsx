@@ -1,6 +1,9 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck, FolderOpen, ChevronDown } from "lucide-react";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
+import { useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -18,17 +21,25 @@ import {
   SidebarMenuItem,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
-  { title: "Clients", url: "/clients", icon: Users, requiresPro: false },
+  { title: "Clients", url: "/clients", icon: Users, requiresPro: false, children: [
+    { title: "Liste des clients", url: "/clients", icon: Users },
+    { title: "Documents", url: "/documents", icon: FolderOpen },
+  ] },
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: true },
-  { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: false },
-  { title: "Invoices", url: "/invoices", icon: Receipt, requiresPro: false },
-  { title: "Clôture mensuelle", url: "/closing", icon: CalendarCheck, requiresPro: false },
+  { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: false, children: [
+    { title: "Prestations", url: "/time", icon: Timer },
+    { title: "Factures", url: "/invoices", icon: Receipt },
+    { title: "Clôture mensuelle", url: "/closing", icon: CalendarCheck },
+  ] },
   { title: "Rentabilité", url: "/profitability", icon: TrendingUp, requiresPro: true, hideForCollaborator: true },
   { title: "Compliance", url: "/compliance", icon: ShieldCheck, requiresPro: false },
   { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },
@@ -57,6 +68,10 @@ export function AppSidebar() {
             <SidebarMenu>
               {navItems.filter((item) => !((item as any).hideForCollaborator && role === "collaborator")).map((item) => {
                 const locked = item.requiresPro && isFreemium;
+                const children = (item as any).children as { title: string; url: string; icon: any }[] | undefined;
+                if (children && !collapsed) {
+                  return <NavGroup key={item.title} item={item} children={children} />;
+                }
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
@@ -119,5 +134,35 @@ export function AppSidebar() {
       </SidebarFooter>
       <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </Sidebar>
+  );
+}
+
+function NavGroup({ item, children }: { item: any; children: { title: string; url: string; icon: any }[] }) {
+  const { pathname } = useLocation();
+  const active = children.some((c) => pathname === c.url || pathname.startsWith(c.url + "/"));
+  const [open, setOpen] = useState(active);
+  return (
+    <Collapsible open={open || active} onOpenChange={setOpen} asChild>
+      <SidebarMenuItem>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton className="hover:bg-sidebar-accent">
+            <item.icon className="h-4 w-4" />
+            <span className="flex-1">{item.title}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open || active ? "rotate-180" : ""}`} />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {children.map((c) => (
+              <SidebarMenuSubItem key={c.url}>
+                <SidebarMenuSubButton asChild isActive={pathname === c.url || pathname.startsWith(c.url + "/")}>
+                  <NavLink to={c.url}><c.icon className="h-3.5 w-3.5" /><span>{c.title}</span></NavLink>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
   );
 }

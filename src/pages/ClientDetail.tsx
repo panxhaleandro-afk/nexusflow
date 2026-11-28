@@ -1,3 +1,4 @@
+import { STATUS_META, normalizeStatus } from "@/lib/deadlineStatus";
 import { useParams, useNavigate } from "react-router-dom";
 import VatSubmissionsCard from "@/components/VatSubmissionsCard";
 import {
@@ -587,9 +588,9 @@ export default function ClientDetail() {
                           </div>
                         </div>
                       </div>
-                      <Badge variant={d.status === "completed" || d.status === "filed" ? "default" : d.status === "overdue" ? "destructive" : "secondary"}>
-                        {statusLabel[d.status] || d.status}
-                      </Badge>
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STATUS_META[normalizeStatus(d.status)].className}`}>
+                        {STATUS_META[normalizeStatus(d.status)].label}
+                      </span>
                     </CardContent>
                   </Card>
                 );

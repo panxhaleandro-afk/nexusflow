@@ -1021,7 +1021,8 @@ export type Database = {
       }
       documents: {
         Row: {
-          client_id: string
+          ai_suggestion: Json | null
+          client_id: string | null
           created_at: string
           created_by: string
           deadline_id: string | null
@@ -1030,11 +1031,13 @@ export type Database = {
           file_path: string
           id: string
           notes: string | null
+          status: string
           tags: string[] | null
           task_id: string | null
         }
         Insert: {
-          client_id: string
+          ai_suggestion?: Json | null
+          client_id?: string | null
           created_at?: string
           created_by: string
           deadline_id?: string | null
@@ -1043,11 +1046,13 @@ export type Database = {
           file_path: string
           id?: string
           notes?: string | null
+          status?: string
           tags?: string[] | null
           task_id?: string | null
         }
         Update: {
-          client_id?: string
+          ai_suggestion?: Json | null
+          client_id?: string | null
           created_at?: string
           created_by?: string
           deadline_id?: string | null
@@ -1056,6 +1061,7 @@ export type Database = {
           file_path?: string
           id?: string
           notes?: string | null
+          status?: string
           tags?: string[] | null
           task_id?: string | null
         }

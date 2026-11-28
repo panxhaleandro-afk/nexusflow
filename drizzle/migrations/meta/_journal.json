@@ -64,6 +64,13 @@
       "when": 1795878823005,
       "tag": "0008_compliance_guided_assessments",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795883620873,
+      "tag": "0009_simplify_deadline_statuses_and_document_inbox",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,9 @@ import TaskList from "@/components/TaskList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import IntervatExportDialog from "@/components/IntervatExportDialog";
 import VatImportDialog from "@/components/VatImportDialog";
+import DeadlineStatusStepper from "@/components/DeadlineStatusStepper";
+import DeadlineDocuments from "@/components/DeadlineDocuments";
+import { WORKFLOW, STATUS_META, normalizeStatus, isDone, isLocked, canTransition, statusAfterDocument } from "@/lib/deadlineStatus";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -416,7 +419,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
       ) : (
         deadlines.map((d) => {
           const dueDate = parseLocalDate(d.due_date);
-          const isOverdue = isBefore(dueDate, today) && d.status !== "completed";
+          const isOverdue = isBefore(dueDate, today) && !isDone(d.status);
           const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
 
           const tc = (taskCounts as Record<string, { total: number; done: number }>)[d.id];
@@ -424,7 +427,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
 
           return (
             <Collapsible key={d.id} open={isExpanded} onOpenChange={(open) => setExpandedId(open ? d.id : null)}>
-              <Card className={cn(d.status === "completed" && "opacity-60")}>
+              <Card className={cn("border-l-4", STATUS_META[normalizeStatus(d.status)].className)}>
                 <CardContent className="flex items-center gap-4 p-4">
                   <button
                     onClick={() => onToggleComplete(d)}
@@ -437,12 +440,11 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                     )} />
                   </button>
                   <div className="flex-1 min-w-0">
-                    <p className={cn("font-medium", d.status === "completed" && "line-through")}>{d.title}</p>
+                    <p className="font-medium">{d.title}</p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
                       <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
-                      <Badge variant="outline" className="text-xs">{statusLabels[d.status as DeadlineStatus]}</Badge>
-                      <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
+                                            <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
                         {d.priority}
                       </span>
                       {d.clients?.company_name && (
@@ -511,22 +513,12 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                     </Button>
                   )}
 
-                  {/* Status dropdown */}
-                  <Select
-                    value={d.status}
-                    onValueChange={(newStatus) => {
-                      onToggleComplete({ ...d, _newStatus: newStatus });
-                    }}
-                  >
-                    <SelectTrigger className="w-[140px] h-8 text-xs shrink-0">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Constants.public.Enums.deadline_status.filter((s) => s !== "overdue").map((s) => (
-                        <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {/* Status stepper */}
+                  <DeadlineStatusStepper
+                    status={d.status}
+                    onChange={(ns) => onToggleComplete({ ...d, _newStatus: ns })}
+                    onUnlock={() => { if (confirm("Débloquer cette échéance ? Elle repassera à « Fait ».")) onToggleComplete({ ...d, _newStatus: "completed" }); }}
+                  />
 
                   {/* Intervat export for VAT deadlines */}
                   {d.category === "vat_return" && (d.status === "filed" || d.status === "prepared") && d.clients?.company_name && (
@@ -576,6 +568,17 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                 {/* Expandable task list */}
                 <CollapsibleContent>
                   <div className="border-t">
+                    <div className="px-4 pt-3">
+                      <DeadlineDocuments
+                        deadlineId={d.id}
+                        clientId={d.client_id}
+                        locked={isLocked(d.status)}
+                        onUploaded={() => {
+                          const ns = statusAfterDocument(d.status);
+                          if (ns && confirm("Passer l'échéance à « Documents reçus » ?")) onToggleComplete({ ...d, _newStatus: ns });
+                        }}
+                      />
+                    </div>
                     <TaskList deadlineId={d.id} clientId={d.client_id || undefined} />
                   </div>
                 </CollapsibleContent>
@@ -593,6 +596,40 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
         clientVatNumber={intervatDeadline?.clients?.company_name ? (intervatDeadline as any).clients?.vat_number : undefined}
         clientName={intervatDeadline?.clients?.company_name}
       />
+    </div>
+  );
+}
+
+function BoardView({ deadlines, onChange }: { deadlines: any[]; onChange: (d: any) => void }) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  return (
+    <div className="grid grid-cols-5 gap-3">
+      {WORKFLOW.map((col) => {
+        const items = deadlines.filter((d) => normalizeStatus(d.status) === col);
+        return (
+          <div
+            key={col}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => { const d = deadlines.find((x) => x.id === dragId); if (d && normalizeStatus(d.status) !== col) onChange({ ...d, _newStatus: col }); setDragId(null); }}
+            className="rounded-lg bg-muted/50 p-2 min-h-[300px] space-y-2"
+          >
+            <div className={cn("rounded-md border px-2 py-1 text-xs font-semibold", STATUS_META[col].className)}>
+              {STATUS_META[col].label} ({items.length})
+            </div>
+            {items.map((d) => (
+              <div
+                key={d.id}
+                draggable={!isLocked(d.status)}
+                onDragStart={() => setDragId(d.id)}
+                className={cn("rounded-md border p-2 text-xs bg-background", !isLocked(d.status) && "cursor-grab")}
+              >
+                <p className="font-medium truncate">{d.title}</p>
+                <p className="text-muted-foreground truncate">{format(parseLocalDate(d.due_date), "dd MMM yyyy")}{d.clients?.company_name ? ` • ${d.clients.company_name}` : ""}</p>
+              </div>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -644,18 +681,16 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
               </p>
               <div className="space-y-1">
                 {dayDeadlines.map((d) => {
-                  const isOverdue = isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed";
+                  const isOverdue = isBefore(parseLocalDate(d.due_date), today) && !isDone(d.status);
                   return (
                     <button
                       key={d.id}
                       onClick={() => onToggleComplete(d)}
                       className={cn(
                         "w-full text-left rounded px-1.5 py-0.5 text-xs truncate transition-colors",
-                        d.status === "completed"
-                          ? "bg-green-100 text-green-700 line-through"
-                          : isOverdue
-                          ? "bg-red-100 text-red-700"
-                          : "bg-primary/10 text-primary hover:bg-primary/20"
+                        "border",
+                        STATUS_META[normalizeStatus(d.status)].className,
+                        isOverdue && "ring-1 ring-destructive"
                       )}
                       title={`${d.title} (${categoryLabels[d.category as DeadlineCategory]})`}
                     >
@@ -678,7 +713,7 @@ export default function Deadlines() {
   const deleteDeadline = useDeleteDeadline();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("pending");
+  const [statusFilter, setStatusFilter] = useState<string>("open");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
   const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
@@ -686,21 +721,27 @@ export default function Deadlines() {
   const [vatImport, setVatImport] = useState<{ deadline?: any } | null>(null);
 
   const filtered = deadlines.filter((d: any) => {
-    if (statusFilter !== "all" && d.status !== statusFilter) return false;
+    const ns = normalizeStatus(d.status);
+    if (statusFilter === "open" && ns === "filed") return false;
+    if (statusFilter !== "all" && statusFilter !== "open" && ns !== statusFilter) return false;
     if (categoryFilter !== "all" && d.category !== categoryFilter) return false;
     if (activeClientsOnly && d.client_id && d.clients?.status && d.clients.status !== "active") return false;
     return true;
   });
 
   const handleToggleComplete = async (d: any) => {
-    const newStatus = d._newStatus || (d.status === "completed" ? "pending" : "completed");
+    const newStatus = d._newStatus || (isDone(d.status) ? "in_progress" : "completed");
+    if (!canTransition(d.status, newStatus)) {
+      toast({ title: "Échéance verrouillée", description: "Débloquez-la d'abord.", variant: "destructive" });
+      return;
+    }
     try {
       await updateDeadline.mutateAsync({
         id: d.id,
         status: newStatus,
-        completed_at: newStatus === "completed" ? new Date().toISOString() : null,
+        completed_at: isDone(newStatus) ? (d.completed_at ?? new Date().toISOString()) : null,
       });
-      toast({ title: `Status: ${statusLabels[newStatus as DeadlineStatus] || newStatus}` });
+      toast({ title: `Statut : ${STATUS_META[normalizeStatus(newStatus)].label}` });
     } catch {
       toast({ title: "Error updating deadline", variant: "destructive" });
     }
@@ -718,10 +759,10 @@ export default function Deadlines() {
   const handleCopyEmail = () => {};
   const handleMailto = () => {};
 
-  const pendingCount = deadlines.filter((d: any) => d.status !== "completed").length;
+  const pendingCount = deadlines.filter((d: any) => !isDone(d.status)).length;
   const overdueCount = deadlines.filter((d: any) => {
     const dueDate = parseLocalDate(d.due_date);
-    return isBefore(dueDate, startOfDay(new Date())) && d.status !== "completed";
+    return isBefore(dueDate, startOfDay(new Date())) && !isDone(d.status);
   }).length;
 
   return (
@@ -750,9 +791,10 @@ export default function Deadlines() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {Constants.public.Enums.deadline_status.map((s) => (
-              <SelectItem key={s} value={s}>{statusLabels[s]}</SelectItem>
+            <SelectItem value="open">Non envoyées</SelectItem>
+            <SelectItem value="all">Tous les statuts</SelectItem>
+            {WORKFLOW.map((s) => (
+              <SelectItem key={s} value={s}>{STATUS_META[s].label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -778,6 +820,7 @@ export default function Deadlines() {
       <Tabs defaultValue="list">
         <TabsList>
           <TabsTrigger value="list" className="gap-2"><List className="h-4 w-4" /> List</TabsTrigger>
+          <TabsTrigger value="board" className="gap-2"><ListTodo className="h-4 w-4" /> Tableau</TabsTrigger>
           <TabsTrigger value="calendar" className="gap-2"><CalendarIcon className="h-4 w-4" /> Calendar</TabsTrigger>
         </TabsList>
 
@@ -796,6 +839,10 @@ export default function Deadlines() {
               onVatImport={(d) => setVatImport({ deadline: d })}
             />
           )}
+        </TabsContent>
+
+        <TabsContent value="board" className="mt-4">
+          <BoardView deadlines={filtered} onChange={handleToggleComplete} />
         </TabsContent>
 
         <TabsContent value="calendar" className="mt-4">

@@ -15,3 +15,5 @@
 - SPF IBAN/BIC/OGM come from the uploaded acknowledgement/notice first; profile defaults are fallback only. EPC QR payload in `src/lib/vat/epcQr.ts` puts the OGM in remittance text.
 - Until an e-mail domain is set up, VAT/VA mails go via mailto with a 30-day signed link to the QR PNG stored in `client-documents`.
 - AML risk scoring, review delays (per-user pref `aml_review_years`) and GDPR 30-day due date live in `src/lib/compliance/riskScore.ts` (tested); assessments are stored in `aml_assessments` and mirrored to `client_compliance`; firm owners/admins see members' compliance rows via `firm_managed_user_ids()` RLS.
+- Deadline workflow is 5 steps reusing enum values (pending, in_progress, documents_received, completed, filed = "envoyé au client") via `src/lib/deadlineStatus.ts` (tested); `filed` is locked by the `guard_locked_deadline` trigger and only unlocks to `completed` — no enum change needed.
+- Document inbox: uploads go to `client-documents/<uid>/inbox/` with `documents.status='unassigned'`; `classify-document` reads them (XML via `_shared/vatXml.ts`, else Gemini) and `src/lib/documentMatch.ts` suggests the client by VAT/BCE then name.

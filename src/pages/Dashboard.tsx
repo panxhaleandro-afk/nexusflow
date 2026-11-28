@@ -1,3 +1,4 @@
+import { isDone } from "@/lib/deadlineStatus";
 import { useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useClients } from "@/hooks/useClients";
@@ -70,10 +71,10 @@ export default function Dashboard() {
   const activeClients = clients.filter((c) => c.status === "active").length;
   const today = startOfDay(new Date());
   const upcoming = deadlines
-    .filter((d: any) => d.status !== "completed" && !isBefore(parseLocalDate(d.due_date), today))
+    .filter((d: any) => !isDone(d.status) && !isBefore(parseLocalDate(d.due_date), today))
     .slice(0, 5);
   const overdueCount = deadlines.filter((d: any) =>
-    isBefore(parseLocalDate(d.due_date), today) && d.status !== "completed"
+    isBefore(parseLocalDate(d.due_date), today) && !isDone(d.status)
   ).length;
 
   const upcomingBirthdays = getUpcomingBirthdays(clients);
@@ -92,7 +93,7 @@ export default function Dashboard() {
   // Group upcoming (non-completed) deadlines by obligation type name
   const groupedByObligation = useMemo(() => {
     const pending = deadlines.filter(
-      (d: any) => d.status !== "completed" && !isBefore(addDays(today, 60), parseLocalDate(d.due_date))
+      (d: any) => !isDone(d.status) && !isBefore(addDays(today, 60), parseLocalDate(d.due_date))
         && !isBefore(parseLocalDate(d.due_date), addDays(today, -1))
     );
     const groups: Record<string, { label: string; category: string; deadlines: any[] }> = {};

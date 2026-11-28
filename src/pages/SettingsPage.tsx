@@ -9,6 +9,7 @@ import { ObligationTypesManager } from "@/components/ObligationTypesManager";
 import { CompanyProfileSettings } from "@/components/CompanyProfileSettings";
 import { PeppolWebhookCard } from "@/components/PeppolWebhookCard";
 import { PeppolProviderSettings } from "@/components/PeppolProviderSettings";
+import { OdooSettings } from "@/components/OdooSettings";
 import { MfaEnroll } from "@/components/MfaEnroll";
 import { useToast } from "@/hooks/use-toast";
 import { Crown, Sparkles, FileText, ArrowRight } from "lucide-react";
@@ -134,6 +135,8 @@ export default function SettingsPage() {
       <MfaEnroll />
 
       <CompanyProfileSettings />
+
+      <OdooSettings />
 
       <PeppolProviderSettings />
 

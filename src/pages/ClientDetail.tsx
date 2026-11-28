@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ClientFlatFees } from "@/components/ClientFlatFees";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -231,6 +232,7 @@ export default function ClientDetail() {
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
           <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
+          <TabsTrigger value="billing">Forfaits</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
@@ -704,6 +706,10 @@ export default function ClientDetail() {
             onOpenChange={setEmailComposerOpen}
             client={client}
           />
+        </TabsContent>
+
+        <TabsContent value="billing" className="space-y-4 mt-4">
+          <ClientFlatFees clientId={client.id} />
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-4 mt-4">

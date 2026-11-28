@@ -300,6 +300,62 @@ export type Database = {
           },
         ]
       }
+      client_flat_fees: {
+        Row: {
+          active: boolean
+          amount: number
+          client_id: string
+          created_at: string
+          created_by: string
+          end_date: string | null
+          frequency: string
+          id: string
+          label: string
+          last_billed_period: string | null
+          start_date: string
+          updated_at: string
+          vat_rate: number
+        }
+        Insert: {
+          active?: boolean
+          amount?: number
+          client_id: string
+          created_at?: string
+          created_by: string
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          label: string
+          last_billed_period?: string | null
+          start_date?: string
+          updated_at?: string
+          vat_rate?: number
+        }
+        Update: {
+          active?: boolean
+          amount?: number
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          end_date?: string | null
+          frequency?: string
+          id?: string
+          label?: string
+          last_billed_period?: string | null
+          start_date?: string
+          updated_at?: string
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_flat_fees_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_mandates: {
         Row: {
           client_id: string
@@ -433,6 +489,7 @@ export type Database = {
           linked_client_id: string | null
           myminfin_access: string | null
           nace_codes: string[] | null
+          odoo_partner_id: number | null
           payment_delay_days: number | null
           peppol_capable: boolean | null
           peppol_document_types: string[] | null
@@ -470,6 +527,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          odoo_partner_id?: number | null
           payment_delay_days?: number | null
           peppol_capable?: boolean | null
           peppol_document_types?: string[] | null
@@ -507,6 +565,7 @@ export type Database = {
           linked_client_id?: string | null
           myminfin_access?: string | null
           nace_codes?: string[] | null
+          odoo_partner_id?: number | null
           payment_delay_days?: number | null
           peppol_capable?: boolean | null
           peppol_document_types?: string[] | null
@@ -1111,6 +1170,7 @@ export type Database = {
           created_at: string
           description: string
           expense_id: string | null
+          flat_fee_id: string | null
           id: string
           invoice_id: string
           is_test_data: boolean
@@ -1124,6 +1184,7 @@ export type Database = {
           created_at?: string
           description: string
           expense_id?: string | null
+          flat_fee_id?: string | null
           id?: string
           invoice_id: string
           is_test_data?: boolean
@@ -1137,6 +1198,7 @@ export type Database = {
           created_at?: string
           description?: string
           expense_id?: string | null
+          flat_fee_id?: string | null
           id?: string
           invoice_id?: string
           is_test_data?: boolean
@@ -1152,6 +1214,13 @@ export type Database = {
             columns: ["expense_id"]
             isOneToOne: false
             referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_flat_fee_id_fkey"
+            columns: ["flat_fee_id"]
+            isOneToOne: false
+            referencedRelation: "client_flat_fees"
             referencedColumns: ["id"]
           },
           {
@@ -1214,6 +1283,13 @@ export type Database = {
           is_test_data: boolean
           issue_date: string
           notes: string | null
+          odoo_error: string | null
+          odoo_move_id: number | null
+          odoo_name: string | null
+          odoo_payment_state: string | null
+          odoo_sent_at: string | null
+          odoo_state: string | null
+          odoo_synced_at: string | null
           peppol_delivered_at: string | null
           peppol_error: string | null
           peppol_id: string | null
@@ -1238,6 +1314,13 @@ export type Database = {
           is_test_data?: boolean
           issue_date?: string
           notes?: string | null
+          odoo_error?: string | null
+          odoo_move_id?: number | null
+          odoo_name?: string | null
+          odoo_payment_state?: string | null
+          odoo_sent_at?: string | null
+          odoo_state?: string | null
+          odoo_synced_at?: string | null
           peppol_delivered_at?: string | null
           peppol_error?: string | null
           peppol_id?: string | null
@@ -1262,6 +1345,13 @@ export type Database = {
           is_test_data?: boolean
           issue_date?: string
           notes?: string | null
+          odoo_error?: string | null
+          odoo_move_id?: number | null
+          odoo_name?: string | null
+          odoo_payment_state?: string | null
+          odoo_sent_at?: string | null
+          odoo_state?: string | null
+          odoo_synced_at?: string | null
           peppol_delivered_at?: string | null
           peppol_error?: string | null
           peppol_id?: string | null
@@ -1404,6 +1494,95 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      odoo_settings: {
+        Row: {
+          api_key: string | null
+          created_at: string
+          database: string | null
+          enabled: boolean
+          journal_code: string | null
+          last_test_at: string | null
+          last_test_message: string | null
+          last_test_ok: boolean | null
+          sales_account_code: string | null
+          tax_map: Json
+          updated_at: string
+          url: string | null
+          user_id: string
+          username: string | null
+        }
+        Insert: {
+          api_key?: string | null
+          created_at?: string
+          database?: string | null
+          enabled?: boolean
+          journal_code?: string | null
+          last_test_at?: string | null
+          last_test_message?: string | null
+          last_test_ok?: boolean | null
+          sales_account_code?: string | null
+          tax_map?: Json
+          updated_at?: string
+          url?: string | null
+          user_id: string
+          username?: string | null
+        }
+        Update: {
+          api_key?: string | null
+          created_at?: string
+          database?: string | null
+          enabled?: boolean
+          journal_code?: string | null
+          last_test_at?: string | null
+          last_test_message?: string | null
+          last_test_ok?: boolean | null
+          sales_account_code?: string | null
+          tax_map?: Json
+          updated_at?: string
+          url?: string | null
+          user_id?: string
+          username?: string | null
+        }
+        Relationships: []
+      }
+      odoo_sync_log: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          invoice_id: string | null
+          message: string | null
+          ok: boolean
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          message?: string | null
+          ok: boolean
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          message?: string | null
+          ok?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "odoo_sync_log_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pdf_parse_jobs: {
         Row: {
@@ -2047,6 +2226,7 @@ export type Database = {
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
       next_po_number: { Args: { _user_id: string }; Returns: string }
+      odoo_api_key_is_set: { Args: never; Returns: boolean }
       peppol_api_key_is_set: { Args: never; Returns: boolean }
       purge_test_data: {
         Args: never

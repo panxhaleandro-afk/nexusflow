@@ -4,6 +4,7 @@
 // - Authenticated user (manual "Générer maintenant"): processes only that user.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron, requireUser } from "../_shared/auth.ts";
+import { isFlatFeeDue, FLAT_FEE_LABELS } from "../_shared/flatFees.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,23 +50,31 @@ Deno.serve(async (req) => {
     .select("id, created_by, client_id, description, category, amount, vat_amount, markup_percent, expense_date")
     .eq("rebillable", true).eq("invoiced", false).not("client_id", "is", null)
     .lte("expense_date", end).eq("is_test_data", false);
-  if (onlyUser) { teQ = teQ.eq("created_by", onlyUser); exQ = exQ.eq("created_by", onlyUser); }
+  let ffQ = admin.from("client_flat_fees").select("*").eq("active", true);
+  if (onlyUser) { teQ = teQ.eq("created_by", onlyUser); exQ = exQ.eq("created_by", onlyUser); ffQ = ffQ.eq("created_by", onlyUser); }
 
-  const [{ data: entries, error: e1 }, { data: expenses, error: e2 }] = await Promise.all([teQ, exQ]);
-  if (e1 || e2) return json({ error: (e1 || e2)!.message }, 500);
+  const [{ data: entries, error: e1 }, { data: expenses, error: e2 }, { data: allFees, error: e3 }] = await Promise.all([teQ, exQ, ffQ]);
+  if (e1 || e2 || e3) return json({ error: (e1 || e2 || e3)!.message }, 500);
+  const fees = (allFees ?? []).filter((f: any) => isFlatFeeDue(f, period));
 
   // Group by user -> client
-  const groups = new Map<string, { user: string; client: string; entries: any[]; expenses: any[] }>();
+  const groups = new Map<string, { user: string; client: string; entries: any[]; expenses: any[]; fees: any[] }>();
   const key = (u: string, c: string) => `${u}|${c}`;
   for (const e of entries ?? []) {
     const k = key(e.created_by, e.client_id);
-    if (!groups.has(k)) groups.set(k, { user: e.created_by, client: e.client_id, entries: [], expenses: [] });
+    if (!groups.has(k)) groups.set(k, { user: e.created_by, client: e.client_id, entries: [], expenses: [], fees: [] });
     groups.get(k)!.entries.push(e);
   }
   for (const x of expenses ?? []) {
     const k = key(x.created_by, x.client_id);
-    if (!groups.has(k)) groups.set(k, { user: x.created_by, client: x.client_id, entries: [], expenses: [] });
+    if (!groups.has(k)) groups.set(k, { user: x.created_by, client: x.client_id, entries: [], expenses: [], fees: [] });
     groups.get(k)!.expenses.push(x);
+  }
+
+  for (const f of fees) {
+    const k = key(f.created_by, f.client_id);
+    if (!groups.has(k)) groups.set(k, { user: f.created_by, client: f.client_id, entries: [], expenses: [], fees: [] });
+    groups.get(k)!.fees.push(f);
   }
 
   const perUser = new Map<string, { created: any[]; errors: string[] }>();
@@ -77,6 +86,10 @@ Deno.serve(async (req) => {
     try {
       const { data: client } = await admin.from("clients").select("company_name, payment_delay_days").eq("id", g.client).single();
       const lines: any[] = [];
+      for (const f of g.fees) {
+        const amt = r2(Number(f.amount));
+        lines.push({ flat_fee_id: f.id, description: `${f.label} — forfait ${FLAT_FEE_LABELS[f.frequency] ?? ""} (${periodLabel})`, quantity: 1, unit_price: amt, vat_rate: Number(f.vat_rate), line_total: amt });
+      }
       for (const e of g.entries.sort((a, b) => a.date.localeCompare(b.date))) {
         const qty = r2(e.duration_minutes / 60);
         const price = Number(e.hourly_rate || 0);
@@ -105,7 +118,8 @@ Deno.serve(async (req) => {
       if (lErr) throw lErr;
       if (g.entries.length) await admin.from("time_entries").update({ invoiced: true, invoiced_at: new Date().toISOString() }).in("id", g.entries.map((e) => e.id));
       if (g.expenses.length) await admin.from("expenses").update({ invoiced: true, invoice_id: inv.id }).in("id", g.expenses.map((x) => x.id));
-      bucket.created.push({ invoice_id: inv.id, invoice_number: inv.invoice_number, client: client?.company_name, total: r2(subtotal + vat), entries: g.entries.length, expenses: g.expenses.length });
+      if (g.fees.length) await admin.from("client_flat_fees").update({ last_billed_period: period }).in("id", g.fees.map((f) => f.id));
+      bucket.created.push({ invoice_id: inv.id, invoice_number: inv.invoice_number, client: client?.company_name, total: r2(subtotal + vat), entries: g.entries.length, expenses: g.expenses.length, fees: g.fees.length });
     } catch (err: any) {
       bucket.errors.push(`${g.client}: ${err?.message ?? err}`);
     }

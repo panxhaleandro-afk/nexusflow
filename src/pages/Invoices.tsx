@@ -49,6 +49,7 @@ import { useSuppliers } from "@/hooks/useSuppliers";
 import { Wallet, Paperclip } from "lucide-react";
 import QuickRebillableExpenseForm from "@/components/QuickRebillableExpenseForm";
 import MonthlyBillingCalendar from "@/components/MonthlyBillingCalendar";
+import { OdooInvoiceButton } from "@/components/OdooInvoiceButton";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -799,6 +800,7 @@ export default function Invoices() {
                             clientParticipantId={inv.clients?.peppol_participant_id ?? null}
                           />
                           <PeppolHistoryButton invoiceId={inv.id} invoiceNumber={inv.invoice_number} />
+                          <OdooInvoiceButton invoice={inv} />
                           {(inv.status === "sent" || inv.status === "paid") && (
                             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setCreditNoteInvoiceId(inv.id)} title="Note de crédit">
                               <FileX className="h-4 w-4" />

@@ -29,6 +29,13 @@
       "when": 1795872112113,
       "tag": "0003_restrict_public_settings_and_contact_submissions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795875060601,
+      "tag": "0004_odoo_integration",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,7 @@ import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useToast } from "@/hooks/use-toast";
 import { buildVatEmail, buildVaEmail, vaDueDate, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
 import { buildEpcPayload, epcQrDataUrl } from "@/lib/vat/epcQr";
-import { isValidOgm, formatOgm, ogmDigits } from "@/lib/vat/ogm";
+import { isValidOgm, formatOgm, ogmDigits, resolveFiscalOgm } from "@/lib/vat/ogm";
 
 interface Props {
   open: boolean;
@@ -109,6 +109,10 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     return () => { live = false; };
   }, [epc]);
 
+  useEffect(() => {
+    if (client) setOgm(resolveFiscalOgm(kind, client, parsed?.documentType === kind || (!parsed?.documentType && kind === "vat") ? parsed?.ogm : null) ?? "");
+  }, [clientId, kind]);
+
   const kindRef = { current: kind } as { current: "vat" | "va" };
   const pickClient = (id: string, docOgm?: string | null) => {
     setClientId(id);
@@ -116,8 +120,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     if (!c) return;
     setLang(((c.preferred_language as VatLang) || "fr"));
     setRecipient(c.email || "");
-    const ref = kindRef.current === "va" ? c.va_payment_reference : c.vat_payment_reference;
-    if (!docOgm && ref) setOgm(formatOgm(ref));
+    setOgm(resolveFiscalOgm(kindRef.current, c, docOgm) ?? "");
     const cat = kindRef.current === "va" ? "advance_payment" : "vat_return";
     const open = (deadlines as any[]).filter((d) => d.client_id === id && d.category === cat && d.status !== "completed")
       .sort((a, b) => a.due_date.localeCompare(b.due_date));

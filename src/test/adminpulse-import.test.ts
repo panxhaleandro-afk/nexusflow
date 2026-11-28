@@ -1,10 +1,51 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import * as XLSX from "xlsx";
+import { fiscalOgm, resolveFiscalOgm } from "@/lib/vat/ogm";
 import { autoMapping, matchClient, parseCsv, parseDate, parseDuration, parseNumber, previewRows, readSource, text } from "@/lib/adminpulse/import";
 
 const options = { headerRow: 1, unit: "hours" as const, hash: "abc", sheet: "CSV", clients: [{ id: "client1", company_name: "Client exemple", vat_number: "BE0123456789" }], update: false };
 describe("AdminPulse file import", () => {
+  it("imports a client with only a name and no optional fields", () => {
+    const [row] = previewRows([["Nom"], ["Client incomplet"]], { company_name: 0 }, "clients", options);
+    expect(row.errors).toEqual([]);
+    expect(row.action).toBe("Créer");
+    expect(row.values).toEqual({ company_name: "Client incomplet" });
+  });
+  it("maps the supplied Relations headings and converts the next AGM date to its month", () => {
+    const headers = ["Code client", "Nom", "Numéro de TVA", "GSM", "Référent", "Rue", "Lieu", "Prochaine Assemblée Générale", "Date de création", "Type", "Langue"];
+    const mapping = autoMapping(headers, "clients");
+    expect(mapping).toMatchObject({ source_id: 0, company_name: 1, vat_number: 2, phone: 3, contact_person: 4, address: 5, city: 6, ago_month: 7, start_date: 8 });
+    const [row] = previewRows([headers, ["31", "Polyserco", "BE0851927541", "123", "Responsable", "Rue", "Bruxelles", "15/06/2027", "28/11/2026", "Société", "Français"]], mapping, "clients", options);
+    expect(row.errors).toEqual([]);
+    expect(row.values).toMatchObject({ company_number: "0851927541", ago_month: "6", start_date: "2026-11-28", client_type: "business", preferred_language: "fr", vat_payment_reference: "085192754115", va_payment_reference: "085192754115" });
+  });
+  it("does not block client intake on optional unknown categories or invalid dates", () => {
+    const [row] = previewRows([["Nom", "Type", "Langue", "Date"], ["À compléter", "Prospect", "Autre", "inconnue"]], { company_name: 0, client_type: 1, preferred_language: 2, start_date: 3 }, "clients", options);
+    expect(row.errors).toEqual([]);
+    expect(row.action).toBe("Créer");
+    expect(row.warnings).toHaveLength(3);
+    expect(row.values.adminpulse_incomplete_fields).toEqual({ client_type: "Prospect", preferred_language: "Autre", start_date: "inconnue" });
+  });
+  it("uses the official SPF enterprise calculation for both TVA and company VA", () => {
+    expect(fiscalOgm("BE 0851.927.541")).toBe("+++085/1927/54115+++");
+    expect(resolveFiscalOgm("vat", { vat_number: "BE0851927541" })).toBe("+++085/1927/54115+++");
+    expect(resolveFiscalOgm("va", { vat_number: "BE0851927541", client_type: "business" })).toBe("+++085/1927/54115+++");
+    expect(fiscalOgm("BE0851927542")).toBeNull();
+    expect(fiscalOgm("J12345678A")).toBeNull();
+  });
+  it("prioritizes official references and never computes an individual's VA reference from VAT", () => {
+    expect(resolveFiscalOgm("vat", { vat_number: "BE0851927541" }, "123456789003")).toBe("+++123/4567/89003+++");
+    expect(resolveFiscalOgm("va", { vat_number: "BE0851927541", client_type: "physical_person" })).toBeNull();
+  });
+  it("does not overwrite saved fiscal references during a later client import", () => {
+    const [row] = previewRows([["Nom", "TVA"], ["Client", "BE0851927541"]], { company_name: 0, vat_number: 1 }, "clients", {
+      ...options, update: true, clients: [{ id: "existing", company_name: "Client", vat_number: "BE0851927541" }],
+    });
+    expect(row.action).toBe("Mettre à jour");
+    expect(row.values.vat_payment_reference).toBeUndefined();
+    expect(row.values.va_payment_reference).toBeUndefined();
+  });
   it("CSV handles quotes, semicolons and embedded newlines", () => {
     expect(parseCsv('Nom;Note\r\n"Client; exemple";"Première ligne\nDeuxième ligne"')).toEqual([["Nom", "Note"], ["Client; exemple", "Première ligne\nDeuxième ligne"]]);
   });
@@ -54,7 +95,11 @@ describe("AdminPulse file import", () => {
   });
   it("recomputes results when column mapping changes", () => {
     const grid = [["Nom", "Email"], ["Test", "invalid"]];
-    expect(previewRows(grid, { company_name: 0, email: 1 }, "clients", options)[0].errors).toContain("E-mail invalide");
+    const row = previewRows(grid, { company_name: 0, email: 1 }, "clients", options)[0];
+    expect(row.errors).toEqual([]);
+    expect(row.warnings).toContain("E-mail invalide : à compléter");
+    expect(row.values.email).toBeUndefined();
+    expect(row.values.adminpulse_incomplete_fields).toEqual({ email: "invalid" });
     expect(previewRows(grid, { company_name: 0 }, "clients", options)[0].errors).toEqual([]);
   });
   it("points errors to original rows and counts the entire input", () => {

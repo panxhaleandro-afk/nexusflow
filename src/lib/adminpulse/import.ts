@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
+import { resolveFiscalOgm, ogmDigits } from "@/lib/vat/ogm";
 
 export type ImportKind = "clients" | "time" | "history";
 export type Cell = XLSX.CellObject | string | number | null;
@@ -11,7 +12,7 @@ const identity = [
   field("source_id", "Identifiant AdminPulse", ["id", "relation id", "relationid", "dossiernummer", "code client"]),
   field("company_name", "Nom du client", ["name", "naam", "nom", "company", "dénomination", "relation", "client", "relation name"], true),
   field("company_number", "Numéro BCE / entreprise", ["enterprise number", "company number", "ondernemingsnummer", "bce", "kbo"]),
-  field("vat_number", "Numéro TVA / NIPT", ["vat", "vatnumber", "btw nummer", "btwnummer", "tva", "nipt"]),
+  field("vat_number", "Numéro TVA / NIPT", ["vat", "vatnumber", "btw nummer", "btwnummer", "tva", "nipt", "Numéro de TVA"]),
 ];
 const reference = [
   field("client_ref", "Identifiant AdminPulse du client", ["relationid", "relation id", "client id", "dossiernummer"]),
@@ -20,16 +21,15 @@ const reference = [
 ];
 export const FIELDS: Record<ImportKind, Field[]> = {
   clients: [...identity,
-    field("email", "E-mail", ["emailaddress", "e-mailadres"]), field("phone", "Téléphone", ["telephone", "telefoon", "phone number"]),
-    field("contact_person", "Personne de contact", ["contact", "contactperson"]), field("address", "Adresse", ["street", "adres"]),
-    field("postal_code", "Code postal", ["postcode", "zip"]), field("city", "Commune", ["ville", "stad", "gemeente"]),
+    field("email", "E-mail", ["emailaddress", "e-mailadres"]), field("phone", "Téléphone", ["telephone", "telefoon", "phone number", "GSM"]),
+    field("contact_person", "Personne de contact", ["contact", "contactperson", "Référent"]), field("address", "Adresse", ["street", "adres", "Rue"]),
+    field("postal_code", "Code postal", ["postcode", "zip"]), field("city", "Commune", ["ville", "stad", "gemeente", "Lieu"]),
     field("country", "Pays", ["land", "country"]), field("client_type", "Type de client", ["type", "relation type"]),
     field("legal_form", "Forme juridique", ["rechtsvorm", "legal form"]), field("vat_frequency", "Périodicité TVA", ["vat frequency", "btw periodiciteit"]),
-    field("tax_regime", "Régime fiscal", ["tax regime"]), field("ago_month", "Mois AGO", ["ago", "agm month"]),
+    field("tax_regime", "Régime fiscal", ["tax regime"]), field("ago_month", "Mois AGO", ["ago", "agm month", "Prochaine Assemblée Générale"]),
     field("payment_delay_days", "Délai de paiement (jours)", ["payment term", "betalingstermijn"]),
-    field("preferred_language", "Langue", ["language", "taal"]), field("start_date", "Début d’activité", ["start date"]),
+    field("preferred_language", "Langue", ["language", "taal"]), field("start_date", "Début d’activité", ["start date", "Date de création"]),
     field("date_of_birth", "Date de naissance", ["birth date", "geboortedatum"]), field("nace_codes", "Codes NACE", ["nace"]),
-    field("vat_payment_reference", "Communication TVA", ["vat payment reference"]), field("va_payment_reference", "Communication VA", ["va payment reference"]),
   ],
   time: [field("source_id", "Identifiant de la prestation", ["id", "registrationid", "time entry id"]), ...reference,
     field("date", "Date de prestation", ["date", "datum", "registration date"], true),
@@ -157,7 +157,7 @@ export function matchClient(values: Record<string, unknown>, clients: MatchClien
   const matches = identifier ? clients.filter(c => [c.vat_number, c.company_number].some(v => normalize(v ?? "").replace(/^be/, "") === identifier)) : clients.filter(c => c.company_name.trim().toLowerCase() === String(values.company_name ?? "").trim().toLowerCase());
   return matches;
 }
-export type PreviewRow = { record: number; values: Record<string, unknown>; errors: string[]; action: string; source_key: string };
+export type PreviewRow = { record: number; values: Record<string, unknown>; errors: string[]; warnings: string[]; action: string; source_key: string };
 export function previewRows(grid: Cell[][], mapping: Record<string, number>, kind: ImportKind, options: {
   headerRow: number; unit: "hours" | "minutes" | "excel"; hash: string; sheet: string;
   clients: MatchClient[]; sourceClients?: Record<string, string>; update: boolean;
@@ -173,14 +173,20 @@ export function previewRows(grid: Cell[][], mapping: Record<string, number>, kin
     const record = options.headerRow + offset + 1;
     const values: Record<string, unknown> = {};
     const errors: string[] = [];
+    const warnings: string[] = [];
+    const incomplete: Record<string, unknown> = {};
+    const omit = (key: string, message: string) => { incomplete[key] = values[key]; delete values[key]; warnings.push(message); };
     const read = (key: string) => cells[mapping[key]];
     for (const [key] of Object.entries(mapping)) if (text(read(key))) values[key] = text(read(key));
     if (cells.length !== header.length) errors.push(`Nombre de colonnes incorrect (${cells.length} au lieu de ${header.length})`);
     const attempt = (fn: () => void) => { try { fn(); } catch (e) { errors.push(e instanceof Error ? e.message : "Valeur invalide"); } };
     for (const f of FIELDS[kind].filter(f => f.required)) if (!text(read(f.key))) errors.push(`${f.label} manquant`);
-    for (const key of ["date", "start_date", "date_of_birth"]) if (text(read(key))) attempt(() => { values[key] = parseDate(read(key)); });
+    for (const key of ["date", "start_date", "date_of_birth"]) if (text(read(key))) {
+      if (kind === "clients") { try { values[key] = parseDate(read(key)); } catch { omit(key, `${FIELDS.clients.find(f => f.key === key)?.label} à compléter`); } }
+      else attempt(() => { values[key] = parseDate(read(key)); });
+    }
     if (kind === "clients") {
-      if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(values.email))) errors.push("E-mail invalide");
+      if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(values.email))) omit("email", "E-mail invalide : à compléter");
       if (values.country) {
         const countries: Record<string, string> = { be: "Belgium", belgique: "Belgium", belgie: "Belgium", belgium: "Belgium", al: "Albania", albanie: "Albania", albania: "Albania" };
         values.country = countries[normalize(String(values.country))] ?? values.country;
@@ -191,17 +197,27 @@ export function previewRows(grid: Cell[][], mapping: Record<string, number>, kin
         if (/^\d{10}$/.test(vat) && (!values.country || values.country === "Belgium")) vat = `BE${vat}`;
         values.vat_number = vat;
       }
+      if (!values.company_number && /^BE\d{10}$/.test(String(values.vat_number ?? ""))) values.company_number = String(values.vat_number).slice(2);
+      if (/^BE\d{10}$/.test(String(values.company_number ?? ""))) values.company_number = String(values.company_number).slice(2);
       const maps: Record<string, Record<string, string>> = {
-        client_type: { business: "business", company: "business", societe: "business", entreprise: "business", physicalperson: "physical_person", personnephysique: "physical_person", particulier: "physical_person" },
+        client_type: { business: "business", company: "business", societe: "business", entreprise: "business", physicalperson: "physical_person", personnephysique: "physical_person", particulier: "physical_person", personne: "physical_person", particulierpersonnephysique: "physical_person", rechtspersoon: "business", vennootschap: "business", natuurlijkpersoon: "physical_person" },
         vat_frequency: { monthly: "monthly", mensuel: "monthly", mensuelle: "monthly", maandelijks: "monthly", quarterly: "quarterly", trimestriel: "quarterly", trimestrielle: "quarterly", driemaandelijks: "quarterly" },
         preferred_language: { fr: "fr", francais: "fr", french: "fr", nl: "nl", nederlands: "nl", neerlandais: "nl", en: "en", english: "en", anglais: "en" },
       };
-      for (const [key, map] of Object.entries(maps)) if (values[key]) { const mapped = map[normalize(String(values[key]))]; if (mapped) values[key] = mapped; else errors.push(`${FIELDS.clients.find(f => f.key === key)?.label} non reconnu`); }
+      for (const [key, map] of Object.entries(maps)) if (values[key]) { const mapped = map[normalize(String(values[key]))]; if (mapped) values[key] = mapped; else omit(key, `${FIELDS.clients.find(f => f.key === key)?.label} non reconnu : à compléter`); }
       for (const key of ["payment_delay_days", "ago_month"]) if (values[key]) {
-        const n = parseNumber(read(key));
-        if (!Number.isInteger(n) || n < (key === "ago_month" ? 1 : 0) || n > (key === "ago_month" ? 12 : 365)) errors.push(`${key === "ago_month" ? "Mois AGO" : "Délai de paiement"} invalide`);
+        let n = parseNumber(read(key));
+        if (key === "ago_month" && normalize(text(header[mapping[key]])) === normalize("Prochaine Assemblée Générale")) {
+          try { n = Number(parseDate(read(key)).slice(5, 7)); } catch { n = NaN; }
+        }
+        if (!Number.isInteger(n) || n < (key === "ago_month" ? 1 : 0) || n > (key === "ago_month" ? 12 : 365)) omit(key, `${key === "ago_month" ? "Mois AGO" : "Délai de paiement"} invalide : à compléter`);
         else values[key] = key === "ago_month" ? String(n) : n;
       }
+      for (const fiscalKind of ["vat", "va"] as const) {
+        const ref = resolveFiscalOgm(fiscalKind, values);
+        if (ref) values[fiscalKind === "vat" ? "vat_payment_reference" : "va_payment_reference"] = ogmDigits(ref);
+      }
+      if (Object.keys(incomplete).length) values.adminpulse_incomplete_fields = incomplete;
       if (values.nace_codes) values.nace_codes = String(values.nace_codes).split(/[;,|]/).map(s => s.trim()).filter(Boolean);
     }
     if (kind === "time") {
@@ -220,9 +236,16 @@ export function previewRows(grid: Cell[][], mapping: Record<string, number>, kin
     let action = kind === "clients" ? (matches.length ? options.update ? "Mettre à jour" : "Conserver" : "Créer") : "Importer";
     if (matches.length > 1) errors.push("Plusieurs clients correspondent : utilisez un identifiant AdminPulse unique");
     if (kind !== "clients" && matches.length !== 1) errors.push("Client introuvable : importez d’abord sa fiche client");
-    if (matches.length === 1) values.client_id = matches[0].id;
+    if (matches.length === 1) {
+      values.client_id = matches[0].id;
+      // A later client import must not replace an official payment reference.
+      if (kind === "clients") {
+        delete values.vat_payment_reference;
+        delete values.va_payment_reference;
+      }
+    }
     if (errors.length) action = "Ignorer";
-    return [{ record, values, errors, action, source_key }];
+    return [{ record, values, errors, warnings, action, source_key }];
   });
   if (rows.length > MAX_ROWS) throw new Error("Maximum 10 000 lignes par import.");
   return rows;

@@ -3,7 +3,7 @@
 Facturation Odoo et forfaits : déjà faits, repris plus tard. Ce plan reprend les autres actions de l'audit, dans l'ordre proposé.
 
 ## Étape 1 — Lecture des déclarations TVA (PDF / XML) → e-mail au client (priorité)
-- Zone « glisser-déposer » sur la page Échéances et dans l'envoi d'e-mail : on dépose l'accusé Intervat (PDF) ou le fichier XML de déclaration.
+- Zone « glisser-déposer » sur la page Échéances et dans l'envoi d'e-mail : on dépose l’accusé Intervat (PDF), le XML Intervat ou le XML du logiciel comptable.
 - Le fichier est lu automatiquement : client reconnu par son numéro de TVA, période, montants des cases 71 (à payer) et 72 (à récupérer).
 - Écran de contrôle : vous vérifiez ou corrigez les montants avant envoi.
 - E-mail prêt à envoyer dans la langue du client (FR/NL/EN), avec montant, date limite de paiement (le 20 du mois suivant), compte du SPF Finances et communication structurée.

@@ -1,3 +1,4 @@
+import { billingClientId, sourceDescription, type BillingClient } from "../../supabase/functions/_shared/billingClient";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -32,6 +33,7 @@ interface SellerInfo {
 
 interface Options {
   periodLabel: string;
+  billingClients?: BillingClient[];
   /** When all entries belong to a single client, pass its name to title the document. */
   clientFilterName?: string | null;
   /** Optional human-readable summary of active filters (mandate, status...). */
@@ -225,8 +227,8 @@ export async function generateTimesheetPdf(
   type Group = { name: string; rows: TimesheetEntry[]; totalMin: number; totalAmount: number };
   const groups: Record<string, Group> = {};
   for (const e of entries) {
-    const key = e.client_id || "__none";
-    const name = e.clients?.company_name || "Sans client";
+    const key = e.client_id ? billingClientId(e.client_id, options.billingClients ?? []) : "__none";
+    const name = options.billingClients?.find((c) => c.id === key)?.company_name || e.clients?.company_name || "Sans client";
     if (!groups[key]) groups[key] = { name, rows: [], totalMin: 0, totalAmount: 0 };
     groups[key].rows.push(e);
     groups[key].totalMin += e.duration_minutes || 0;
@@ -261,7 +263,7 @@ export async function generateTimesheetPdf(
     const sortedRows = [...g.rows].sort((a, b) => a.date.localeCompare(b.date));
     const body = sortedRows.map((e) => [
       fmtDate(e.date),
-      e.description || "—",
+      e.client_id ? sourceDescription(e.description || "—", e.client_id, billingClientId(e.client_id, options.billingClients ?? []), options.billingClients ?? []) : e.description || "—",
       e.client_mandates ? MANDATE_LABELS[e.client_mandates.mandate_type] || e.client_mandates.mandate_type : "—",
       fmtDuration(e.duration_minutes),
       e.hourly_rate ? fmtCurrency(e.hourly_rate) : "—",

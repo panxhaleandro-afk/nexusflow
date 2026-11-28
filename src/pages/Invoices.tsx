@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { billingClientId, sourceDescription } from "../../supabase/functions/_shared/billingClient";
 import { isInvoiceableTimeEntry } from "@/lib/timeApproval";
 import { advanceDeductions } from "@/lib/advances";
 import { useQuery as useRQ } from "@tanstack/react-query";
@@ -141,10 +142,11 @@ export default function Invoices() {
   useEffect(() => {
     const prep = searchParams.get("prepare");
     if (!prep) return;
-    setSelectedClientId(prep);
+    if (!clients.length) return;
+    setSelectedClientId(billingClientId(prep, clients));
     setDialogOpen(true);
     setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete("prepare"); return n; }, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, clients]);
   const [groupByCategory, setGroupByCategory] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("invoice_group_by_category") === "1";
@@ -267,7 +269,7 @@ export default function Invoices() {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
+        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines!invoice_lines_invoice_id_fkey(*)")
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
@@ -333,7 +335,7 @@ export default function Invoices() {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city, peppol_endpoint_id), invoice_lines(*)")
+        .select("*, clients(company_name, vat_number, address, postal_code, city, peppol_endpoint_id), invoice_lines!invoice_lines_invoice_id_fkey(*)")
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
@@ -372,15 +374,15 @@ export default function Invoices() {
     const uninvoiced = (entries as any[]).filter((e) => isInvoiceableTimeEntry(e));
     const grouped: Record<string, { name: string; entries: any[]; expenseCount: number; total: number }> = {};
     for (const e of uninvoiced) {
-      const cid = e.client_id;
-      if (!grouped[cid]) grouped[cid] = { name: e.clients?.company_name || "Unknown", entries: [], expenseCount: 0, total: 0 };
+      const cid = billingClientId(e.client_id, clients);
+      if (!grouped[cid]) grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Unknown", entries: [], expenseCount: 0, total: 0 };
       grouped[cid].entries.push(e);
       const amount = e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0;
       grouped[cid].total += amount;
     }
     for (const expense of expenses) {
-      const cid = expense.client_id;
-      if (!cid || !expense.rebillable || expense.invoiced) continue;
+      if (!expense.client_id || !expense.rebillable || expense.invoiced) continue;
+      const cid = billingClientId(expense.client_id, clients);
       if (!grouped[cid]) {
         grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Client", entries: [], expenseCount: 0, total: 0 };
       }
@@ -392,7 +394,7 @@ export default function Invoices() {
 
   const selectedEntries = selectedClientId ? uninvoicedByClient[selectedClientId]?.entries || [] : [];
   const rebillableExpenses = selectedClientId
-    ? (expenses as any[]).filter((x) => x.client_id === selectedClientId && x.rebillable && !x.invoiced)
+    ? (expenses as any[]).filter((x) => x.client_id && billingClientId(x.client_id, clients) === selectedClientId && x.rebillable && !x.invoiced)
     : [];
   const [excludedExpenseIds, setExcludedExpenseIds] = useState<Set<string>>(new Set());
   const selectedExpenses = rebillableExpenses.filter((x) => !excludedExpenseIds.has(x.id));
@@ -404,7 +406,7 @@ export default function Invoices() {
       : 21;
     return {
       expense_id: x.id,
-      description: `Frais refacturés — ${x.description || x.category} (${format(new Date(x.expense_date), "dd/MM/yyyy")})`,
+      description: sourceDescription(`Frais refacturés — ${x.description || x.category} (${format(new Date(x.expense_date), "dd/MM/yyyy")})`, x.client_id, selectedClientId, clients),
       quantity: 1,
       unit_price: parseFloat(base.toFixed(2)),
       vat_rate: rate,
@@ -449,12 +451,14 @@ export default function Invoices() {
   const buildMergedLines = (entries: any[]): MergedLine[] => {
     const groups = new Map<string, any[]>();
     for (const e of entries) {
-      const key = e.client_mandates?.mandate_type || "other";
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(e);
+      const key = `${e.client_id}|${e.client_mandates?.mandate_type || "other"}`;
+      const group = groups.get(key) ?? [];
+      group.push(e);
+      groups.set(key, group);
     }
     const out: MergedLine[] = [];
-    for (const [key, list] of groups) {
+    for (const [, list] of groups) {
+      const key = list[0].client_mandates?.mandate_type || "other";
       const totalHours = list.reduce((s, e) => s + (e.duration_minutes || 0) / 60, 0);
       const lineTotal = list.reduce((s, e) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
       const unitPrice = totalHours > 0 ? lineTotal / totalHours : 0;
@@ -465,7 +469,7 @@ export default function Invoices() {
         ? format(new Date(minD), "dd/MM/yyyy")
         : `du ${format(new Date(minD), "dd/MM/yyyy")} au ${format(new Date(maxD), "dd/MM/yyyy")}`;
       out.push({
-        description: `${mandateLabels[key] || key} — prestations ${range}`,
+        description: sourceDescription(`${mandateLabels[key] || key} — prestations ${range}`, list[0].client_id, selectedClientId, clients),
         quantity: parseFloat(totalHours.toFixed(2)),
         unit_price: parseFloat(unitPrice.toFixed(2)),
         vat_rate: 21,
@@ -475,7 +479,7 @@ export default function Invoices() {
     return out;
   };
 
-  const groupedPreview = useMemo(() => buildMergedLines(selectedEntries), [selectedEntries]);
+  const groupedPreview = useMemo(() => buildMergedLines(selectedEntries), [selectedEntries, selectedClientId, clients]);
 
   const toggleGroupBy = (v: boolean) => {
     setGroupByCategory(v);
@@ -491,17 +495,24 @@ export default function Invoices() {
         ? buildMergedLines(selectedEntries)
         : selectedEntries.map((e: any) => ({
             time_entry_id: e.id,
-            description: `${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`,
+            description: sourceDescription(`${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`, e.client_id, selectedClientId, clients),
             quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
             unit_price: e.hourly_rate || 0,
             vat_rate: 21,
             line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
           }));
       if (groupByCategory && expenseLines.length > 1) {
-        const byRate = new Map<number, number>();
-        for (const l of expenseLines) byRate.set(l.vat_rate, (byRate.get(l.vat_rate) || 0) + l.line_total);
-        for (const [rate, amt] of byRate) {
-          lines.push({ description: "Frais refacturés", quantity: 1, unit_price: parseFloat(amt.toFixed(2)), vat_rate: rate, line_total: parseFloat(amt.toFixed(2)) });
+        const groups = new Map<string, { source: string; rate: number; amount: number }>();
+        for (const expense of selectedExpenses) {
+          const line = expenseLine(expense);
+          const key = `${expense.client_id}|${line.vat_rate}`;
+          const group = groups.get(key) ?? { source: expense.client_id, rate: line.vat_rate, amount: 0 };
+          group.amount += line.line_total;
+          groups.set(key, group);
+        }
+        for (const group of groups.values()) {
+          const amount = Number(group.amount.toFixed(2));
+          lines.push({ description: sourceDescription("Frais refacturés", group.source, selectedClientId, clients), quantity: 1, unit_price: amount, vat_rate: group.rate, line_total: amount });
         }
       } else {
         lines.push(...expenseLines);
@@ -998,7 +1009,7 @@ export default function Invoices() {
 
       {/* Create invoice dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Créer une facture depuis les prestations</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -1044,7 +1055,7 @@ export default function Invoices() {
                     : selectedEntries.map((e: any) => (
                         <div key={e.id} className="flex items-center justify-between p-2 text-sm">
                           <div className="flex-1 min-w-0">
-                            <span className="truncate">{e.description || "Prestation"}</span>
+                            <span className="truncate">{sourceDescription(e.description || "Prestation", e.client_id, selectedClientId, clients)}</span>
                             <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
                           </div>
                           <span className="shrink-0 ml-2 font-mono text-xs">
@@ -1070,7 +1081,7 @@ export default function Invoices() {
                                 setExcludedExpenseIds(n);
                               }}
                             />
-                            <span className="truncate">{x.description || x.category}</span>
+                            <span className="truncate">{sourceDescription(x.description || x.category, x.client_id, selectedClientId, clients)}</span>
                             <span className="text-xs text-muted-foreground">{format(new Date(x.expense_date), "dd/MM")}</span>
                             {x.document_path && (
                               <button

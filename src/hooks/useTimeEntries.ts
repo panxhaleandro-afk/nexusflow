@@ -1,3 +1,4 @@
+import { sourceDescription } from "../../supabase/functions/_shared/billingClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -58,7 +59,7 @@ export function useUpdateTimeEntry() {
       // Sync any draft invoice lines linked to this time entry
       const { data: linkedLines } = await supabase
         .from("invoice_lines")
-        .select("id, invoice_id, vat_rate, invoices!inner(id, status)")
+        .select("id, invoice_id, vat_rate, invoices!inner(id, status, client_id)")
         .eq("time_entry_id", id);
 
       const draftInvoiceIds = new Set<string>();
@@ -72,7 +73,12 @@ export function useUpdateTimeEntry() {
         const dateStr = new Date(entry.date).toLocaleDateString("fr-BE", {
           day: "2-digit", month: "2-digit", year: "numeric",
         });
-        const description = `${entry.description || "Time entry"} (${dateStr})`;
+        let description = `${entry.description || "Time entry"} (${dateStr})`;
+        if (entry.client_id && entry.client_id !== line.invoices.client_id) {
+          const { data: source, error: sourceError } = await supabase.from("clients").select("id, company_name").eq("id", entry.client_id).single();
+          if (sourceError) throw sourceError;
+          description = sourceDescription(description, entry.client_id, line.invoices.client_id, [source]);
+        }
         await supabase
           .from("invoice_lines")
           .update({

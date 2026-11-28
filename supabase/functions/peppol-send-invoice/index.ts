@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
     // Load invoice + lines + client (RLS-scoped to user via JWT client)
     const { data: inv, error: invErr } = await supabase
       .from("invoices")
-      .select("*, invoice_lines(*), clients(*)")
+      .select("*, invoice_lines!invoice_lines_invoice_id_fkey(*), clients(*)")
       .eq("id", invoiceId)
       .eq("created_by", userId)
       .maybeSingle();

@@ -1,3 +1,4 @@
+import { billingClientId, sourceDescription } from "../../supabase/functions/_shared/billingClient";
 import { useState } from "react";
 import { useClients } from "@/hooks/useClients";
 import { useCreateInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
@@ -67,14 +68,15 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
     if (!canSubmit) return;
     try {
       // Calculate due_date from client's payment_delay_days
-      const selectedClient = (clients as any[]).find((c: any) => c.id === clientId);
+      const recipientId = billingClientId(clientId, clients);
+      const selectedClient = clients.find((c) => c.id === recipientId);
       const delayDays = (selectedClient as any)?.payment_delay_days ?? 30;
       const issueDate = new Date();
       const dueDate = new Date(issueDate);
       dueDate.setDate(dueDate.getDate() + delayDays);
 
       await createInvoice.mutateAsync({
-        client_id: clientId,
+        client_id: recipientId,
         invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
@@ -84,7 +86,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
         notes: notes || undefined,
         invoice_kind: isAdvance ? "advance" : "standard",
         lines: lines.map((l) => ({
-          description: l.description,
+          description: sourceDescription(l.description, clientId, recipientId, clients),
           quantity: l.quantity,
           unit_price: l.unit_price,
           vat_rate: l.vat_rate,
@@ -132,7 +134,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
               <SelectContent>
                 {clients.map((c: any) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.company_name}
+                    {c.company_name}{c.billing_client_id ? ` → ${clients.find((target) => target.id === c.billing_client_id)?.company_name || "Société liée"}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,6 +1,7 @@
 import { STATUS_META, normalizeStatus } from "@/lib/deadlineStatus";
 import { useParams, useNavigate } from "react-router-dom";
 import VatSubmissionsCard from "@/components/VatSubmissionsCard";
+import ClientEntityLinks from "@/components/ClientEntityLinks";
 import {
   useClient,
   useLinkedClient,
@@ -225,7 +226,7 @@ export default function ClientDetail() {
       <ClientEditDialog client={client} open={editOpen} onOpenChange={setEditOpen} />
 
       <Tabs defaultValue="overview">
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
@@ -239,6 +240,7 @@ export default function ClientDetail() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
+          <ClientEntityLinks key={`${client.id}-${client.linked_client_id}-${client.billing_client_id}`} client={client} />
           {/* AGO Deadline Indicator */}
           {agoDeadline && (agoDeadline.isOverdue || agoDeadline.isClose) && (
             <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${

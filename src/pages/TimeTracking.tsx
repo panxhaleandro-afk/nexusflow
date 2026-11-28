@@ -621,6 +621,7 @@ export default function TimeTracking() {
         { ...(companyProfile ?? {}), logoBase64 } as any,
         {
           periodLabel,
+          billingClients: clients,
           clientFilterName,
           filtersLabel: filterBits.length ? filterBits.join(" · ") : null,
         }

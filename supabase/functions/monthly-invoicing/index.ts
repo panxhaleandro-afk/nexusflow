@@ -4,6 +4,7 @@
 // - Authenticated user (manual "Générer maintenant"): processes only that user.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron, requireUser } from "../_shared/auth.ts";
+import { billingClientId, sourceDescription } from "../_shared/billingClient.ts";
 import { isFlatFeeDue, FLAT_FEE_LABELS } from "../_shared/flatFees.ts";
 
 const corsHeaders = {
@@ -37,7 +38,10 @@ Deno.serve(async (req) => {
     trigger = "manual";
   }
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const url = Deno.env.get("SUPABASE_URL");
+  const keyValue = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !keyValue) return json({ error: "Configuration manquante" }, 500);
+  const admin = createClient(url, keyValue);
   const { start, end, period } = previousMonth();
   const [y, m] = period.split("-").map(Number);
   const periodLabel = `${MONTHS_FR[m - 1]} ${y}`;
@@ -54,27 +58,28 @@ Deno.serve(async (req) => {
   if (onlyUser) { teQ = teQ.eq("created_by", onlyUser); exQ = exQ.eq("created_by", onlyUser); ffQ = ffQ.eq("created_by", onlyUser); }
 
   const [{ data: entries, error: e1 }, { data: expenses, error: e2 }, { data: allFees, error: e3 }] = await Promise.all([teQ, exQ, ffQ]);
-  if (e1 || e2 || e3) return json({ error: (e1 || e2 || e3)!.message }, 500);
+  const inputError = e1 || e2 || e3;
+  if (inputError) return json({ error: inputError.message }, 500);
   const fees = (allFees ?? []).filter((f: any) => isFlatFeeDue(f, period));
 
-  // Group by user -> client
+  const { data: billingClients, error: clientError } = await admin.from("clients").select("id, company_name, client_type, billing_client_id");
+  if (clientError) return json({ error: clientError.message }, 500);
+  const clients = billingClients ?? [];
+  // Preserve invoice ownership; consolidate each user's source dossiers by debtor.
   const groups = new Map<string, { user: string; client: string; entries: any[]; expenses: any[]; fees: any[] }>();
-  const key = (u: string, c: string) => `${u}|${c}`;
-  for (const e of entries ?? []) {
-    const k = key(e.created_by, e.client_id);
-    if (!groups.has(k)) groups.set(k, { user: e.created_by, client: e.client_id, entries: [], expenses: [], fees: [] });
-    groups.get(k)!.entries.push(e);
-  }
-  for (const x of expenses ?? []) {
-    const k = key(x.created_by, x.client_id);
-    if (!groups.has(k)) groups.set(k, { user: x.created_by, client: x.client_id, entries: [], expenses: [], fees: [] });
-    groups.get(k)!.expenses.push(x);
-  }
-
-  for (const f of fees) {
-    const k = key(f.created_by, f.client_id);
-    if (!groups.has(k)) groups.set(k, { user: f.created_by, client: f.client_id, entries: [], expenses: [], fees: [] });
-    groups.get(k)!.fees.push(f);
+  const add = (item: any, kind: "entries" | "expenses" | "fees") => {
+    const target = billingClientId(item.client_id, clients);
+    const k = `${item.created_by}|${target}`;
+    const group = groups.get(k) ?? { user: item.created_by, client: target, entries: [], expenses: [], fees: [] };
+    group[kind].push(item);
+    groups.set(k, group);
+  };
+  try {
+    for (const e of entries ?? []) add(e, "entries");
+    for (const x of expenses ?? []) add(x, "expenses");
+    for (const f of fees) add(f, "fees");
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Liaison de facturation invalide" }, 400);
   }
 
   const perUser = new Map<string, { created: any[]; errors: string[] }>();
@@ -82,23 +87,24 @@ Deno.serve(async (req) => {
 
   for (const g of groups.values()) {
     if (!perUser.has(g.user)) perUser.set(g.user, { created: [], errors: [] });
-    const bucket = perUser.get(g.user)!;
+    const bucket = perUser.get(g.user);
+    if (!bucket) continue;
     try {
       const { data: client } = await admin.from("clients").select("company_name, payment_delay_days").eq("id", g.client).single();
       const lines: any[] = [];
       for (const f of g.fees) {
         const amt = r2(Number(f.amount));
-        lines.push({ flat_fee_id: f.id, description: `${f.label} — forfait ${FLAT_FEE_LABELS[f.frequency] ?? ""} (${periodLabel})`, quantity: 1, unit_price: amt, vat_rate: Number(f.vat_rate), line_total: amt });
+        lines.push({ flat_fee_id: f.id, description: sourceDescription(`${f.label} — forfait ${FLAT_FEE_LABELS[f.frequency] ?? ""} (${periodLabel})`, f.client_id, g.client, clients), quantity: 1, unit_price: amt, vat_rate: Number(f.vat_rate), line_total: amt });
       }
       for (const e of g.entries.sort((a, b) => a.date.localeCompare(b.date))) {
         const qty = r2(e.duration_minutes / 60);
         const price = Number(e.hourly_rate || 0);
-        lines.push({ time_entry_id: e.id, description: `${e.description || "Prestation"} (${e.date.split("-").reverse().join("/")})`, quantity: qty, unit_price: price, vat_rate: 21, line_total: r2(qty * price) });
+        lines.push({ time_entry_id: e.id, description: sourceDescription(`${e.description || "Prestation"} (${e.date.split("-").reverse().join("/")})`, e.client_id, g.client, clients), quantity: qty, unit_price: price, vat_rate: 21, line_total: r2(qty * price) });
       }
       for (const x of g.expenses) {
         const base = r2(Number(x.amount) * (1 + Number(x.markup_percent || 0) / 100));
         const rate = Number(x.amount) > 0 && x.vat_amount != null ? Math.round((Number(x.vat_amount) / Number(x.amount)) * 100) : 21;
-        lines.push({ expense_id: x.id, description: `Frais refacturés — ${x.description || x.category} (${x.expense_date.split("-").reverse().join("/")})`, quantity: 1, unit_price: base, vat_rate: rate, line_total: base });
+        lines.push({ expense_id: x.id, description: sourceDescription(`Frais refacturés — ${x.description || x.category} (${x.expense_date.split("-").reverse().join("/")})`, x.client_id, g.client, clients), quantity: 1, unit_price: base, vat_rate: rate, line_total: base });
       }
       if (lines.length === 0) continue;
       const subtotal = r2(lines.reduce((s, l) => s + l.line_total, 0));

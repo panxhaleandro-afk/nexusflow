@@ -199,6 +199,7 @@ export function useUpdateClient() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
       queryClient.invalidateQueries({ queryKey: ["clients", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["time_entries"] });
       if (user) {
         supabase.from("audit_log").insert({
           user_id: user.id, action: "update_client", table_name: "clients",

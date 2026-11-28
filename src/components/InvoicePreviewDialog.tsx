@@ -68,7 +68,7 @@ export default function InvoicePreviewDialog({ open, onOpenChange, invoiceId, co
         const { supabase } = await import("@/integrations/supabase/client");
         const { data, error } = await supabase
           .from("invoices")
-          .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines(*)")
+          .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines!invoice_lines_invoice_id_fkey(*)")
           .eq("id", invoiceId)
           .single();
         if (error) throw error;

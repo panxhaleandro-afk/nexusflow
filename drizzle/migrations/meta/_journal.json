@@ -92,6 +92,13 @@
       "when": 1795885273387,
       "tag": "0012_adminpulse_private_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795893179803,
+      "tag": "0013_client_billing_entity",
+      "breakpoints": true
     }
   ]
 }

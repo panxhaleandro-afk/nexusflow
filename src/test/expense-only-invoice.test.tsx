@@ -4,6 +4,7 @@ import Invoices from '@/pages/Invoices';
 
 const state = vi.hoisted(() => ({
   entries: [] as any[], expenses: [] as any[],
+  clients: [] as any[],
   create: vi.fn().mockResolvedValue({ id: 'invoice' }),
 }));
 vi.mock('@/hooks/useSubscription', () => ({ useSubscription: () => ({ isFreemium: false }) }));
@@ -15,7 +16,9 @@ vi.mock('@/hooks/useInvoices', () => ({
 }));
 vi.mock('@/hooks/useTimeEntries', () => ({ useTimeEntries: () => ({ data: state.entries }) }));
 vi.mock('@/hooks/useExpenses', () => ({ useExpenses: () => ({ data: state.expenses }) }));
-vi.mock('@/hooks/useClients', () => ({ useClients: () => ({ data: [{ id: 'client', company_name: 'Frais seuls', payment_delay_days: 30 }] }) }));
+vi.mock('@/hooks/useClients', () => ({ useClients: () => ({ data: state.clients }) }));
+vi.mock('react-router-dom', () => ({ useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: [] }) }));
 vi.mock('@/hooks/useCompanyProfile', () => ({ useCompanyProfile: () => ({}) }));
 vi.mock('@/hooks/useSuppliers', () => ({ useSuppliers: () => ({ data: [] }) }));
 vi.mock('@/hooks/useCreditNotes', () => ({ useCreditNotes: () => ({ data: [] }) }));
@@ -39,6 +42,8 @@ vi.mock('@/components/ui/select', () => ({
 beforeEach(() => {
   state.create.mockClear();
   state.entries = [];
+  window.localStorage.clear();
+  state.clients = [{ id: 'client', company_name: 'Frais seuls', client_type: 'business', payment_delay_days: 30 }];
   state.expenses = [{ id: 'expense', client_id: 'client', rebillable: true, invoiced: false, amount: 50, vat_amount: 10.5, markup_percent: 10, description: 'Frais de justice', expense_date: '2026-11-15' }];
 });
 afterEach(cleanup);
@@ -50,6 +55,19 @@ async function open() {
 }
 
 describe('Expense-only manual invoicing', () => {
+  it.each([false, true])('bills linked hours and expenses to TipTong, grouping=%s', async (group) => {
+    state.clients = [{ id: 'client', company_name: 'TipTong', client_type: 'business', payment_delay_days: 15 }, { id: 'fedrik', company_name: 'Fedrik De Beul', client_type: 'individual', billing_client_id: 'client' }];
+    state.expenses[0].client_id = 'fedrik';
+    state.entries = [{ id: 'time', client_id: 'fedrik', billable: true, invoiced: false, approval_status: 'approved', duration_minutes: 90, hourly_rate: 80, date: '2026-11-15', description: 'Conseil' }, { id: 'draft', client_id: 'fedrik', billable: true, invoiced: false, approval_status: 'draft', duration_minutes: 60, hourly_rate: 80, date: '2026-11-15' }];
+    window.localStorage.setItem('invoice_group_by_category', group ? '1' : '0');
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Créer la facture' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    const payload = state.create.mock.calls[0][0];
+    expect(payload).toMatchObject({ client_id: 'client', subtotal: 175, vat_amount: 36.75, total: 211.75, time_entry_ids: ['time'], expense_ids: ['expense'] });
+    expect(payload.lines.every((line: any) => line.description.startsWith('Fedrik De Beul —'))).toBe(true);
+    expect(state.entries[0].client_id).toBe('fedrik');
+  });
   it('creates an expense-only invoice with markup, VAT and expense linkage', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Créer la facture' }));

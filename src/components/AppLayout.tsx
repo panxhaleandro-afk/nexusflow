@@ -13,7 +13,7 @@ export function AppLayout() {
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
         <AppSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="min-w-0 flex-1 flex flex-col">
           <header className="h-14 flex items-center justify-between border-b bg-background px-4" role="banner">
             <SidebarTrigger aria-label="Ouvrir/fermer le menu" />
             <GlobalSearch />

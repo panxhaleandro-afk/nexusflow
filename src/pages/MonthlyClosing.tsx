@@ -126,8 +126,8 @@ function ClosingTab() {
   });
 
   const rows: ClosingRow[] = useMemo(() => !extra ? [] : monthlyClosing(period, {
-    entries: entries as any, expenses: extra.expenses as any, fees: extra.fees as any, invoices: invoices as any, deductedAdvanceIds: extra.deducted,
-  }).sort((a, b) => b.balance - a.balance), [extra, entries, invoices, period]);
+    entries: entries as any, expenses: extra.expenses as any, fees: extra.fees as any, invoices: invoices as any, deductedAdvanceIds: extra.deducted, clients,
+  }).sort((a, b) => b.balance - a.balance), [extra, entries, invoices, period, clients]);
   const name = (id: string) => (clients as any[]).find((c) => c.id === id)?.company_name || "—";
   const T = rows.reduce((a, r) => ({ v: a.v + r.approvedValue, p: a.p + r.pendingValue, x: a.x + r.expenses + r.flatFees, adv: a.adv + r.openAdvances, inv: a.inv + r.invoicedInMonth, bal: a.bal + r.balance }), { v: 0, p: 0, x: 0, adv: 0, inv: 0, bal: 0 });
 

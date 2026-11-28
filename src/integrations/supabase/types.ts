@@ -561,6 +561,7 @@ export type Database = {
         Row: {
           address: string | null
           ago_month: string | null
+          billing_client_id: string | null
           city: string | null
           client_type: string
           company_name: string
@@ -602,6 +603,7 @@ export type Database = {
         Insert: {
           address?: string | null
           ago_month?: string | null
+          billing_client_id?: string | null
           city?: string | null
           client_type?: string
           company_name: string
@@ -643,6 +645,7 @@ export type Database = {
         Update: {
           address?: string | null
           ago_month?: string | null
+          billing_client_id?: string | null
           city?: string | null
           client_type?: string
           company_name?: string
@@ -682,6 +685,13 @@ export type Database = {
           vat_payment_reference?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "clients_billing_client_id_fkey"
+            columns: ["billing_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "clients_linked_client_id_fkey"
             columns: ["linked_client_id"]

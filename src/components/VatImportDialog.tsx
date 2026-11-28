@@ -14,7 +14,8 @@ import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useToast } from "@/hooks/use-toast";
-import { buildVatEmail, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
+import { buildVatEmail, buildVaEmail, vaDueDate, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
+import { buildEpcPayload, epcQrDataUrl } from "@/lib/vat/epcQr";
 import { isValidOgm, formatOgm, ogmDigits } from "@/lib/vat/ogm";
 
 interface Props {
@@ -27,8 +28,11 @@ interface Props {
 interface Parsed {
   vatNumber?: string | null; year?: number | null; month?: number | null; quarter?: number | null;
   case71: number; case72: number; ogm?: string | null; format: "pdf" | "xml";
+  spfIban?: string | null; spfBic?: string | null; documentType?: "vat" | "va"; amountDue?: number; dueDate?: string | null;
 }
 
+const QR_TOKEN = "{{QR_CODE}}";
+const MYMINFIN_URL = "https://eservices.minfin.fgov.be/myminfin-web/";
 const digits = (s?: string | null) => (s || "").replace(/[^0-9]/g, "").replace(/^0+/, "");
 
 export default function VatImportDialog({ open, onOpenChange, deadline }: Props) {
@@ -57,46 +61,65 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
   const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [kind, setKind] = useState<"vat" | "va">(deadline?.category === "advance_payment" ? "va" : "vat");
+  const [vaAmount, setVaAmount] = useState(0);
+  const [docIban, setDocIban] = useState<string | null>(null);
+  const [docBic, setDocBic] = useState<string | null>(null);
+  const [docDue, setDocDue] = useState<string | null>(null);
+  const [qrPreview, setQrPreview] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setFile(null); setParsed(null); setClientId(""); setDeadlineId("none"); setEdited(false);
       setCase71(0); setCase72(0); setOgm(""); setSubject(""); setBody("");
+      setVaAmount(0); setDocIban(null); setDocBic(null); setDocDue(null); setQrPreview(null);
+      setKind(deadline?.category === "advance_payment" ? "va" : "vat");
     }
   }, [open]);
 
   const client: any = clients.find((c: any) => c.id === clientId);
   const clientVatDeadlines = useMemo(
-    () => (deadlines as any[]).filter((d) => d.client_id === clientId && d.category === "vat_return" && d.status !== "completed"),
-    [deadlines, clientId],
+    () => (deadlines as any[]).filter((d) => d.client_id === clientId && d.category === (kind === "va" ? "advance_payment" : "vat_return") && d.status !== "completed"),
+    [deadlines, clientId, kind],
   );
 
   const period = { year, month: periodKind === "month" ? periodNo : null, quarter: periodKind === "quarter" ? periodNo : null };
-  const dueDate = vatPaymentDueDate(period);
+  const dueDate = docDue || (kind === "va" ? vaDueDate(year, periodNo) : vatPaymentDueDate(period));
+  const spfIban = docIban || (kind === "va" ? (profile as any)?.spf_va_iban || "BE61679200400617" : (profile as any)?.spf_vat_iban || "BE39679200229319");
+  const spfBic = docBic || (kind === "va" ? (profile as any)?.spf_va_bic : (profile as any)?.spf_vat_bic) || "PCHQBEBB";
+  const amountToPay = kind === "va" ? vaAmount : case71;
+  const epc = buildEpcPayload({ name: "SPF Finances", iban: spfIban, bic: spfBic, amount: amountToPay, ogm: ogm && isValidOgm(ogm) ? ogm : null });
   const periodLabel = vatPeriodLabel(period, lang);
   const ogmOk = !ogm || isValidOgm(ogm);
 
   // Rebuild the e-mail draft whenever the data changes, unless the user edited it.
   useEffect(() => {
     if (!parsed || edited) return;
-    const e = buildVatEmail({
-      lang, clientName: client?.company_name || "", periodLabel, case71, case72, dueDate,
-      spfIban: (profile as any)?.spf_vat_iban || "BE39679200229319",
-      spfBic: (profile as any)?.spf_vat_bic || "PCHQBEBB",
-      ogm: ogm && isValidOgm(ogm) ? ogm : null,
-      firmName: profile?.company_name,
-    });
+    const common = { lang, clientName: client?.company_name || "", dueDate, spfIban, spfBic, ogm: ogm && isValidOgm(ogm) ? ogm : null, firmName: profile?.company_name, qrUrl: epc ? QR_TOKEN : null };
+    const e = kind === "va"
+      ? buildVaEmail({ ...common, year, quarter: periodNo, amount: vaAmount })
+      : buildVatEmail({ ...common, periodLabel, case71, case72 });
     setSubject(e.subject); setBody(e.body);
-  }, [parsed, edited, lang, client?.company_name, periodLabel, case71, case72, dueDate, ogm, profile]);
+  }, [parsed, edited, lang, client?.company_name, periodLabel, case71, case72, dueDate, ogm, profile, kind, vaAmount, spfIban, spfBic, year, periodNo, !!epc]);
 
+  useEffect(() => {
+    let live = true;
+    if (!epc) { setQrPreview(null); return; }
+    epcQrDataUrl(epc).then((u) => live && setQrPreview(u));
+    return () => { live = false; };
+  }, [epc]);
+
+  const kindRef = { current: kind } as { current: "vat" | "va" };
   const pickClient = (id: string, docOgm?: string | null) => {
     setClientId(id);
     const c: any = clients.find((x: any) => x.id === id);
     if (!c) return;
     setLang(((c.preferred_language as VatLang) || "fr"));
     setRecipient(c.email || "");
-    if (!docOgm && c.vat_payment_reference) setOgm(formatOgm(c.vat_payment_reference));
-    const open = (deadlines as any[]).filter((d) => d.client_id === id && d.category === "vat_return" && d.status !== "completed")
+    const ref = kindRef.current === "va" ? c.va_payment_reference : c.vat_payment_reference;
+    if (!docOgm && ref) setOgm(formatOgm(ref));
+    const cat = kindRef.current === "va" ? "advance_payment" : "vat_return";
+    const open = (deadlines as any[]).filter((d) => d.client_id === id && d.category === cat && d.status !== "completed")
       .sort((a, b) => a.due_date.localeCompare(b.due_date));
     setDeadlineId(deadline?.id || open[0]?.id || "none");
   };
@@ -128,6 +151,10 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
       if (r.month) { setPeriodKind("month"); setPeriodNo(r.month); }
       else if (r.quarter) { setPeriodKind("quarter"); setPeriodNo(r.quarter); }
       if (r.ogm) setOgm(formatOgm(r.ogm));
+      if (r.spfIban) setDocIban(r.spfIban);
+      if (r.spfBic) setDocBic(r.spfBic);
+      if (r.dueDate) setDocDue(r.dueDate);
+      if (r.documentType === "va") { setKind("va"); kindRef.current = "va"; setVaAmount(Number(r.amountDue) || 0); setPeriodKind("quarter"); }
       const match = deadline?.client_id
         ? deadline.client_id
         : (clients as any[]).find((c) => r.vatNumber && (digits(c.vat_number) === digits(r.vatNumber) || digits(c.company_number) === digits(r.vatNumber)))?.id;
@@ -156,23 +183,36 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
         document_type: "vat_return", created_by: user.id, tags: ["TVA", periodLabel],
       }).select("id").single();
       if (docErr) throw docErr;
+      // QR code: stored with the client's documents and linked from the e-mail.
+      let finalBody = body;
+      if (epc && finalBody.includes(QR_TOKEN)) {
+        const dataUrl = await epcQrDataUrl(epc);
+        const blob = await (await fetch(dataUrl)).blob();
+        const qrPath = `${client.id}/vat/qr-${kind}-${year}-${periodNo}-${Date.now()}.png`;
+        const { error: qrErr } = await supabase.storage.from("client-documents").upload(qrPath, blob, { contentType: "image/png" });
+        if (qrErr) throw qrErr;
+        const { data: signed } = await supabase.storage.from("client-documents").createSignedUrl(qrPath, 60 * 60 * 24 * 30);
+        finalBody = finalBody.split(QR_TOKEN).join(signed?.signedUrl ?? "");
+      }
       const { error: subErr } = await supabase.from("vat_submissions").insert({
-        created_by: user.id, client_id: client.id, deadline_id: dl, period: vatPeriodLabel(period, "fr"),
+        kind, amount_due: amountToPay, spf_iban: spfIban, spf_bic: spfBic,
+        created_by: user.id, client_id: client.id, deadline_id: dl, period: kind === "va" ? `VA T${periodNo} ${year}` : vatPeriodLabel(period, "fr"),
         case_71: case71, case_72: case72, ogm: ogm ? ogmDigits(ogm) : null, payment_due_date: dueDate,
         source_format: parsed?.format || "pdf", source_document_id: doc.id, email_subject: subject,
         email_sent_at: new Date().toISOString(), language: lang,
       });
       if (subErr) throw subErr;
       await supabase.from("client_correspondence").insert({
-        client_id: client.id, deadline_id: dl, subject, body, recipient_email: recipient || null, created_by: user.id,
+        client_id: client.id, deadline_id: dl, subject, body: finalBody, recipient_email: recipient || null, created_by: user.id,
       });
       if (dl) await supabase.from("deadlines").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", dl);
-      const clientPatch: { vat_payment_reference?: string; preferred_language?: string } = {};
-      if (ogm && !client.vat_payment_reference) clientPatch.vat_payment_reference = ogmDigits(ogm);
+      const clientPatch: { vat_payment_reference?: string; va_payment_reference?: string; preferred_language?: string } = {};
+      if (ogm && kind === "vat" && client.vat_payment_reference !== ogmDigits(ogm)) clientPatch.vat_payment_reference = ogmDigits(ogm);
+      if (ogm && kind === "va" && client.va_payment_reference !== ogmDigits(ogm)) clientPatch.va_payment_reference = ogmDigits(ogm);
       if (lang !== client.preferred_language) clientPatch.preferred_language = lang;
       if (Object.keys(clientPatch).length) await supabase.from("clients").update(clientPatch).eq("id", client.id);
 
-      window.open(`mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_blank");
+      window.open(`mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(finalBody)}`, "_blank");
       ["deadlines", "clients", "vat_submissions", "documents"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast({ title: "Déclaration enregistrée", description: "L'e-mail s'ouvre dans votre messagerie ; joignez-y le fichier si besoin." });
       onOpenChange(false);
@@ -183,14 +223,14 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     }
   };
 
-  const outcome = case71 > 0 ? "À payer" : case72 > 0 ? "À récupérer" : "Déclaration à zéro";
+  const outcome = kind === "va" ? "Versement anticipé" : case71 > 0 ? "À payer" : case72 > 0 ? "À récupérer" : "Déclaration à zéro";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Importer une déclaration TVA</DialogTitle>
-          <DialogDescription>Accusé Intervat (PDF), XML Intervat ou XML du logiciel comptable.</DialogDescription>
+          <DialogTitle>Importer une déclaration TVA ou un versement anticipé</DialogTitle>
+          <DialogDescription>Accusé Intervat (PDF), XML Intervat, XML du logiciel comptable ou avis de versement anticipé.</DialogDescription>
         </DialogHeader>
 
         {!parsed ? (
@@ -217,6 +257,17 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
             </div>
 
             <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Type</Label>
+                <Select value={kind} onValueChange={(v: any) => { setKind(v); kindRef.current = v; setEdited(false); if (v === "va") setPeriodKind("quarter"); }}>
+                  <SelectTrigger aria-label="Type de document"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="vat">Déclaration TVA</SelectItem><SelectItem value="va">Versement anticipé</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Compte SPF {docIban ? "(lu dans le document)" : "(par défaut)"}</Label>
+                <Input value={`${spfIban} · ${spfBic}`} readOnly />
+              </div>
               <div className="space-y-1">
                 <Label>Client</Label>
                 <Select value={clientId} onValueChange={(v) => pickClient(v)}>
@@ -249,6 +300,12 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
                 <Label>Date limite de paiement</Label>
                 <Input value={dueDate} readOnly />
               </div>
+              {kind === "va" ? (
+              <div className="space-y-1 col-span-2">
+                <Label htmlFor="va-amount">Montant du versement anticipé</Label>
+                <Input id="va-amount" type="number" step="0.01" value={vaAmount} onChange={(e) => setVaAmount(Number(e.target.value) || 0)} />
+              </div>
+              ) : <>
               <div className="space-y-1">
                 <Label htmlFor="vat-c71">Case 71 (à payer)</Label>
                 <Input id="vat-c71" type="number" step="0.01" value={case71} onChange={(e) => setCase71(Number(e.target.value) || 0)} />
@@ -257,9 +314,11 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
                 <Label htmlFor="vat-c72">Case 72 (à récupérer)</Label>
                 <Input id="vat-c72" type="number" step="0.01" value={case72} onChange={(e) => setCase72(Number(e.target.value) || 0)} />
               </div>
+              </>}
               <div className="space-y-1">
                 <Label htmlFor="vat-ogm">Communication structurée</Label>
                 <Input id="vat-ogm" placeholder="+++000/0000/00000+++" value={ogm} onChange={(e) => setOgm(e.target.value)} onBlur={() => isValidOgm(ogm) && setOgm(formatOgm(ogm))} />
+                <a href={MYMINFIN_URL} target="_blank" rel="noreferrer" className="text-xs text-primary underline">Retrouver la communication dans MyMinfin</a>
                 {!ogmOk && <p className="text-xs text-destructive flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Chiffre de contrôle incorrect</p>}
               </div>
               <div className="space-y-1">
@@ -271,6 +330,12 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
               </div>
             </div>
 
+            {qrPreview && (
+              <div className="flex items-center gap-3 rounded-md border p-3">
+                <img src={qrPreview} alt="QR code de paiement" className="h-28 w-28" />
+                <p className="text-xs text-muted-foreground">Ce QR code de paiement sera enregistré avec les documents du client, et son lien sera ajouté à l'e-mail.</p>
+              </div>
+            )}
             <div className="space-y-1">
               <Label htmlFor="vat-to">Destinataire</Label>
               <Input id="vat-to" type="email" value={recipient} onChange={(e) => setRecipient(e.target.value)} />

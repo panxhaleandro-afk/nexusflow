@@ -494,9 +494,9 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-muted-foreground"
-                      title={d.category === "vat_return" ? "Importer la déclaration TVA (PDF/XML)" : "Attach PDF"}
+                      title={d.category === "vat_return" || d.category === "advance_payment" ? "Importer la déclaration TVA / l'avis VA (PDF/XML)" : "Attach PDF"}
                       onClick={() => {
-                        if (d.category === "vat_return") { onVatImport(d); return; }
+                        if (d.category === "vat_return" || d.category === "advance_payment") { onVatImport(d); return; }
                         const input = document.createElement("input");
                         input.type = "file";
                         input.accept = "application/pdf";
@@ -736,7 +736,7 @@ export default function Deadlines() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setVatImport({})} className="gap-2">
-            <Upload className="h-4 w-4" /> Importer une déclaration TVA
+            <Upload className="h-4 w-4" /> Importer TVA / VA
           </Button>
           <Button onClick={() => setDialogOpen(true)} className="gap-2">
             <Plus className="h-4 w-4" /> Add deadline

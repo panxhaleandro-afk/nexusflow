@@ -9,3 +9,8 @@
 - Collaborator role hides costs/margins: `collaborator_cost_rates` RLS excludes `is_collaborator()`, and `/profitability` checks `canSeeCosts`.
 - Advance invoices (`invoice_kind = 'advance'`) are deducted as negative lines with `advance_origin_id`, capped at the final amount; any excess needs a credit note (`src/lib/advances.ts`).
 - `assign_role` replaces a user's previous role, so each user has one role; `useUserRole` still picks the highest if several exist.
+- Firm/team access is additive RLS keyed on `created_by`: `firm_managed_user_ids()` (owner/admin/partner sees members' data) and `firm_peer_user_ids()` (members read firm clients); members are managed only via `supabase/functions/firm-invite` — avoids adding firm_id to every table.
+- Approving hours requires `is_firm_approver()` (not a collaborator in user_roles or firm_members), enforced in the `guard_time_entry_approval` trigger.
+- Monthly closing balance rules live in `src/lib/monthlyClosing.ts` (tested); closings store a snapshot so later changes are flagged.
+- SPF IBAN/BIC/OGM come from the uploaded acknowledgement/notice first; profile defaults are fallback only. EPC QR payload in `src/lib/vat/epcQr.ts` puts the OGM in remittance text.
+- Until an e-mail domain is set up, VAT/VA mails go via mailto with a 30-day signed link to the QR PNG stored in `client-documents`.

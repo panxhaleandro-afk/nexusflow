@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import FirmTeamCard from "@/components/FirmTeamCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -135,6 +136,7 @@ export default function SettingsPage() {
       <MfaEnroll />
 
       <CompanyProfileSettings />
+      <FirmTeamCard />
 
       <OdooSettings />
 

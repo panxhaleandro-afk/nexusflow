@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck } from "lucide-react";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,6 +28,7 @@ const navItems = [
   { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: true },
   { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: false },
   { title: "Invoices", url: "/invoices", icon: Receipt, requiresPro: false },
+  { title: "Clôture mensuelle", url: "/closing", icon: CalendarCheck, requiresPro: false },
   { title: "Rentabilité", url: "/profitability", icon: TrendingUp, requiresPro: true, hideForCollaborator: true },
   { title: "Compliance", url: "/compliance", icon: ShieldCheck, requiresPro: false },
   { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },

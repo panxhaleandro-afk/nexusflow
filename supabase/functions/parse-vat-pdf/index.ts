@@ -26,6 +26,8 @@ Your task:
 1. Find "Case 71" (Vak 71 / Case 71) — this is the VAT amount to be PAID by the client to the government.
 2. Find "Case 72" (Vak 72 / Case 72) — this is the VAT amount to be RECUPERATED (refunded) by the government to the client.
 3. Extract the period of the declaration if visible.
+4. Extract the FPS Finance (SPF Finances) bank account (IBAN), BIC and the structured communication (+++xxx/xxxx/xxxxx+++) shown for payment.
+5. The document may instead be an advance tax payment notice (versements anticipés / voorafbetalingen): then set documentType to "va", amountDue to the amount to pay, quarter/year and dueDate; case71/case72 stay 0.
 
 Return the extracted data using the provided tool.`;
 
@@ -81,8 +83,13 @@ Return the extracted data using the provided tool.`;
                   month: { type: "number", description: "Month 1-12 for a monthly return, 0 otherwise." },
                   quarter: { type: "number", description: "Quarter 1-4 for a quarterly return, 0 otherwise." },
                   ogm: { type: "string", description: "Structured payment communication (+++xxx/xxxx/xxxxx+++) digits only, empty if absent." },
+                  spfIban: { type: "string", description: "Payment IBAN of the FPS Finance shown on the document, no spaces. Empty if absent." },
+                  spfBic: { type: "string", description: "BIC shown for that account. Empty if absent." },
+                  documentType: { type: "string", enum: ["vat", "va"], description: "vat for a VAT return/acknowledgement, va for an advance tax payment notice." },
+                  amountDue: { type: "number", description: "For va: amount to pay. 0 otherwise." },
+                  dueDate: { type: "string", description: "Payment due date YYYY-MM-DD if shown, else empty." },
                 },
-                required: ["case71", "case72", "period", "vatNumber", "year", "month", "quarter", "ogm"],
+                required: ["case71", "case72", "period", "vatNumber", "year", "month", "quarter", "ogm", "spfIban", "spfBic", "documentType", "amountDue", "dueDate"],
                 additionalProperties: false,
               },
             },
@@ -116,6 +123,11 @@ Return the extracted data using the provided tool.`;
         month: parsed.month || null,
         quarter: parsed.quarter || null,
         ogm: String(parsed.ogm || "").replace(/[^0-9]/g, "") || null,
+        spfIban: String(parsed.spfIban || "").replace(/\s/g, "").toUpperCase() || null,
+        spfBic: String(parsed.spfBic || "").trim().toUpperCase() || null,
+        documentType: parsed.documentType === "va" ? "va" : "vat",
+        amountDue: Number(parsed.amountDue) || 0,
+        dueDate: /^\d{4}-\d{2}-\d{2}$/.test(parsed.dueDate || "") ? parsed.dueDate : null,
       };
     }
 

@@ -11,6 +11,8 @@ export interface ParsedVatXml {
   case72: number;
   ogm: string | null;
   declarantName: string | null;
+  spfIban: string | null;
+  spfBic: string | null;
 }
 
 export class UnsafeXmlError extends Error {}
@@ -60,5 +62,7 @@ export function parseVatXml(xml: string): ParsedVatXml {
     case72: grid(xml, 72),
     ogm: ogmRaw ? ogmRaw.replace(/[^0-9]/g, "") || null : null,
     declarantName: tag(xml, "Name"),
+    spfIban: (tag(xml, "IBAN") ?? tag(xml, "BankAccount"))?.replace(/\s/g, "").toUpperCase() || null,
+    spfBic: tag(xml, "BIC")?.trim().toUpperCase() || null,
   };
 }

@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { isInvoiceableTimeEntry } from "@/lib/timeApproval";
 import { advanceDeductions } from "@/lib/advances";
 import { useQuery as useRQ } from "@tanstack/react-query";
@@ -136,6 +137,14 @@ export default function Invoices() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const prep = searchParams.get("prepare");
+    if (!prep) return;
+    setSelectedClientId(prep);
+    setDialogOpen(true);
+    setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete("prepare"); return n; }, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [groupByCategory, setGroupByCategory] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("invoice_group_by_category") === "1";

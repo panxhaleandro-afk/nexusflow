@@ -27,6 +27,8 @@ export interface CompanyProfile {
   vat_registration_date: string | null;
   spf_vat_iban?: string | null;
   spf_vat_bic?: string | null;
+  spf_va_iban?: string | null;
+  spf_va_bic?: string | null;
 }
 
 export function useCompanyProfile() {

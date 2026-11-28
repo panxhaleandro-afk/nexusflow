@@ -505,6 +505,7 @@ export type Database = {
           status: string
           tax_regime: string | null
           updated_at: string
+          va_payment_reference: string | null
           vat_frequency: string | null
           vat_number: string | null
           vat_payment_reference: string | null
@@ -545,6 +546,7 @@ export type Database = {
           status?: string
           tax_regime?: string | null
           updated_at?: string
+          va_payment_reference?: string | null
           vat_frequency?: string | null
           vat_number?: string | null
           vat_payment_reference?: string | null
@@ -585,6 +587,7 @@ export type Database = {
           status?: string
           tax_regime?: string | null
           updated_at?: string
+          va_payment_reference?: string | null
           vat_frequency?: string | null
           vat_number?: string | null
           vat_payment_reference?: string | null
@@ -659,6 +662,8 @@ export type Database = {
           phone: string | null
           postal_code: string | null
           secondary_color: string | null
+          spf_va_bic: string | null
+          spf_va_iban: string | null
           spf_vat_bic: string | null
           spf_vat_iban: string | null
           updated_at: string
@@ -692,6 +697,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
+          spf_va_bic?: string | null
+          spf_va_iban?: string | null
           spf_vat_bic?: string | null
           spf_vat_iban?: string | null
           updated_at?: string
@@ -725,6 +732,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
+          spf_va_bic?: string | null
+          spf_va_iban?: string | null
           spf_vat_bic?: string | null
           spf_vat_iban?: string | null
           updated_at?: string
@@ -1163,6 +1172,65 @@ export type Database = {
           },
         ]
       }
+      firm_members: {
+        Row: {
+          created_at: string
+          email: string
+          firm_id: string
+          id: string
+          role: string
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          firm_id: string
+          id?: string
+          role?: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          firm_id?: string
+          id?: string
+          role?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_members_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firms: {
+        Row: {
+          created_at: string
+          id: string
+          name: string | null
+          owner_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name?: string | null
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string | null
+          owner_id?: string
+        }
+        Relationships: []
+      }
       gdpr_data_requests: {
         Row: {
           client_id: string
@@ -1483,6 +1551,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      monthly_closings: {
+        Row: {
+          closed_at: string
+          created_by: string
+          id: string
+          period: string
+          snapshot: Json
+        }
+        Insert: {
+          closed_at?: string
+          created_by: string
+          id?: string
+          period: string
+          snapshot: Json
+        }
+        Update: {
+          closed_at?: string
+          created_by?: string
+          id?: string
+          period?: string
+          snapshot?: Json
+        }
+        Relationships: []
       }
       monthly_invoice_runs: {
         Row: {
@@ -2267,6 +2359,7 @@ export type Database = {
       }
       vat_submissions: {
         Row: {
+          amount_due: number | null
           case_71: number
           case_72: number
           client_id: string
@@ -2276,14 +2369,18 @@ export type Database = {
           email_sent_at: string | null
           email_subject: string | null
           id: string
+          kind: string
           language: string
           ogm: string | null
           payment_due_date: string | null
           period: string | null
           source_document_id: string | null
           source_format: string
+          spf_bic: string | null
+          spf_iban: string | null
         }
         Insert: {
+          amount_due?: number | null
           case_71?: number
           case_72?: number
           client_id: string
@@ -2293,14 +2390,18 @@ export type Database = {
           email_sent_at?: string | null
           email_subject?: string | null
           id?: string
+          kind?: string
           language?: string
           ogm?: string | null
           payment_due_date?: string | null
           period?: string | null
           source_document_id?: string | null
           source_format?: string
+          spf_bic?: string | null
+          spf_iban?: string | null
         }
         Update: {
+          amount_due?: number | null
           case_71?: number
           case_72?: number
           client_id?: string
@@ -2310,12 +2411,15 @@ export type Database = {
           email_sent_at?: string | null
           email_subject?: string | null
           id?: string
+          kind?: string
           language?: string
           ogm?: string | null
           payment_due_date?: string | null
           period?: string | null
           source_document_id?: string | null
           source_format?: string
+          spf_bic?: string | null
+          spf_iban?: string | null
         }
         Relationships: [
           {
@@ -2354,6 +2458,8 @@ export type Database = {
         Returns: undefined
       }
       count_test_data: { Args: never; Returns: Json }
+      firm_managed_user_ids: { Args: never; Returns: string[] }
+      firm_peer_user_ids: { Args: never; Returns: string[] }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2362,6 +2468,7 @@ export type Database = {
         Returns: boolean
       }
       is_collaborator: { Args: { _user_id: string }; Returns: boolean }
+      is_firm_approver: { Args: never; Returns: boolean }
       list_users: {
         Args: never
         Returns: {
@@ -2381,6 +2488,7 @@ export type Database = {
           deleted_user_ids: string[]
         }[]
       }
+      user_firm_ids: { Args: never; Returns: string[] }
     }
     Enums: {
       aml_risk: "low" | "medium" | "high"

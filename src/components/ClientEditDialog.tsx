@@ -33,6 +33,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     vat_frequency: "quarterly",
     preferred_language: "fr",
     vat_payment_reference: "",
+    va_payment_reference: "",
     date_of_birth: "",
     company_number: "",
     nace_codes: "",
@@ -63,6 +64,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         vat_frequency: client.vat_frequency || "quarterly",
         preferred_language: (client as any).preferred_language || "fr",
         vat_payment_reference: (client as any).vat_payment_reference || "",
+        va_payment_reference: (client as any).va_payment_reference || "",
         date_of_birth: client.date_of_birth || "",
         company_number: client.company_number || "",
         nace_codes: client.nace_codes?.join(", ") || "",
@@ -119,6 +121,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         vat_frequency: form.vat_frequency || null,
         preferred_language: form.preferred_language || "fr",
         vat_payment_reference: form.vat_payment_reference ? form.vat_payment_reference.replace(/[^0-9]/g, "") : null,
+        va_payment_reference: form.va_payment_reference ? form.va_payment_reference.replace(/[^0-9]/g, "") : null,
         date_of_birth: form.date_of_birth || null,
         company_number: form.company_number || null,
         nace_codes: form.nace_codes ? form.nace_codes.split(",").map((s) => s.trim()).filter(Boolean) : null,
@@ -305,6 +308,10 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
               <div className="space-y-2">
                 <Label htmlFor="client_vat_ogm">Communication structurée TVA</Label>
                 <Input id="client_vat_ogm" placeholder="+++000/0000/00000+++" value={form.vat_payment_reference} onChange={(e) => update("vat_payment_reference", e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="client_va_ogm">Communication structurée VA</Label>
+                <Input id="client_va_ogm" placeholder="+++000/0000/00000+++" value={form.va_payment_reference} onChange={(e) => update("va_payment_reference", e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Régime fiscal</Label>

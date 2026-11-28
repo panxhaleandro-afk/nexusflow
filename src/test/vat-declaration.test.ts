@@ -62,3 +62,33 @@ describe("VAT client e-mail", () => {
     expect(vatOutcome(0, 0)).toBe("zero");
   });
 });
+
+import { buildEpcPayload } from "@/lib/vat/epcQr";
+import { vaDueDate, buildVaEmail } from "@/lib/vat/vatEmail";
+
+describe("EPC payment QR for VAT/VA", () => {
+  it("carries SPF account, amount and OGM; none without an amount", () => {
+    const p = buildEpcPayload({ name: "SPF Finances", iban: "BE39 6792 0022 9319", bic: "PCHQBEBB", amount: 1234.5, ogm: "123456789002" })!;
+    expect(p.split("\n")).toEqual(["BCD", "002", "1", "SCT", "PCHQBEBB", "SPF Finances", "BE39679200229319", "EUR1234.50", "", "", "+++123/4567/89002+++"]);
+    expect(buildEpcPayload({ name: "SPF", iban: "BE39679200229319", amount: 0 })).toBeNull();
+  });
+});
+
+describe("Advance payments (VA)", () => {
+  it("due dates 10/4, 10/7, 10/10, 20/12", () => {
+    expect([1, 2, 3, 4].map((q) => vaDueDate(2026, q))).toEqual(["2026-04-10", "2026-07-10", "2026-10-10", "2026-12-20"]);
+  });
+  it("VA mail includes amount, OGM and QR link", () => {
+    const e = buildVaEmail({ lang: "fr", clientName: "ACME", year: 2026, quarter: 2, amount: 500, dueDate: "2026-07-10", spfIban: "BE61679200400617", spfBic: "PCHQBEBB", ogm: "123456789002", qrUrl: "https://x/qr" });
+    expect(e.body).toContain("+++123/4567/89002+++");
+    expect(e.body).toContain("https://x/qr");
+    expect(e.body).toContain("10 juillet 2026");
+  });
+});
+
+describe("IBAN/BIC read from the XML acknowledgement", () => {
+  it("extracts SPF account details", () => {
+    const r = parseVatXml(`<a><IBAN>BE39 6792 0022 9319</IBAN><BIC>pchqbebb</BIC><OGM>+++123/4567/89002+++</OGM></a>`);
+    expect(r).toMatchObject({ spfIban: "BE39679200229319", spfBic: "PCHQBEBB", ogm: "123456789002" });
+  });
+});

@@ -46,6 +46,8 @@ export function CompanyProfileSettings() {
     vat_registration_date: "",
     spf_vat_iban: "BE39679200229319",
     spf_vat_bic: "PCHQBEBB",
+    spf_va_iban: "BE61679200400617",
+    spf_va_bic: "PCHQBEBB",
   });
 
   useEffect(() => {
@@ -73,6 +75,8 @@ export function CompanyProfileSettings() {
         vat_registration_date: profile.vat_registration_date || "",
         spf_vat_iban: profile.spf_vat_iban || "BE39679200229319",
         spf_vat_bic: profile.spf_vat_bic || "PCHQBEBB",
+        spf_va_iban: profile.spf_va_iban || "BE61679200400617",
+        spf_va_bic: profile.spf_va_bic || "PCHQBEBB",
       });
     }
   }, [profile]);
@@ -197,6 +201,15 @@ export function CompanyProfileSettings() {
             <div className="space-y-2">
               <Label htmlFor="cp_spf_bic">BIC SPF Finances</Label>
               <Input id="cp_spf_bic" value={form.spf_vat_bic} onChange={(e) => update("spf_vat_bic", e.target.value.toUpperCase())} maxLength={11} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_spf_va_iban">Compte SPF versements anticipés</Label>
+              <Input id="cp_spf_va_iban" value={form.spf_va_iban} onChange={(e) => update("spf_va_iban", e.target.value.toUpperCase().replace(/\s/g, ""))} maxLength={34} />
+              <p className="text-xs text-muted-foreground">Utilisé seulement si l'avis ne mentionne pas de compte.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_spf_va_bic">BIC versements anticipés</Label>
+              <Input id="cp_spf_va_bic" value={form.spf_va_bic} onChange={(e) => update("spf_va_bic", e.target.value.toUpperCase())} maxLength={11} />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="cp_address">Address</Label>

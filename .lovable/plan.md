@@ -24,7 +24,7 @@ Facturation Odoo et forfaits : déjà faits, repris plus tard. Ce plan reprend l
 - Alerte quand un client au forfait dépasse 80 % du temps prévu.
 
 ## Étape 5 — Validation des temps et acomptes
-- Circuit brouillon → soumis → validé avant facturation (si vous le souhaitez).
+- Circuit brouillon → soumis → validé : seules les heures validées par un associé ou un manager peuvent être facturées (manuellement et par la facturation mensuelle).
 - Factures d'acompte déduites de la facture finale ; note de crédit si l'acompte dépasse le total.
 
 ## Détails techniques

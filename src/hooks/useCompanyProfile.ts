@@ -25,6 +25,8 @@ export interface CompanyProfile {
   ago_deadline_days_before: number | null;
   default_vat_rate: number | null;
   vat_registration_date: string | null;
+  spf_vat_iban?: string | null;
+  spf_vat_bic?: string | null;
 }
 
 export function useCompanyProfile() {

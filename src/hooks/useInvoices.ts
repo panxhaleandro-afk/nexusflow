@@ -57,7 +57,8 @@ export function useCreateInvoice() {
       vat_amount: number;
       total: number;
       notes?: string;
-      lines: { time_entry_id?: string; expense_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number }[];
+      invoice_kind?: "standard" | "advance";
+      lines: { time_entry_id?: string; expense_id?: string; description: string; quantity: number; unit_price: number; vat_rate?: number; line_total: number; is_advance_deduction?: boolean; advance_origin_id?: string }[];
       time_entry_ids?: string[];
       expense_ids?: string[];
     }) => {

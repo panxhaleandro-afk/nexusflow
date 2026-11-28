@@ -1,4 +1,7 @@
 import { useState, useMemo } from "react";
+import { isInvoiceableTimeEntry } from "@/lib/timeApproval";
+import { advanceDeductions } from "@/lib/advances";
+import { useQuery as useRQ } from "@tanstack/react-query";
 import { useSubscription } from "@/hooks/useSubscription";
 import { FeatureGate } from "@/components/FeatureGate";
 import { ProBadge } from "@/components/ProBadge";
@@ -357,7 +360,7 @@ export default function Invoices() {
 
   // Uninvoiced services and rebillable expenses grouped by client
   const uninvoicedByClient = useMemo(() => {
-    const uninvoiced = (entries as any[]).filter((e) => e.billable && !e.invoiced && e.client_id);
+    const uninvoiced = (entries as any[]).filter((e) => isInvoiceableTimeEntry(e));
     const grouped: Record<string, { name: string; entries: any[]; expenseCount: number; total: number }> = {};
     for (const e of uninvoiced) {
       const cid = e.client_id;
@@ -402,8 +405,23 @@ export default function Invoices() {
   const expenseLines = selectedExpenses.map(expenseLine);
   const timeSubtotal = selectedEntries.reduce((s: number, e: any) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
   const expSubtotal = expenseLines.reduce((s, l) => s + l.line_total, 0);
-  const subtotal = timeSubtotal + expSubtotal;
-  const vatAmount = parseFloat((timeSubtotal * 0.21 + expenseLines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0)).toFixed(2));
+  // Advance invoices of this client not yet deducted from a final invoice.
+  const { data: deductedAdvanceIds = [] } = useRQ({
+    queryKey: ["advance_deductions"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("invoice_lines").select("advance_origin_id").not("advance_origin_id", "is", null);
+      if (error) throw error;
+      return (data ?? []).map((r) => r.advance_origin_id as string);
+    },
+  });
+  const openAdvances = (invoices as any[]).filter((i) => i.client_id === selectedClientId && i.invoice_kind === "advance"
+    && i.status !== "cancelled" && i.status !== "draft" && !deductedAdvanceIds.includes(i.id));
+  const [excludedAdvanceIds, setExcludedAdvanceIds] = useState<Set<string>>(new Set());
+  const grossSubtotal = timeSubtotal + expSubtotal;
+  const deduction = advanceDeductions(grossSubtotal, openAdvances.filter((a) => !excludedAdvanceIds.has(a.id)));
+  const deductionVat = deduction.lines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0);
+  const subtotal = grossSubtotal + deduction.lines.reduce((s, l) => s + l.line_total, 0);
+  const vatAmount = parseFloat((timeSubtotal * 0.21 + expenseLines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0) + deductionVat).toFixed(2));
   const total = subtotal + vatAmount;
 
   const mandateLabels: Record<string, string> = {
@@ -479,6 +497,7 @@ export default function Invoices() {
       } else {
         lines.push(...expenseLines);
       }
+      lines.push(...(deduction.lines as any));
 
       // Calculate due_date from client's payment_delay_days
       const selectedClient = (clients as any[]).find((c: any) => c.id === selectedClientId);
@@ -1063,6 +1082,25 @@ export default function Invoices() {
                         </label>
                       );
                     })}
+                  </div>
+                )}
+                {openAdvances.length > 0 && (
+                  <div className="border rounded-md p-2 space-y-1">
+                    <p className="text-sm font-medium">Acomptes à déduire</p>
+                    {openAdvances.map((a: any) => (
+                      <label key={a.id} className="flex items-center justify-between gap-2 text-sm cursor-pointer">
+                        <span className="flex items-center gap-2">
+                          <input type="checkbox" checked={!excludedAdvanceIds.has(a.id)} onChange={(ev) => {
+                            const n = new Set(excludedAdvanceIds); ev.target.checked ? n.delete(a.id) : n.add(a.id); setExcludedAdvanceIds(n);
+                          }} />
+                          Facture {a.invoice_number}
+                        </span>
+                        <span className="font-mono text-xs">−{formatCurrency(Number(a.subtotal))} HTVA</span>
+                      </label>
+                    ))}
+                    {deduction.excess > 0 && (
+                      <p className="text-xs text-destructive">L'acompte dépasse cette facture de {formatCurrency(deduction.excess)} HTVA : établissez une note de crédit sur la facture d'acompte pour ce solde.</p>
+                    )}
                   </div>
                 )}
                 <QuickRebillableExpenseForm clientId={selectedClientId} />

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { primaryRole } from "@/lib/roles";
 
 export function useUserRole() {
   const { user } = useAuth();
@@ -10,10 +11,9 @@ export function useUserRole() {
       const { data, error } = await supabase
         .from("user_roles")
         .select("role")
-        .eq("user_id", user!.id)
-        .maybeSingle();
+        .eq("user_id", user!.id);
       if (error) throw error;
-      return (data?.role as string) ?? "user";
+      return primaryRole((data ?? []).map((r) => r.role as string)) as string;
     },
     enabled: !!user,
     staleTime: 5 * 60 * 1000,

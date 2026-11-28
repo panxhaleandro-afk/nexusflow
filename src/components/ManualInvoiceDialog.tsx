@@ -43,6 +43,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
   const [clientId, setClientId] = useState("");
   const [lines, setLines] = useState<ManualLine[]>([newLine()]);
   const [notes, setNotes] = useState("");
+  const [isAdvance, setIsAdvance] = useState(false);
 
   const updateLine = (key: number, field: keyof ManualLine, value: string | number) => {
     setLines((prev) =>
@@ -81,6 +82,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
         vat_amount: vatAmount,
         total,
         notes: notes || undefined,
+        invoice_kind: isAdvance ? "advance" : "standard",
         lines: lines.map((l) => ({
           description: l.description,
           quantity: l.quantity,
@@ -204,6 +206,11 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
               <Plus className="h-3.5 w-3.5" /> Ajouter une ligne
             </Button>
           </div>
+
+          <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={isAdvance} onChange={(e) => setIsAdvance(e.target.checked)} />
+            Facture d'acompte (sera déduite de la facture finale)
+          </label>
 
           {/* Notes */}
           <div className="space-y-2">

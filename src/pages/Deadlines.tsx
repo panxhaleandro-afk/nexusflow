@@ -40,6 +40,7 @@ import { useTaskCounts } from "@/hooks/useTasks";
 import TaskList from "@/components/TaskList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import IntervatExportDialog from "@/components/IntervatExportDialog";
+import VatImportDialog from "@/components/VatImportDialog";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -294,12 +295,13 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   );
 }
 
-function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, onCompose }: {
+function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, onCompose, onVatImport }: {
   deadlines: any[];
   onToggleComplete: (d: any) => void;
   onDelete: (id: string) => void;
   onVatParsed: (suggestion: VatEmailSuggestion) => void;
   onCompose: (deadline: any) => void;
+  onVatImport: (deadline: any) => void;
 }) {
   const today = startOfDay(new Date());
   const { user } = useAuth();
@@ -492,8 +494,9 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-muted-foreground"
-                      title="Attach PDF"
+                      title={d.category === "vat_return" ? "Importer la déclaration TVA (PDF/XML)" : "Attach PDF"}
                       onClick={() => {
+                        if (d.category === "vat_return") { onVatImport(d); return; }
                         const input = document.createElement("input");
                         input.type = "file";
                         input.accept = "application/pdf";
@@ -680,6 +683,7 @@ export default function Deadlines() {
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
   const [vatSuggestion, setVatSuggestion] = useState<VatEmailSuggestion | null>(null);
   const [composeDeadline, setComposeDeadline] = useState<any>(null);
+  const [vatImport, setVatImport] = useState<{ deadline?: any } | null>(null);
 
   const filtered = deadlines.filter((d: any) => {
     if (statusFilter !== "all" && d.status !== statusFilter) return false;
@@ -730,9 +734,14 @@ export default function Deadlines() {
             {pendingCount} pending{overdueCount > 0 ? `, ${overdueCount} overdue` : ""}
           </p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Add deadline
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setVatImport({})} className="gap-2">
+            <Upload className="h-4 w-4" /> Importer une déclaration TVA
+          </Button>
+          <Button onClick={() => setDialogOpen(true)} className="gap-2">
+            <Plus className="h-4 w-4" /> Add deadline
+          </Button>
+        </div>
       </div>
 
       <div className="flex items-center gap-3 flex-wrap">
@@ -784,6 +793,7 @@ export default function Deadlines() {
               onDelete={handleDelete}
               onVatParsed={setVatSuggestion}
               onCompose={setComposeDeadline}
+              onVatImport={(d) => setVatImport({ deadline: d })}
             />
           )}
         </TabsContent>
@@ -794,6 +804,8 @@ export default function Deadlines() {
       </Tabs>
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+
+      <VatImportDialog open={!!vatImport} onOpenChange={(o) => !o && setVatImport(null)} deadline={vatImport?.deadline} />
 
       {/* Email Composer — replaces old VAT email dialog */}
       <EmailComposer

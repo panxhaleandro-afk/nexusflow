@@ -1,3 +1,4 @@
+import { ROLE_LABELS, type AppRole } from "@/lib/roles";
 import { useAdminUsers, useAssignRole } from "@/hooks/useAdminUsers";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -134,16 +135,15 @@ export default function AdminPage() {
                     </TableCell>
                     <TableCell>
                       <Select value={u.role} onValueChange={(v) => handleRoleChange(u.id, v)}>
-                        <SelectTrigger className="w-32">
+                        <SelectTrigger className="w-40">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="admin">
-                            <Badge variant="default" className="font-normal">Admin</Badge>
-                          </SelectItem>
-                          <SelectItem value="user">
-                            <Badge variant="secondary" className="font-normal">User</Badge>
-                          </SelectItem>
+                          {(Object.keys(ROLE_LABELS) as AppRole[]).map((r) => (
+                            <SelectItem key={r} value={r}>
+                              <Badge variant={r === "admin" ? "default" : "secondary"} className="font-normal">{ROLE_LABELS[r]}</Badge>
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </TableCell>

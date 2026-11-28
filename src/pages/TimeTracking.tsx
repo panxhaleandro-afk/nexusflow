@@ -7,7 +7,11 @@ import {
   useDeleteTimeEntry,
   useMarkAsInvoiced,
   useToggleInvoiced,
+  useSetApprovalStatus,
 } from "@/hooks/useTimeEntries";
+import { useUserRole } from "@/hooks/useUserRole";
+import { canApproveTime } from "@/lib/roles";
+import { APPROVAL_LABELS, isInvoiceableTimeEntry, type ApprovalStatus } from "@/lib/timeApproval";
 import { useClients } from "@/hooks/useClients";
 import { useClientMandates } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
@@ -382,7 +386,7 @@ function ManualEntryDialog({
 
 // Per-client invoice recap
 function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoiced: (ids: string[]) => void }) {
-  const uninvoiced = entries.filter((e: any) => e.billable && !e.invoiced && e.client_id);
+  const uninvoiced = entries.filter((e: any) => isInvoiceableTimeEntry(e));
 
   const byClient = uninvoiced.reduce((acc: Record<string, { name: string; totalMin: number; totalAmount: number; ids: string[] }>, e: any) => {
     const cid = e.client_id;
@@ -438,6 +442,17 @@ export default function TimeTracking() {
   const deleteEntry = useDeleteTimeEntry();
   const markInvoiced = useMarkAsInvoiced();
   const toggleInvoiced = useToggleInvoiced();
+  const setApproval = useSetApprovalStatus();
+  const { data: myRole } = useUserRole();
+  const mayApprove = canApproveTime(myRole);
+  const changeApproval = async (ids: string[], status: ApprovalStatus) => {
+    try {
+      await setApproval.mutateAsync({ ids, status });
+      toast({ title: `${ids.length} saisie(s) : ${APPROVAL_LABELS[status]}` });
+    } catch (e: any) {
+      toast({ title: "Action impossible", description: e.message, variant: "destructive" });
+    }
+  };
   const [exportingPdf, setExportingPdf] = useState(false);
 
   const [timerActive, setTimerActive] = useState(false);
@@ -696,6 +711,24 @@ export default function TimeTracking() {
         </Card>
       </div>
 
+      {(() => {
+        const open = (entries as any[]).filter((e) => !e.invoiced);
+        const drafts = open.filter((e) => e.approval_status === "draft").map((e) => e.id);
+        const submitted = open.filter((e) => e.approval_status === "submitted").map((e) => e.id);
+        if (!drafts.length && !submitted.length) return null;
+        return (
+          <Card>
+            <CardContent className="flex flex-wrap items-center gap-3 p-4 text-sm">
+              <span className="font-medium">Validation des heures</span>
+              <span className="text-muted-foreground">{drafts.length} brouillon(s), {submitted.length} soumise(s) — seules les heures validées sont facturables.</span>
+              <div className="ml-auto flex gap-2">
+                {drafts.length > 0 && <Button size="sm" variant="outline" onClick={() => changeApproval(drafts, "submitted")}>Soumettre les brouillons</Button>}
+                {submitted.length > 0 && mayApprove && <Button size="sm" onClick={() => changeApproval(submitted, "approved")}>Valider les heures soumises</Button>}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
       <InvoiceRecap entries={entries} onMarkInvoiced={handleMarkInvoiced} />
 
       <Card>
@@ -854,6 +887,25 @@ export default function TimeTracking() {
                                 {amount !== null ? `€${amount.toFixed(2)}` : "—"}
                               </TableCell>
                               <TableCell className="text-right">
+                                <div className="flex items-center justify-end gap-1 flex-wrap">
+                                {(() => {
+                                  const st = (entry.approval_status || "approved") as ApprovalStatus;
+                                  if (isInvoiced) return null;
+                                  return (
+                                    <>
+                                      <Badge variant={st === "approved" ? "secondary" : "outline"} className="text-xs">{APPROVAL_LABELS[st]}</Badge>
+                                      {st === "draft" && (
+                                        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => changeApproval([entry.id], "submitted")}>Soumettre</Button>
+                                      )}
+                                      {st !== "approved" && mayApprove && (
+                                        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => changeApproval([entry.id], "approved")}>Valider</Button>
+                                      )}
+                                      {st !== "draft" && mayApprove && (
+                                        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => changeApproval([entry.id], "draft")}>Renvoyer</Button>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                                 {entry.billable ? (
                                   <Badge
                                     variant={isInvoiced ? "secondary" : "default"}
@@ -869,6 +921,7 @@ export default function TimeTracking() {
                                 ) : (
                                   <Badge variant="outline" className="text-xs">Non-billable</Badge>
                                 )}
+                                </div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">

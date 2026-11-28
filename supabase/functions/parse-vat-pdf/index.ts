@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { parseVatXml, UnsafeXmlError } from "../_shared/vatXml.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,7 +8,7 @@ const corsHeaders = {
 };
 
 async function processVatPdf(
-  jobId: string,
+  jobId: string | null,
   fileBase64: string,
   clientName: string,
   clientEmail: string,
@@ -75,8 +76,13 @@ Return the extracted data using the provided tool.`;
                     type: "string",
                     description: "The VAT declaration period (e.g. 'Q1 2026', 'January 2026'). Empty string if not found.",
                   },
+                  vatNumber: { type: "string", description: "Declarant Belgian VAT/enterprise number, digits only. Empty if not found." },
+                  year: { type: "number", description: "Year of the period, 0 if unknown." },
+                  month: { type: "number", description: "Month 1-12 for a monthly return, 0 otherwise." },
+                  quarter: { type: "number", description: "Quarter 1-4 for a quarterly return, 0 otherwise." },
+                  ogm: { type: "string", description: "Structured payment communication (+++xxx/xxxx/xxxxx+++) digits only, empty if absent." },
                 },
-                required: ["case71", "case72", "period"],
+                required: ["case71", "case72", "period", "vatNumber", "year", "month", "quarter", "ogm"],
                 additionalProperties: false,
               },
             },
@@ -97,12 +103,20 @@ Return the extracted data using the provided tool.`;
     let case71 = 0;
     let case72 = 0;
     let period = "";
+    let extra: Record<string, unknown> = {};
 
     if (toolCall?.function?.arguments) {
       const parsed = JSON.parse(toolCall.function.arguments);
       case71 = parsed.case71 || 0;
       case72 = parsed.case72 || 0;
       period = parsed.period || "";
+      extra = {
+        vatNumber: String(parsed.vatNumber || "").replace(/[^0-9]/g, "") || null,
+        year: parsed.year || null,
+        month: parsed.month || null,
+        quarter: parsed.quarter || null,
+        ogm: String(parsed.ogm || "").replace(/[^0-9]/g, "") || null,
+      };
     }
 
     // Generate suggested email
@@ -124,16 +138,20 @@ Return the extracted data using the provided tool.`;
       emailBody = `Bonjour,\n\nVeuillez trouver ci-joint la déclaration TVA pour ${periodStr}.\n\nAucune TVA n'est à payer ou à récupérer pour cette période.\n\nCordialement`;
     }
 
+    const result = { case71, case72, period, suggestedEmail: emailBody, emailSubject, clientEmail, format: "pdf", ...extra };
+    if (!jobId) return result;
     await supabase
       .from("pdf_parse_jobs")
       .update({
         status: "complete",
-        result: { case71, case72, period, suggestedEmail: emailBody, emailSubject, clientEmail },
+        result,
         updated_at: new Date().toISOString(),
       })
       .eq("id", jobId);
+    return result;
   } catch (error) {
     console.error(`PDF parse job ${jobId} failed:`, error);
+    if (!jobId) throw error;
     await supabase
       .from("pdf_parse_jobs")
       .update({
@@ -301,6 +319,31 @@ Deno.serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (file.size > 10 * 1024 * 1024) return json({ error: "Fichier trop volumineux (max 10 Mo)" }, 400);
+
+    const isXml = /\.(xml|vat)$/i.test(file.name) || /xml/i.test(file.type);
+    if (isXml) {
+      try {
+        const parsed = parseVatXml(await file.text());
+        return json({ status: "complete", result: { ...parsed, period: "", format: "xml", clientEmail } });
+      } catch (e) {
+        if (e instanceof UnsafeXmlError) return json({ error: e.message }, 400);
+        throw e;
+      }
+    }
+    if (file.type && file.type !== "application/pdf") return json({ error: "Seuls les fichiers PDF ou XML sont acceptés" }, 400);
+
+    if (!deadlineId) {
+      // Direct import (no deadline yet): analyse synchronously.
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const result = await processVatPdf(null, btoa(bin), clientName, clientEmail, deadlineTitle);
+      return json({ status: "complete", result });
     }
 
     // Create job record

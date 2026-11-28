@@ -156,3 +156,15 @@ export function useToggleInvoiced() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
   });
 }
+
+export function useSetApprovalStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, status }: { ids: string[]; status: "draft" | "submitted" | "approved" }) => {
+      if (!ids.length) return;
+      const { error } = await supabase.from("time_entries").update({ approval_status: status }).in("id", ids);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["time_entries"] }),
+  });
+}

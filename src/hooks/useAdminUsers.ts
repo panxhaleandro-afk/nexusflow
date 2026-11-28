@@ -1,3 +1,4 @@
+import { primaryRole } from "@/lib/roles";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,7 +15,9 @@ export function useAdminUsers() {
         .select("user_id, role");
       if (rolesErr) throw rolesErr;
 
-      const roleMap = new Map(roles?.map((r: any) => [r.user_id, r.role]));
+      const byUser = new Map<string, string[]>();
+      roles?.forEach((r: any) => byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r.role]));
+      const roleMap = new Map([...byUser].map(([id, rs]) => [id, primaryRole(rs)]));
       return (users as any[]).map((u) => ({
         ...u,
         role: (roleMap.get(u.id) as string) ?? "user",

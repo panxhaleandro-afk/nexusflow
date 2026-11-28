@@ -500,12 +500,14 @@ export type Database = {
           peppol_smp_url: string | null
           phone: string | null
           postal_code: string | null
+          preferred_language: string
           start_date: string | null
           status: string
           tax_regime: string | null
           updated_at: string
           vat_frequency: string | null
           vat_number: string | null
+          vat_payment_reference: string | null
         }
         Insert: {
           address?: string | null
@@ -538,12 +540,14 @@ export type Database = {
           peppol_smp_url?: string | null
           phone?: string | null
           postal_code?: string | null
+          preferred_language?: string
           start_date?: string | null
           status?: string
           tax_regime?: string | null
           updated_at?: string
           vat_frequency?: string | null
           vat_number?: string | null
+          vat_payment_reference?: string | null
         }
         Update: {
           address?: string | null
@@ -576,12 +580,14 @@ export type Database = {
           peppol_smp_url?: string | null
           phone?: string | null
           postal_code?: string | null
+          preferred_language?: string
           start_date?: string | null
           status?: string
           tax_regime?: string | null
           updated_at?: string
           vat_frequency?: string | null
           vat_number?: string | null
+          vat_payment_reference?: string | null
         }
         Relationships: [
           {
@@ -592,6 +598,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      collaborator_cost_rates: {
+        Row: {
+          collaborator_name: string
+          collaborator_user_id: string | null
+          created_at: string
+          created_by: string
+          hourly_cost: number
+          id: string
+          valid_from: string
+          valid_to: string | null
+        }
+        Insert: {
+          collaborator_name: string
+          collaborator_user_id?: string | null
+          created_at?: string
+          created_by: string
+          hourly_cost: number
+          id?: string
+          valid_from?: string
+          valid_to?: string | null
+        }
+        Update: {
+          collaborator_name?: string
+          collaborator_user_id?: string | null
+          created_at?: string
+          created_by?: string
+          hourly_cost?: number
+          id?: string
+          valid_from?: string
+          valid_to?: string | null
+        }
+        Relationships: []
       }
       company_profiles: {
         Row: {
@@ -620,6 +659,8 @@ export type Database = {
           phone: string | null
           postal_code: string | null
           secondary_color: string | null
+          spf_vat_bic: string | null
+          spf_vat_iban: string | null
           updated_at: string
           user_id: string
           vat_number: string | null
@@ -651,6 +692,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
+          spf_vat_bic?: string | null
+          spf_vat_iban?: string | null
           updated_at?: string
           user_id: string
           vat_number?: string | null
@@ -682,6 +725,8 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           secondary_color?: string | null
+          spf_vat_bic?: string | null
+          spf_vat_iban?: string | null
           updated_at?: string
           user_id?: string
           vat_number?: string | null
@@ -1167,12 +1212,14 @@ export type Database = {
       }
       invoice_lines: {
         Row: {
+          advance_origin_id: string | null
           created_at: string
           description: string
           expense_id: string | null
           flat_fee_id: string | null
           id: string
           invoice_id: string
+          is_advance_deduction: boolean
           is_test_data: boolean
           line_total: number
           quantity: number
@@ -1181,12 +1228,14 @@ export type Database = {
           vat_rate: number
         }
         Insert: {
+          advance_origin_id?: string | null
           created_at?: string
           description: string
           expense_id?: string | null
           flat_fee_id?: string | null
           id?: string
           invoice_id: string
+          is_advance_deduction?: boolean
           is_test_data?: boolean
           line_total?: number
           quantity?: number
@@ -1195,12 +1244,14 @@ export type Database = {
           vat_rate?: number
         }
         Update: {
+          advance_origin_id?: string | null
           created_at?: string
           description?: string
           expense_id?: string | null
           flat_fee_id?: string | null
           id?: string
           invoice_id?: string
+          is_advance_deduction?: boolean
           is_test_data?: boolean
           line_total?: number
           quantity?: number
@@ -1209,6 +1260,13 @@ export type Database = {
           vat_rate?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "invoice_lines_advance_origin_id_fkey"
+            columns: ["advance_origin_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "invoice_lines_expense_id_fkey"
             columns: ["expense_id"]
@@ -1279,6 +1337,7 @@ export type Database = {
           due_date: string | null
           einvoice_status: Database["public"]["Enums"]["einvoice_status"] | null
           id: string
+          invoice_kind: string
           invoice_number: string
           is_test_data: boolean
           issue_date: string
@@ -1310,6 +1369,7 @@ export type Database = {
             | Database["public"]["Enums"]["einvoice_status"]
             | null
           id?: string
+          invoice_kind?: string
           invoice_number: string
           is_test_data?: boolean
           issue_date?: string
@@ -1341,6 +1401,7 @@ export type Database = {
             | Database["public"]["Enums"]["einvoice_status"]
             | null
           id?: string
+          invoice_kind?: string
           invoice_number?: string
           is_test_data?: boolean
           issue_date?: string
@@ -2027,6 +2088,9 @@ export type Database = {
       }
       time_entries: {
         Row: {
+          approval_status: string
+          approved_at: string | null
+          approved_by: string | null
           billable: boolean
           client_id: string | null
           created_at: string
@@ -2045,6 +2109,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           billable?: boolean
           client_id?: string | null
           created_at?: string
@@ -2063,6 +2130,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           billable?: boolean
           client_id?: string | null
           created_at?: string
@@ -2195,6 +2265,82 @@ export type Database = {
         }
         Relationships: []
       }
+      vat_submissions: {
+        Row: {
+          case_71: number
+          case_72: number
+          client_id: string
+          created_at: string
+          created_by: string
+          deadline_id: string | null
+          email_sent_at: string | null
+          email_subject: string | null
+          id: string
+          language: string
+          ogm: string | null
+          payment_due_date: string | null
+          period: string | null
+          source_document_id: string | null
+          source_format: string
+        }
+        Insert: {
+          case_71?: number
+          case_72?: number
+          client_id: string
+          created_at?: string
+          created_by: string
+          deadline_id?: string | null
+          email_sent_at?: string | null
+          email_subject?: string | null
+          id?: string
+          language?: string
+          ogm?: string | null
+          payment_due_date?: string | null
+          period?: string | null
+          source_document_id?: string | null
+          source_format?: string
+        }
+        Update: {
+          case_71?: number
+          case_72?: number
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          deadline_id?: string | null
+          email_sent_at?: string | null
+          email_subject?: string | null
+          id?: string
+          language?: string
+          ogm?: string | null
+          payment_due_date?: string | null
+          period?: string | null
+          source_document_id?: string | null
+          source_format?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vat_submissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vat_submissions_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vat_submissions_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2215,6 +2361,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_collaborator: { Args: { _user_id: string }; Returns: boolean }
       list_users: {
         Args: never
         Returns: {
@@ -2237,7 +2384,7 @@ export type Database = {
     }
     Enums: {
       aml_risk: "low" | "medium" | "high"
-      app_role: "admin" | "user"
+      app_role: "admin" | "user" | "partner" | "manager" | "collaborator"
       contact_role: "director" | "ubo" | "finance" | "admin" | "other"
       deadline_category:
         | "vat_return"
@@ -2401,7 +2548,7 @@ export const Constants = {
   public: {
     Enums: {
       aml_risk: ["low", "medium", "high"],
-      app_role: ["admin", "user"],
+      app_role: ["admin", "user", "partner", "manager", "collaborator"],
       contact_role: ["director", "ubo", "finance", "admin", "other"],
       deadline_category: [
         "vat_return",

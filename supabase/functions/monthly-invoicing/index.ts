@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
 
   let teQ = admin.from("time_entries")
     .select("id, created_by, client_id, description, date, duration_minutes, hourly_rate")
-    .eq("billable", true).eq("invoiced", false).not("client_id", "is", null)
+    .eq("billable", true).eq("invoiced", false).eq("approval_status", "approved").not("client_id", "is", null)
     .gte("date", start).lte("date", end).eq("is_test_data", false);
   let exQ = admin.from("expenses")
     .select("id, created_by, client_id, description, category, amount, vat_amount, markup_percent, expense_date")

@@ -70,7 +70,7 @@ describe('Expense-only manual invoicing', () => {
   });
   it('continues to create invoices from time entries without expenses', async () => {
     state.expenses = [];
-    state.entries = [{ id: 'time', client_id: 'client', clients: { company_name: 'Frais seuls' }, billable: true, invoiced: false, duration_minutes: 90, hourly_rate: 80, date: '2026-11-15' }];
+    state.entries = [{ id: 'time', client_id: 'client', clients: { company_name: 'Frais seuls' }, billable: true, invoiced: false, approval_status: 'approved', duration_minutes: 90, hourly_rate: 80, date: '2026-11-15' }];
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Créer la facture' }));
     await waitFor(() => expect(state.create).toHaveBeenCalledOnce());

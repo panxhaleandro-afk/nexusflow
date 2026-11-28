@@ -1,4 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
+import VatSubmissionsCard from "@/components/VatSubmissionsCard";
 import {
   useClient,
   useLinkedClient,
@@ -233,6 +234,7 @@ export default function ClientDetail() {
           <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
           <TabsTrigger value="billing">Forfaits</TabsTrigger>
+          <TabsTrigger value="vat">TVA</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4 mt-4">
@@ -710,6 +712,10 @@ export default function ClientDetail() {
 
         <TabsContent value="billing" className="space-y-4 mt-4">
           <ClientFlatFees clientId={client.id} />
+        </TabsContent>
+
+        <TabsContent value="vat" className="space-y-4 mt-4">
+          <VatSubmissionsCard clientId={client.id} />
         </TabsContent>
 
         <TabsContent value="notes" className="space-y-4 mt-4">

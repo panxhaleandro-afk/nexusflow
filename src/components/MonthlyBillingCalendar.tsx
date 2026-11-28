@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isInvoiceableTimeEntry } from "@/lib/timeApproval";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, startOfMonth, addMonths } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -43,7 +44,7 @@ export default function MonthlyBillingCalendar({ entries, expenses }: { entries:
   const preview = (key: string) => {
     const by: Record<string, { name: string; time: number; exp: number }> = {};
     for (const e of entries) {
-      if (!e.billable || e.invoiced || !e.client_id || !e.date?.startsWith(key)) continue;
+      if (!isInvoiceableTimeEntry(e) || !e.date?.startsWith(key)) continue;
       const c = (by[e.client_id] ||= { name: e.clients?.company_name || "Client", time: 0, exp: 0 });
       c.time += (e.duration_minutes / 60) * (e.hourly_rate || 0);
     }

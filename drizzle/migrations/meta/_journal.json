@@ -36,6 +36,20 @@
       "when": 1795875060601,
       "tag": "0004_odoo_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795876986848,
+      "tag": "0005_vat_submissions_roles_costs_approval_advances",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795877208780,
+      "tag": "0006_assign_role_replaces",
+      "breakpoints": true
     }
   ]
 }

@@ -44,6 +44,8 @@ export function CompanyProfileSettings() {
     ago_deadline_days_before: 15,
     default_vat_rate: "",
     vat_registration_date: "",
+    spf_vat_iban: "BE39679200229319",
+    spf_vat_bic: "PCHQBEBB",
   });
 
   useEffect(() => {
@@ -69,6 +71,8 @@ export function CompanyProfileSettings() {
         ago_deadline_days_before: profile.ago_deadline_days_before ?? 15,
         default_vat_rate: profile.default_vat_rate != null ? String(profile.default_vat_rate) : "",
         vat_registration_date: profile.vat_registration_date || "",
+        spf_vat_iban: profile.spf_vat_iban || "BE39679200229319",
+        spf_vat_bic: profile.spf_vat_bic || "PCHQBEBB",
       });
     }
   }, [profile]);
@@ -185,6 +189,14 @@ export function CompanyProfileSettings() {
             <div className="space-y-2">
               <Label htmlFor="cp_vat_date">Date d'assujettissement TVA</Label>
               <Input id="cp_vat_date" type="date" value={form.vat_registration_date} onChange={(e) => update("vat_registration_date", e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_spf_iban">Compte SPF Finances (paiement TVA)</Label>
+              <Input id="cp_spf_iban" value={form.spf_vat_iban} onChange={(e) => update("spf_vat_iban", e.target.value.toUpperCase().replace(/\s/g, ""))} maxLength={34} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp_spf_bic">BIC SPF Finances</Label>
+              <Input id="cp_spf_bic" value={form.spf_vat_bic} onChange={(e) => update("spf_vat_bic", e.target.value.toUpperCase())} maxLength={11} />
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="cp_address">Address</Label>

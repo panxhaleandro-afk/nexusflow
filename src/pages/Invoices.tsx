@@ -354,19 +354,28 @@ export default function Invoices() {
     }
   };
 
-  // Uninvoiced billable entries grouped by client
+  // Uninvoiced services and rebillable expenses grouped by client
   const uninvoicedByClient = useMemo(() => {
     const uninvoiced = (entries as any[]).filter((e) => e.billable && !e.invoiced && e.client_id);
-    const grouped: Record<string, { name: string; entries: any[]; total: number }> = {};
+    const grouped: Record<string, { name: string; entries: any[]; expenseCount: number; total: number }> = {};
     for (const e of uninvoiced) {
       const cid = e.client_id;
-      if (!grouped[cid]) grouped[cid] = { name: e.clients?.company_name || "Unknown", entries: [], total: 0 };
+      if (!grouped[cid]) grouped[cid] = { name: e.clients?.company_name || "Unknown", entries: [], expenseCount: 0, total: 0 };
       grouped[cid].entries.push(e);
       const amount = e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0;
       grouped[cid].total += amount;
     }
+    for (const expense of expenses) {
+      const cid = expense.client_id;
+      if (!cid || !expense.rebillable || expense.invoiced) continue;
+      if (!grouped[cid]) {
+        grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Client", entries: [], expenseCount: 0, total: 0 };
+      }
+      grouped[cid].expenseCount += 1;
+      grouped[cid].total += Number(expense.amount) * (1 + Number(expense.markup_percent || 0) / 100);
+    }
     return grouped;
-  }, [entries]);
+  }, [entries, expenses, clients]);
 
   const selectedEntries = selectedClientId ? uninvoicedByClient[selectedClientId]?.entries || [] : [];
   const rebillableExpenses = selectedClientId
@@ -374,6 +383,7 @@ export default function Invoices() {
     : [];
   const [excludedExpenseIds, setExcludedExpenseIds] = useState<Set<string>>(new Set());
   const selectedExpenses = rebillableExpenses.filter((x) => !excludedExpenseIds.has(x.id));
+  const hasSelectedItems = selectedEntries.length > 0 || selectedExpenses.length > 0;
   const expenseLine = (x: any) => {
     const base = Number(x.amount) * (1 + Number(x.markup_percent || 0) / 100);
     const rate = Number(x.amount) > 0 && x.vat_amount != null
@@ -447,7 +457,7 @@ export default function Invoices() {
   };
 
   const handleCreateInvoice = async () => {
-    if (!selectedClientId || selectedEntries.length === 0) return;
+    if (!selectedClientId || !hasSelectedItems) return;
     try {
       const lines: MergedLine[] = groupByCategory
         ? buildMergedLines(selectedEntries)
@@ -964,18 +974,18 @@ export default function Invoices() {
             <div className="space-y-2">
               <Label>Client</Label>
               <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                <SelectTrigger><SelectValue placeholder="Sélectionner un client avec des prestations non facturées" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Sélectionner un client avec des prestations ou frais à facturer" /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(uninvoicedByClient).map(([cid, c]) => (
                     <SelectItem key={cid} value={cid}>
-                      {c.name} — {formatCurrency(c.total)} ({c.entries.length} entrées)
+                      {c.name} — {formatCurrency(c.total)} ({c.entries.length} prestations · {c.expenseCount} frais)
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {selectedClientId && selectedEntries.length > 0 && (
+            {selectedClientId && (
               <>
                 <div className="flex items-start justify-between gap-3 rounded-md border p-3 bg-muted/40">
                   <div className="space-y-0.5">
@@ -1060,7 +1070,7 @@ export default function Invoices() {
                   <div className="flex justify-between font-bold border-t pt-1"><span>Total</span><span>{formatCurrency(total)}</span></div>
                 </div>
                 <div className="flex gap-2 pt-2">
-                  <Button onClick={handleCreateInvoice} disabled={createInvoice.isPending} className="gap-2">
+                  <Button onClick={handleCreateInvoice} disabled={createInvoice.isPending || !hasSelectedItems} className="gap-2">
                     <Receipt className="h-4 w-4" /> {createInvoice.isPending ? "Création…" : "Créer la facture"}
                   </Button>
                   <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>

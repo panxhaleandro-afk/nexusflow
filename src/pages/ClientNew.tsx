@@ -48,16 +48,16 @@ export default function ClientNew() {
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
   const { data: existingClients = [] } = useClients();
-  const { isFreemium } = useSubscription();
+  const { clientLimit } = useSubscription();
   const { toast } = useToast();
 
   // Redirect if at client limit
   useEffect(() => {
-    if (isFreemium && existingClients.length >= 2) {
-      toast({ title: "Limite atteinte", description: "Le plan Freemium est limité à 2 clients. Passez au Pro pour en ajouter plus.", variant: "destructive" });
+    if (existingClients.length >= clientLimit) {
+      toast({ title: "Limite atteinte", description: `Votre offre est limitée à ${clientLimit} clients. Choisissez une offre adaptée pour en ajouter plus.`, variant: "destructive" });
       navigate("/clients");
     }
-  }, [isFreemium, existingClients.length, navigate, toast]);
+  }, [clientLimit, existingClients.length, navigate, toast]);
   const [form, setForm] = useState({
     company_name: "",
     vat_number: "",

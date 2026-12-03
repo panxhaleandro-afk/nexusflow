@@ -3,11 +3,11 @@ export const WORKFLOW = ["pending", "in_progress", "documents_received", "comple
 export type WorkflowStatus = (typeof WORKFLOW)[number];
 
 export const STATUS_META: Record<WorkflowStatus, { label: string; className: string; dot: string }> = {
-  pending: { label: "Pas commencé", className: "bg-white text-foreground border-border", dot: "bg-white border border-gray-400" },
-  in_progress: { label: "En cours", className: "bg-yellow-100 text-yellow-900 border-yellow-300", dot: "bg-yellow-400" },
-  documents_received: { label: "Documents reçus", className: "bg-blue-100 text-blue-900 border-blue-300", dot: "bg-blue-500" },
-  completed: { label: "Fait", className: "bg-green-100 text-green-900 border-green-300", dot: "bg-green-500" },
-  filed: { label: "Envoyé au client", className: "bg-green-800 text-white border-green-900", dot: "bg-green-800" },
+  pending: { label: "Pas commencé", className: "bg-workflow-pending text-workflow-pending-foreground border-border", dot: "bg-workflow-pending border border-muted-foreground" },
+  in_progress: { label: "En cours", className: "bg-workflow-progress/10 text-foreground border-workflow-progress/50", dot: "bg-workflow-progress" },
+  documents_received: { label: "Documents reçus", className: "bg-workflow-received/10 text-foreground border-workflow-received/50", dot: "bg-workflow-received" },
+  completed: { label: "Fait", className: "bg-workflow-completed/10 text-foreground border-workflow-completed/50", dot: "bg-workflow-completed" },
+  filed: { label: "Envoyé au client", className: "bg-workflow-filed text-workflow-filed-foreground border-workflow-filed", dot: "bg-workflow-filed" },
 };
 
 /** Maps any legacy status to one of the 5 workflow steps. */

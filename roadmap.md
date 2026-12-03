@@ -1,5 +1,9 @@
 # Feuille de route
 
+- [x] Mettre à jour Pro (8 €/mois, 35 clients, 8 €/utilisateur supplémentaire) et Entreprise (744 €/an payé en une fois).
+- [x] Agrandir les pastilles de statut des tâches et renforcer leurs couleurs selon la capture.
+- [x] Tester les règles tarifaires, le plafond réel de 35 clients et les statuts sur ordinateur/mobile avec un compte d’essai ; données d’essai supprimées.
+
 - [x] Liaison directe entre fiches et choix explicite d’une société de facturation.
 - [x] Regrouper prestations, frais et forfaits sur la société désignée (manuel et mensuel), conserver les sous-dossiers.
 - [x] Vérifier les règles, le parcours connecté et la facture PDF ; données d’essai supprimées, fiches réelles inchangées.

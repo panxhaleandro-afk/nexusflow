@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PRICING as PRICES } from "@/lib/subscriptionPricing";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import FirmTeamCard from "@/components/FirmTeamCard";
 import { Badge } from "@/components/ui/badge";
@@ -95,7 +96,7 @@ export default function SettingsPage() {
           {isFreemium ? (
             <div className="space-y-3">
               <div className="text-sm text-muted-foreground">
-                <p>Le plan <strong>Pro</strong> inclut : clients illimités, deadlines avancées, time tracking, compliance AML/KYC, et plus encore.</p>
+                <p>Le plan <strong>Pro</strong> inclut : jusqu’à {PRICES.pro.clientLimit} clients pour {PRICES.pro.monthly} €/mois, deadlines avancées, time tracking, compliance AML/KYC, et plus encore.</p>
                 <p className="mt-1">Essayez gratuitement pendant 14 jours, sans engagement.</p>
               </div>
               <Button onClick={() => setShowPayment(true)} disabled={upgrading} className="gap-2">

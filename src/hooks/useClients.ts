@@ -1,3 +1,4 @@
+import { useSubscription } from "@/hooks/useSubscription";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -134,37 +135,23 @@ export function useClientNotesMultiple(clientIds: string[]) {
 }
 
 export function useCreateClient() {
+  const { clientLimit } = useSubscription();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (client: Omit<TablesInsert<"clients">, "created_by"> & { _skipLimitCheck?: boolean }) => {
       const { _skipLimitCheck, ...clientData } = client;
       
-      if (!_skipLimitCheck) {
-        // Check client count for freemium limit
-        const { data: sub } = await supabase
-          .from("subscriptions" as any)
-          .select("plan, trial_ends_at")
-          .eq("user_id", user!.id)
-          .maybeSingle();
-        
-        const subData = sub as any;
-        const isTrialExpired = subData?.trial_ends_at && new Date(subData.trial_ends_at) < new Date();
-        const effectivePlan = subData?.plan === "pro" && isTrialExpired ? "freemium" : (subData?.plan ?? "freemium");
-        
-        if (effectivePlan === "freemium") {
-          const { count } = await supabase
-            .from("clients")
-            .select("id", { count: "exact", head: true });
-          if ((count ?? 0) >= 2) {
-            throw new Error("FREEMIUM_LIMIT");
-          }
-        }
+      if (!user) throw new Error("Session requise");
+      if (!_skipLimitCheck && Number.isFinite(clientLimit)) {
+        const { count, error: countError } = await supabase.from("clients").select("id", { count: "exact", head: true }).eq("created_by", user.id);
+        if (countError) throw countError;
+        if ((count ?? 0) >= clientLimit) throw new Error(`Limite de ${clientLimit} clients atteinte. Choisissez une offre adaptée.`);
       }
-      
+
       const { data, error } = await supabase
         .from("clients")
-        .insert({ ...clientData, created_by: user!.id })
+        .insert({ ...clientData, created_by: user.id })
         .select()
         .single();
       if (error) throw error;

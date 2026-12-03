@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Keep subscription prices and client quotas in `src/lib/subscriptionPricing.ts` for shared presentation and creation guards; annual-only plans always display their upfront total to avoid implying monthly collection.
+
 - Explicit one-hop `clients.billing_client_id` is independent of CRM links; share routing and source labels in `_shared/billingClient.ts` across manual billing, monthly runs and closing so the debtor is consistent and source records remain intact.
 
 - Keep opt-in public-access integration tests against the connected Data API; real permission checks catch policy regressions that mocked tests cannot.- Odoo issues official invoice numbers, sending and payment tracking; NexusFlow invoices are drafts pushed via `supabase/functions/odoo` (JSON-RPC execute_kw), and status is pulled back hourly (cron `odoo-sync-hourly`) — keeps one accounting source of truth.

@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PRICING } from "@/lib/subscriptionPricing";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,6 +50,7 @@ export function useSubscription() {
   return {
     ...query,
     subscription: sub,
+    clientLimit: SUBSCRIPTION_PRICING[hasFullAccessOverride ? "enterprise" : effectivePlan].clientLimit,
     plan: hasFullAccessOverride ? ("enterprise" as SubscriptionPlan) : effectivePlan,
     isTrialing: hasFullAccessOverride ? false : isTrialing,
     trialDaysLeft: hasFullAccessOverride ? 0 : trialDaysLeft,

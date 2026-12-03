@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PRICING as PRICES } from "@/lib/subscriptionPricing";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,17 +33,17 @@ const tiers = [
   {
     key: "pro" as const,
     name: "Pro",
-    monthlyPrice: 7,
-    yearlyPrice: 70,
+    monthlyPrice: PRICES.pro.monthly,
+    yearlyPrice: PRICES.pro.annual,
     description: "Pour les cabinets en croissance",
     badge: "Populaire",
     features: [
-      "Clients illimités",
+      `Jusqu’à ${PRICES.pro.clientLimit} clients`,
       "Suivi des deadlines avancé",
       "Facturation & e-invoicing",
       "Time tracking & mandats",
       "Compliance AML/KYC",
-      "1 utilisateur (7€ suppl./utilisateur)",
+      `1 utilisateur inclus · ${PRICES.pro.extraUserMonthly} €/mois par utilisateur supplémentaire`,
       "Stockage 2 GB",
     ],
     cta: "Essai gratuit 14 jours",
@@ -50,13 +51,14 @@ const tiers = [
   },
   {
     key: "enterprise" as const,
-    name: "Enterprise",
-    monthlyPrice: null,
-    yearlyPrice: null,
+    name: "Entreprise",
+    monthlyPrice: PRICES.enterprise.monthly,
+    yearlyPrice: PRICES.enterprise.annual,
     description: "Pour les grands cabinets",
     badge: null,
     features: [
-      "Tout le plan Pro",
+      "Toutes les fonctionnalités Pro",
+      "Clients illimités",
       "Utilisateurs illimités",
       "API & intégrations custom",
       "SSO / SAML",
@@ -126,7 +128,7 @@ export default function SelectPlan() {
         </p>
 
         <div className="mt-6 inline-flex items-center gap-3 rounded-full border bg-card p-1">
-          <button
+          <Button variant="ghost" aria-pressed={!isYearly}
             className={cn(
               "rounded-full px-5 py-2 text-sm font-medium transition-colors",
               !isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -134,8 +136,8 @@ export default function SelectPlan() {
             onClick={() => setIsYearly(false)}
           >
             Mensuel
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" aria-pressed={isYearly}
             className={cn(
               "rounded-full px-5 py-2 text-sm font-medium transition-colors",
               isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -143,15 +145,16 @@ export default function SelectPlan() {
             onClick={() => setIsYearly(true)}
           >
             Annuel
-            <Badge variant="secondary" className="ml-2 text-xs">-17%</Badge>
-          </button>
+
+          </Button>
         </div>
       </div>
 
       <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-24 md:grid-cols-3">
         {tiers.map((tier) => {
-          const price = isYearly ? tier.yearlyPrice : tier.monthlyPrice;
-          const period = isYearly ? "/an" : "/mois";
+          const annualOnly = tier.name === "Entreprise";
+          const price = annualOnly ? PRICES.enterprise.monthly : isYearly ? tier.yearlyPrice : tier.monthlyPrice;
+          const period = !annualOnly && isYearly ? "/an" : "/mois";
 
           return (
             <Card
@@ -177,6 +180,7 @@ export default function SelectPlan() {
                     </div>
                   )}
                 </div>
+                {annualOnly && <p className="mt-3 text-sm font-semibold text-primary">{PRICES.enterprise.annual} € HT payés en une fois pour l’année</p>}
               </CardHeader>
               <CardContent className="flex-1">
                 <ul className="space-y-3">

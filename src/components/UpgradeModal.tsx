@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PRICING as PRICES } from "@/lib/subscriptionPricing";
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, Check } from "lucide-react";
@@ -18,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { addDays } from "date-fns";
 
 const PRO_BENEFITS = [
-  "Clients illimités",
+  `Jusqu’à ${PRICES.pro.clientLimit} clients`,
   "Deadlines & rappels automatiques",
   "Analyses de facturation avancées",
   "Module dépenses & conseiller financier IA",
@@ -123,7 +124,7 @@ export function UpgradeModal({ open, onOpenChange }: UpgradeModalProps) {
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.55, duration: 0.3 }}
                 >
-                  7 €/mois — Essai gratuit 14 jours
+                  {PRICES.pro.monthly} €/mois — Essai gratuit 14 jours
                 </motion.p>
 
                 <motion.div

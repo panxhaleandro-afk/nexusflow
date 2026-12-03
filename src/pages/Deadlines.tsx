@@ -428,7 +428,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           return (
             <Collapsible key={d.id} open={isExpanded} onOpenChange={(open) => setExpandedId(open ? d.id : null)}>
               <Card className={cn("border-l-4", STATUS_META[normalizeStatus(d.status)].className)}>
-                <CardContent className="flex items-center gap-4 p-4">
+                <CardContent className="flex flex-wrap items-center gap-3 p-4">
                   <button
                     onClick={() => onToggleComplete(d)}
                     className="shrink-0"
@@ -439,7 +439,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       d.status === "completed" ? "text-green-600" : isOverdue ? "text-destructive" : "text-muted-foreground"
                     )} />
                   </button>
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1 basis-[180px]">
                     <p className="font-medium">{d.title}</p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>

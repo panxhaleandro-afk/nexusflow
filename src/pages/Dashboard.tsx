@@ -57,7 +57,7 @@ export default function Dashboard() {
   const { data: invoices = [] } = useInvoices();
   const { data: expenses = [] } = useExpenses();
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
-  const { isFreemium, isPro, isTrialing, trialDaysLeft } = useSubscription();
+  const { isFreemium, isPro, isTrialing, trialDaysLeft, clientLimit } = useSubscription();
   const navigate = useNavigate();
   const upgradeModal = useUpgradeModal();
 
@@ -123,9 +123,9 @@ export default function Dashboard() {
           <Button variant="outline" onClick={() => navigate("/deadlines")} className="gap-2">
             <CalendarClock className="h-4 w-4" /> Deadlines
           </Button>
-          {isFreemium && clients.length >= 2 ? (
-            <Button onClick={upgradeModal.show} className="gap-2">
-              <Lock className="h-4 w-4" /> Limite atteinte — Passer au Pro
+          {clients.length >= clientLimit ? (
+            <Button onClick={() => isFreemium ? upgradeModal.show() : navigate("/pricing")} className="gap-2">
+              <Lock className="h-4 w-4" /> {isFreemium ? "Limite atteinte — Passer au Pro" : "Limite de 35 clients — Offre Entreprise"}
             </Button>
           ) : (
             <Button onClick={() => navigate("/clients/new")} className="gap-2">

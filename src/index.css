@@ -34,6 +34,17 @@
 
     --radius: 0.5rem;
 
+    --workflow-pending: 0 0% 100%;
+    --workflow-pending-foreground: 210 70% 12%;
+    --workflow-progress: 45 96% 52%;
+    --workflow-progress-foreground: 32 90% 12%;
+    --workflow-received: 211 89% 48%;
+    --workflow-received-foreground: 0 0% 100%;
+    --workflow-completed: 148 70% 36%;
+    --workflow-completed-foreground: 0 0% 100%;
+    --workflow-filed: 153 70% 20%;
+    --workflow-filed-foreground: 0 0% 100%;
+
     --sidebar-background: 210 70% 12%;
     --sidebar-foreground: 170 30% 90%;
     --sidebar-primary: 170 60% 45%;

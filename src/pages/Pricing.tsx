@@ -1,3 +1,4 @@
+import { SUBSCRIPTION_PRICING as PRICES } from "@/lib/subscriptionPricing";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -29,30 +30,31 @@ const tiers = [
   },
   {
     name: "Pro",
-    monthlyPrice: 7,
-    yearlyPrice: 70,
+    monthlyPrice: PRICES.pro.monthly,
+    yearlyPrice: PRICES.pro.annual,
     description: "Pour les cabinets en croissance",
     badge: "Populaire",
     features: [
-      "Clients illimités",
+      `Jusqu’à ${PRICES.pro.clientLimit} clients`,
       "Suivi des deadlines avancé",
       "Facturation & e-invoicing",
       "Time tracking & mandats",
       "Compliance AML/KYC",
-      "1 utilisateur (7€ supplémentaires par utilisateur)",
+      `1 utilisateur inclus · ${PRICES.pro.extraUserMonthly} €/mois par utilisateur supplémentaire`,
       "Stockage 2 GB",
     ],
     cta: "Essai gratuit 14 jours",
     highlighted: true,
   },
   {
-    name: "Enterprise",
-    monthlyPrice: null,
-    yearlyPrice: null,
+    name: "Entreprise",
+    monthlyPrice: PRICES.enterprise.monthly,
+    yearlyPrice: PRICES.enterprise.annual,
     description: "Pour les grands cabinets",
     badge: null,
     features: [
-      "Tout le plan Pro",
+      "Toutes les fonctionnalités Pro",
+      "Clients illimités",
       "Utilisateurs illimités",
       "API & intégrations custom",
       "SSO / SAML",
@@ -72,7 +74,7 @@ export default function Pricing() {
 
   usePageMeta({
     title: "Tarifs — NexusFlow",
-    description: "Découvrez nos plans Freemium, Pro et Enterprise. Commencez gratuitement, évoluez sans limites.",
+    description: "Découvrez nos plans Freemium, Pro et Entreprise. Pro à 8 €/mois pour 35 clients, Entreprise à 744 €/an.",
   });
 
   return (
@@ -85,12 +87,12 @@ export default function Pricing() {
           Un plan pour chaque cabinet
         </h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          Commencez gratuitement, évoluez sans limites. Tous les prix sont HT.
+          Pro à 8 €/mois pour 35 clients, Entreprise à 744 €/an. Tous les prix sont HT.
         </p>
 
         {/* Toggle */}
         <div className="mt-8 inline-flex items-center gap-3 rounded-full border bg-card p-1">
-          <button
+          <Button variant="ghost" aria-pressed={!isYearly}
             className={cn(
               "rounded-full px-5 py-2 text-sm font-medium transition-colors",
               !isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -98,8 +100,8 @@ export default function Pricing() {
             onClick={() => setIsYearly(false)}
           >
             Mensuel
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" aria-pressed={isYearly}
             className={cn(
               "rounded-full px-5 py-2 text-sm font-medium transition-colors",
               isYearly ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
@@ -107,16 +109,17 @@ export default function Pricing() {
             onClick={() => setIsYearly(true)}
           >
             Annuel
-            <Badge variant="secondary" className="ml-2 text-xs">-17%</Badge>
-          </button>
+
+          </Button>
         </div>
       </section>
 
       {/* Cards */}
       <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-24 md:grid-cols-3">
         {tiers.map((tier) => {
-          const price = isYearly ? tier.yearlyPrice : tier.monthlyPrice;
-          const period = isYearly ? "/an" : "/mois";
+          const annualOnly = tier.name === "Entreprise";
+          const price = annualOnly ? PRICES.enterprise.monthly : isYearly ? tier.yearlyPrice : tier.monthlyPrice;
+          const period = !annualOnly && isYearly ? "/an" : "/mois";
           return (
             <Card
               key={tier.name}
@@ -141,6 +144,7 @@ export default function Pricing() {
                     </div>
                   )}
                 </div>
+                {annualOnly && <p className="mt-3 text-sm font-semibold text-primary">{PRICES.enterprise.annual} € HT payés en une fois pour l’année</p>}
               </CardHeader>
               <CardContent className="flex-1">
                 <ul className="space-y-3">
@@ -185,13 +189,13 @@ export default function Pricing() {
           <AccordionItem value="users">
             <AccordionTrigger>Comment fonctionne la tarification par utilisateur ?</AccordionTrigger>
             <AccordionContent>
-              Le plan Pro inclut 1 utilisateur. Chaque utilisateur supplémentaire coûte 7€/mois. Vous pouvez ajouter ou retirer des utilisateurs à tout moment depuis vos paramètres.
+              Le plan Pro inclut 1 utilisateur. Chaque utilisateur supplémentaire coûte {PRICES.pro.extraUserMonthly} €/mois. Vous pouvez ajouter ou retirer des utilisateurs à tout moment depuis vos paramètres.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="annual">
             <AccordionTrigger>Quels sont les avantages de l'abonnement annuel ?</AccordionTrigger>
             <AccordionContent>
-              L'abonnement annuel vous fait économiser environ 17% par rapport au paiement mensuel. Il est facturé en une seule fois pour l'année complète.
+              Le plan Pro coûte {PRICES.pro.annual} € HT par an. L’offre Entreprise est exclusivement annuelle : {PRICES.enterprise.annual} € HT payés en une seule fois, soit {PRICES.enterprise.monthly} €/mois.
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="data">

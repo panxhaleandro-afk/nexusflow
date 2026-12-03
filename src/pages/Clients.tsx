@@ -30,8 +30,8 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const { isFreemium } = useSubscription();
-  const atClientLimit = isFreemium && clients.length >= 2;
+  const { isFreemium, clientLimit } = useSubscription();
+  const atClientLimit = clients.length >= clientLimit;
   const upgradeModal = useUpgradeModal();
 
   // Group linked clients: show primary rows, hide linked sub-entities
@@ -77,9 +77,9 @@ export default function Clients() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <AdminPulseImportDialog />
-        <Button onClick={() => atClientLimit ? upgradeModal.show() : navigate("/clients/new")} className="gap-2">
+        <Button onClick={() => atClientLimit ? (isFreemium ? upgradeModal.show() : navigate("/pricing")) : navigate("/clients/new")} className="gap-2">
           {atClientLimit ? <Lock className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          {atClientLimit ? "Limite atteinte — Passer au Pro" : "Add client"}
+          {atClientLimit ? isFreemium ? "Limite atteinte — Passer au Pro" : "Limite de 35 clients — Offre Entreprise" : "Add client"}
         </Button>
         </div>
       </div>

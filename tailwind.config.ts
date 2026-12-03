@@ -14,6 +14,18 @@ export default {
     },
     extend: {
       colors: {
+        workflow: {
+          pending: "hsl(var(--workflow-pending))",
+          "pending-foreground": "hsl(var(--workflow-pending-foreground))",
+          progress: "hsl(var(--workflow-progress))",
+          "progress-foreground": "hsl(var(--workflow-progress-foreground))",
+          received: "hsl(var(--workflow-received))",
+          "received-foreground": "hsl(var(--workflow-received-foreground))",
+          completed: "hsl(var(--workflow-completed))",
+          "completed-foreground": "hsl(var(--workflow-completed-foreground))",
+          filed: "hsl(var(--workflow-filed))",
+          "filed-foreground": "hsl(var(--workflow-filed-foreground))",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

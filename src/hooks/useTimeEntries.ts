@@ -57,10 +57,11 @@ export function useUpdateTimeEntry() {
       if (error) throw error;
 
       // Sync any draft invoice lines linked to this time entry
-      const { data: linkedLines } = await supabase
+      const { data: linkedLines, error: linkedLinesError } = await supabase
         .from("invoice_lines")
-        .select("id, invoice_id, vat_rate, invoices!inner(id, status, client_id)")
+        .select("id, invoice_id, vat_rate, invoices!invoice_lines_invoice_id_fkey!inner(id, status, client_id)")
         .eq("time_entry_id", id);
+      if (linkedLinesError) throw linkedLinesError;
 
       const draftInvoiceIds = new Set<string>();
       for (const line of (linkedLines as any[]) || []) {
@@ -79,7 +80,7 @@ export function useUpdateTimeEntry() {
           if (sourceError) throw sourceError;
           description = sourceDescription(description, entry.client_id, line.invoices.client_id, [source]);
         }
-        await supabase
+        const { error: lineError } = await supabase
           .from("invoice_lines")
           .update({
             description,
@@ -88,21 +89,23 @@ export function useUpdateTimeEntry() {
             line_total: lineTotal,
           } as any)
           .eq("id", line.id);
+        if (lineError) throw lineError;
         draftInvoiceIds.add(line.invoice_id);
       }
 
       // Recompute totals for affected draft invoices
       for (const invId of draftInvoiceIds) {
-        const { data: allLines } = await supabase
+        const { data: allLines, error: allLinesError } = await supabase
           .from("invoice_lines")
           .select("line_total, vat_rate")
           .eq("invoice_id", invId);
+        if (allLinesError) throw allLinesError;
         const subtotal = (allLines || []).reduce((s, l: any) => s + Number(l.line_total || 0), 0);
         const vatAmount = (allLines || []).reduce(
           (s, l: any) => s + Number(l.line_total || 0) * (Number(l.vat_rate || 0) / 100),
           0
         );
-        await supabase
+        const { error: invoiceError } = await supabase
           .from("invoices")
           .update({
             subtotal: parseFloat(subtotal.toFixed(2)),
@@ -110,6 +113,7 @@ export function useUpdateTimeEntry() {
             total: parseFloat((subtotal + vatAmount).toFixed(2)),
           } as any)
           .eq("id", invId);
+        if (invoiceError) throw invoiceError;
       }
 
       return data;

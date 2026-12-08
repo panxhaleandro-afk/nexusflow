@@ -1,6 +1,6 @@
 # Feuille de route
 
-- [ ] Automatiser la génération mensuelle avec montants actualisés, transfert Odoo et envoi du PDF officiel — activation en attente de la configuration Odoo et du choix des destinataires.
+- [ ] Automatiser la génération mensuelle avec montants actualisés, transfert Odoo et envoi du PDF officiel au cabinet uniquement — activation en attente de la configuration Odoo.
 
 - [x] Corriger la synchronisation des prestations vers leurs factures brouillon ; six tests réussis et parcours connecté vérifié sur un compte temporaire, données d’essai supprimées.
 

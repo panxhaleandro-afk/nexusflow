@@ -1,5 +1,7 @@
 # Feuille de route
 
+- [ ] Automatiser la génération mensuelle avec montants actualisés, transfert Odoo et envoi du PDF officiel — activation en attente de la configuration Odoo et du choix des destinataires.
+
 - [x] Corriger la synchronisation des prestations vers leurs factures brouillon ; six tests réussis et parcours connecté vérifié sur un compte temporaire, données d’essai supprimées.
 
 - [x] Mettre à jour Pro (8 €/mois, 35 clients, 8 €/utilisateur supplémentaire) et Entreprise (744 €/an payé en une fois).

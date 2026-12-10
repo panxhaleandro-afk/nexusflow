@@ -1,6 +1,7 @@
 # Feuille de route
 
-- [ ] Automatiser la génération mensuelle avec montants actualisés, transfert Odoo et envoi du PDF officiel au cabinet uniquement — activation en attente de la configuration Odoo.
+- [x] Génération mensuelle fiable : montants relus, heures validées seulement, acomptes déduits, sans doublon (testée sur un compte d’essai).
+- [ ] Transfert Odoo et envoi du PDF officiel au cabinet — en attente de la connexion Odoo dans Réglages.
 
 - [x] Corriger la synchronisation des prestations vers leurs factures brouillon ; six tests réussis et parcours connecté vérifié sur un compte temporaire, données d’essai supprimées.
 

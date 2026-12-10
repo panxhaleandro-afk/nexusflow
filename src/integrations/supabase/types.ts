@@ -2658,6 +2658,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      prepare_monthly_invoice: {
+        Args: {
+          _client: string
+          _expense_ids: string[]
+          _fee_ids: string[]
+          _period: string
+          _time_ids: string[]
+          _user: string
+        }
+        Returns: Json
+      }
       purge_test_data: {
         Args: Record<PropertyKey, never>
         Returns: {

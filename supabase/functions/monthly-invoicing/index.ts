@@ -4,8 +4,8 @@
 // - Authenticated user (manual "Générer maintenant"): processes only that user.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron, requireUser } from "../_shared/auth.ts";
-import { billingClientId, sourceDescription } from "../_shared/billingClient.ts";
-import { isFlatFeeDue, FLAT_FEE_LABELS } from "../_shared/flatFees.ts";
+import { billingClientId } from "../_shared/billingClient.ts";
+import { isFlatFeeDue } from "../_shared/flatFees.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -90,42 +90,15 @@ Deno.serve(async (req) => {
     const bucket = perUser.get(g.user);
     if (!bucket) continue;
     try {
-      const { data: client } = await admin.from("clients").select("company_name, payment_delay_days").eq("id", g.client).single();
-      const lines: any[] = [];
-      for (const f of g.fees) {
-        const amt = r2(Number(f.amount));
-        lines.push({ flat_fee_id: f.id, description: sourceDescription(`${f.label} — forfait ${FLAT_FEE_LABELS[f.frequency] ?? ""} (${periodLabel})`, f.client_id, g.client, clients), quantity: 1, unit_price: amt, vat_rate: Number(f.vat_rate), line_total: amt });
+      const { data: prepared, error: prepErr } = await admin.rpc("prepare_monthly_invoice", {
+        _user: g.user, _client: g.client, _period: period,
+        _time_ids: g.entries.map((e) => e.id), _expense_ids: g.expenses.map((x) => x.id), _fee_ids: g.fees.map((f) => f.id),
+      });
+      if (prepErr) {
+        if (prepErr.message?.includes("NO_BILLABLE_LINES")) continue;
+        throw prepErr;
       }
-      for (const e of g.entries.sort((a, b) => a.date.localeCompare(b.date))) {
-        const qty = r2(e.duration_minutes / 60);
-        const price = Number(e.hourly_rate || 0);
-        lines.push({ time_entry_id: e.id, description: sourceDescription(`${e.description || "Prestation"} (${e.date.split("-").reverse().join("/")})`, e.client_id, g.client, clients), quantity: qty, unit_price: price, vat_rate: 21, line_total: r2(qty * price) });
-      }
-      for (const x of g.expenses) {
-        const base = r2(Number(x.amount) * (1 + Number(x.markup_percent || 0) / 100));
-        const rate = Number(x.amount) > 0 && x.vat_amount != null ? Math.round((Number(x.vat_amount) / Number(x.amount)) * 100) : 21;
-        lines.push({ expense_id: x.id, description: sourceDescription(`Frais refacturés — ${x.description || x.category} (${x.expense_date.split("-").reverse().join("/")})`, x.client_id, g.client, clients), quantity: 1, unit_price: base, vat_rate: rate, line_total: base });
-      }
-      if (lines.length === 0) continue;
-      const subtotal = r2(lines.reduce((s, l) => s + l.line_total, 0));
-      const vat = r2(lines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0));
-      const issue = new Date();
-      const due = new Date(issue); due.setUTCDate(due.getUTCDate() + (client?.payment_delay_days ?? 30));
-
-      const { data: num, error: numErr } = await admin.rpc("next_invoice_number", { _user_id: g.user });
-      if (numErr) throw numErr;
-      const { data: inv, error: invErr } = await admin.from("invoices").insert({
-        created_by: g.user, client_id: g.client, invoice_number: num, issue_date: iso(issue), due_date: iso(due),
-        status: "draft", subtotal, vat_amount: vat, total: r2(subtotal + vat),
-        notes: `Facturation mensuelle — ${periodLabel}`,
-      }).select("id, invoice_number").single();
-      if (invErr) throw invErr;
-      const { error: lErr } = await admin.from("invoice_lines").insert(lines.map((l) => ({ ...l, invoice_id: inv.id })));
-      if (lErr) throw lErr;
-      if (g.entries.length) await admin.from("time_entries").update({ invoiced: true, invoiced_at: new Date().toISOString() }).in("id", g.entries.map((e) => e.id));
-      if (g.expenses.length) await admin.from("expenses").update({ invoiced: true, invoice_id: inv.id }).in("id", g.expenses.map((x) => x.id));
-      if (g.fees.length) await admin.from("client_flat_fees").update({ last_billed_period: period }).in("id", g.fees.map((f) => f.id));
-      bucket.created.push({ invoice_id: inv.id, invoice_number: inv.invoice_number, client: client?.company_name, total: r2(subtotal + vat), entries: g.entries.length, expenses: g.expenses.length, fees: g.fees.length });
+      bucket.created.push({ ...(prepared as any), entries: g.entries.length, expenses: g.expenses.length, fees: g.fees.length });
     } catch (err: any) {
       bucket.errors.push(`${g.client}: ${err?.message ?? err}`);
     }

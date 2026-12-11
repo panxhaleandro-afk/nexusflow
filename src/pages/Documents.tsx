@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Upload, FileText, Loader2, Check, Inbox, Sparkles, Trash2 } from "lucide-react";
+import { Upload, FileText, Loader2, Check, Inbox, Sparkles, Trash2, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClients } from "@/hooks/useClients";
@@ -12,7 +12,63 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { matchClient } from "@/lib/documentMatch";
 import { format } from "date-fns";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
+function EditDocButton({ doc, clients }: { doc: Doc; clients: any[] }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [openD, setOpenD] = useState(false);
+  const [name, setName] = useState(doc.file_name);
+  const [clientId, setClientId] = useState(doc.client_id ?? "");
+  const [docType, setDocType] = useState(doc.document_type || "autre");
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("documents").update({ file_name: name.trim() || doc.file_name, client_id: clientId || null, document_type: docType, ...(clientId && doc.client_id !== clientId ? { deadline_id: null } : {}) }).eq("id", doc.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["recent_documents"] });
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      toast({ title: "Document modifié" });
+      setOpenD(false);
+    },
+    onError: (e: any) => toast({ title: "Modification impossible", description: e.message, variant: "destructive" }),
+  });
+  return (
+    <Dialog open={openD} onOpenChange={(o) => { setOpenD(o); if (o) { setName(doc.file_name); setClientId(doc.client_id ?? ""); setDocType(doc.document_type || "autre"); } }}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Modifier le document" className="h-8 w-8 shrink-0 text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+          <Pencil className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent onClick={(e) => e.stopPropagation()}>
+        <DialogHeader><DialogTitle>Modifier le document</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1"><Label htmlFor={`n-${doc.id}`}>Nom</Label><Input id={`n-${doc.id}`} value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Client</Label>
+            <Select value={clientId} onValueChange={setClientId}>
+              <SelectTrigger><SelectValue placeholder="Choisir un client" /></SelectTrigger>
+              <SelectContent>{clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label>Type</Label>
+            <Select value={docType} onValueChange={setDocType}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(DOC_TYPE_LABELS).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpenD(false)}>Annuler</Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate()}>Enregistrer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function DeleteDocButton({ doc }: { doc: Doc }) {
   const { toast } = useToast();
@@ -238,6 +294,7 @@ export default function Documents() {
                   <span className="w-48 truncate text-xs text-muted-foreground">{d.clients?.company_name}</span>
                   <span className="w-24 text-xs text-muted-foreground">{format(new Date(d.created_at), "dd/MM/yyyy")}</span>
                 </button>
+                <EditDocButton doc={d} clients={clients as any[]} />
                 <DeleteDocButton doc={d} />
                 </div>
               ))}

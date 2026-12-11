@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Upload, FileText, Loader2, Check, Inbox, Sparkles } from "lucide-react";
+import { Upload, FileText, Loader2, Check, Inbox, Sparkles, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClients } from "@/hooks/useClients";
@@ -12,6 +12,44 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { matchClient } from "@/lib/documentMatch";
 import { format } from "date-fns";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
+function DeleteDocButton({ doc }: { doc: Doc }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const del = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("documents").delete().eq("id", doc.id);
+      if (error) throw error;
+      await supabase.storage.from("client-documents").remove([doc.file_path]);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["recent_documents"] });
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      toast({ title: "Document supprimé", description: doc.file_name });
+    },
+    onError: (e: any) => toast({ title: "Suppression impossible", description: e.message, variant: "destructive" }),
+  });
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Supprimer le document" className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive" disabled={del.isPending} onClick={(e) => e.stopPropagation()}>
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Supprimer ce document ?</AlertDialogTitle>
+          <AlertDialogDescription>« {doc.file_name} » sera définitivement supprimé.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => del.mutate()}>Supprimer</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
 
 export const DOC_TYPE_LABELS: Record<string, string> = {
   declaration_tva: "Déclaration TVA", versement_anticipe: "Versement anticipé", liasse_fiscale: "Liasse fiscale",
@@ -88,6 +126,7 @@ function InboxItem({ doc, clients }: { doc: Doc; clients: any[] }) {
           <Button size="sm" className="h-8 gap-1" disabled={!clientId || file.isPending} onClick={() => file.mutate()}>
             <Check className="h-3.5 w-3.5" /> Valider
           </Button>
+          <DeleteDocButton doc={doc} />
         </div>
       )}
     </div>
@@ -191,13 +230,16 @@ export default function Documents() {
           ) : (
             <div className="divide-y">
               {recent.map((d) => (
-                <button key={d.id} onClick={() => open(d.file_path)} className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-muted/50">
+                <div key={d.id} className="flex items-center gap-2">
+                <button onClick={() => open(d.file_path)} className="flex flex-1 min-w-0 items-center gap-3 py-2 text-left text-sm hover:bg-muted/50">
                   <FileText className="h-4 w-4 text-primary shrink-0" />
                   <span className="flex-1 truncate">{d.file_name}</span>
                   <Badge variant="outline" className="text-xs">{DOC_TYPE_LABELS[d.document_type] ?? d.document_type}</Badge>
                   <span className="w-48 truncate text-xs text-muted-foreground">{d.clients?.company_name}</span>
                   <span className="w-24 text-xs text-muted-foreground">{format(new Date(d.created_at), "dd/MM/yyyy")}</span>
                 </button>
+                <DeleteDocButton doc={d} />
+                </div>
               ))}
             </div>
           )}

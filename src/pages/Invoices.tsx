@@ -55,6 +55,7 @@ import { Wallet, Paperclip } from "lucide-react";
 import QuickRebillableExpenseForm from "@/components/QuickRebillableExpenseForm";
 import MonthlyBillingCalendar from "@/components/MonthlyBillingCalendar";
 import { OdooInvoiceButton } from "@/components/OdooInvoiceButton";
+import { pendingDraftInvoices } from "@/lib/draftInvoiceReminders";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -139,6 +140,8 @@ export default function Invoices() {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const showDraftsOnly = searchParams.get("status") === "draft";
+  const visibleInvoices = showDraftsOnly ? pendingDraftInvoices(invoices) : invoices;
   useEffect(() => {
     const prep = searchParams.get("prepare");
     if (!prep) return;
@@ -736,9 +739,15 @@ export default function Invoices() {
 
         <TabsContent value="invoices" className="mt-4">
           <MonthlyBillingCalendar entries={entries as any[]} expenses={expenses as any[]} />
+          {showDraftsOnly && (
+            <div className="my-3 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-medium">Brouillons à envoyer — tous les mois ({visibleInvoices.length})</h2>
+              <Button variant="outline" size="sm" onClick={() => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("status"); return next; })}>Toutes les factures</Button>
+            </div>
+          )}
           {isLoading ? (
             <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
-          ) : invoices.length === 0 ? (
+          ) : visibleInvoices.length === 0 ? (
             <Card><CardContent className="py-12 text-center text-muted-foreground">Aucune facture. Créez-en une à partir de vos prestations.</CardContent></Card>
           ) : (
             <Card>
@@ -755,7 +764,7 @@ export default function Invoices() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {invoices.map((inv: any) => (
+                  {visibleInvoices.map((inv: any) => (
                     <TableRow key={inv.id}>
                       <TableCell className="font-mono text-sm">
                         <span className="flex items-center gap-1.5">

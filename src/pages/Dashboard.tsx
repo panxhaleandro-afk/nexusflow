@@ -18,6 +18,7 @@ import { DeadlineCharts } from "@/components/DeadlineCharts";
 import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } from "date-fns";
 import { parseLocalDate } from "@/lib/utils";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { DraftInvoiceAlert } from "@/components/DraftInvoiceAlert";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());
@@ -134,6 +135,8 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      <DraftInvoiceAlert invoices={invoices} />
 
       {isTrialing && (
         <Alert className="border-primary/30 bg-primary/5">

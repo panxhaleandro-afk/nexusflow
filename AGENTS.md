@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Draft reminders and the linked invoice queue share `pendingDraftInvoices` without a month cutoff; older unsent drafts stay actionable while issued Odoo invoices are excluded.
+
 - Keep subscription prices and client quotas in `src/lib/subscriptionPricing.ts` for shared presentation and creation guards; annual-only plans always display their upfront total to avoid implying monthly collection.
 
 - Explicit one-hop `clients.billing_client_id` is independent of CRM links; share routing and source labels in `_shared/billingClient.ts` across manual billing, monthly runs and closing so the debtor is consistent and source records remain intact.

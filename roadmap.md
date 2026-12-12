@@ -1,5 +1,7 @@
 # Feuille de route
 
+- [x] Alerte dashboard des factures brouillon avec accès aux brouillons de tous les mois ; sept tests réussis, anciens brouillons et parcours connecté vérifiés sur ordinateur/mobile.
+
 - [x] Génération mensuelle fiable : montants relus, heures validées seulement, acomptes déduits, sans doublon (testée sur un compte d’essai).
 - [ ] Transfert Odoo et envoi du PDF officiel au cabinet — en attente de la connexion Odoo dans Réglages.
 

@@ -113,6 +113,13 @@
       "when": 1796894067829,
       "tag": "0015_atomic_monthly_invoice_preparation",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797036191793,
+      "tag": "0016_optional_odoo_monthly_handoff",
+      "breakpoints": true
     }
   ]
 }

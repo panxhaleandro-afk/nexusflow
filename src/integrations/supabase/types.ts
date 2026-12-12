@@ -1550,6 +1550,7 @@ export type Database = {
           odoo_sent_at: string | null
           odoo_state: string | null
           odoo_synced_at: string | null
+          odoo_transfer_started_at: string | null
           peppol_delivered_at: string | null
           peppol_error: string | null
           peppol_id: string | null
@@ -1583,6 +1584,7 @@ export type Database = {
           odoo_sent_at?: string | null
           odoo_state?: string | null
           odoo_synced_at?: string | null
+          odoo_transfer_started_at?: string | null
           peppol_delivered_at?: string | null
           peppol_error?: string | null
           peppol_id?: string | null
@@ -1615,6 +1617,7 @@ export type Database = {
           odoo_sent_at?: string | null
           odoo_state?: string | null
           odoo_synced_at?: string | null
+          odoo_transfer_started_at?: string | null
           peppol_delivered_at?: string | null
           peppol_error?: string | null
           peppol_id?: string | null
@@ -1796,6 +1799,7 @@ export type Database = {
           last_test_at: string | null
           last_test_message: string | null
           last_test_ok: boolean | null
+          monthly_auto_transfer: boolean
           sales_account_code: string | null
           tax_map: NonNullable<Json>
           updated_at: string
@@ -1813,6 +1817,7 @@ export type Database = {
           last_test_at?: string | null
           last_test_message?: string | null
           last_test_ok?: boolean | null
+          monthly_auto_transfer?: boolean
           sales_account_code?: string | null
           tax_map?: NonNullable<Json>
           updated_at?: string
@@ -1829,6 +1834,7 @@ export type Database = {
           last_test_at?: string | null
           last_test_message?: string | null
           last_test_ok?: boolean | null
+          monthly_auto_transfer?: boolean
           sales_account_code?: string | null
           tax_map?: NonNullable<Json>
           updated_at?: string

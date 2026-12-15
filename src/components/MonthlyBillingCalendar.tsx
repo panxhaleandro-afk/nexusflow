@@ -64,7 +64,11 @@ export default function MonthlyBillingCalendar({ entries, expenses }: { entries:
     try {
       const { data, error } = await supabase.functions.invoke("monthly-invoicing", { body: {} });
       if (error) throw error;
-      toast({ title: `${data.invoices_created} facture(s) brouillon créée(s)`, description: `Période ${format(prevMonthStart, "MMMM yyyy", { locale: fr })}` });
+      if (data?.error) throw new Error(data.error);
+      const errors = data?.errors ?? [];
+      toast({ title: errors.length ? "Facturation terminée avec des erreurs" : `${data.invoices_created} facture(s) brouillon créée(s)`,
+        description: errors.length ? errors.join("; ") : `Période ${format(prevMonthStart, "MMMM yyyy", { locale: fr })}${data.odoo_transfer ? ` · ${data.odoo_transfer.transferred} brouillon(s) transféré(s) à Odoo` : ""}`,
+        variant: errors.length ? "destructive" : "default" });
       ["invoices", "time_entries", "expenses", "monthly_invoice_runs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message, variant: "destructive" });

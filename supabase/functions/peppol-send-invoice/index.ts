@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { odooManagesInvoice } from "../_shared/odooHandoff.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -203,14 +204,14 @@ Deno.serve(async (req) => {
     );
 
     const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
-    if (claimsErr || !claimsData?.claims) {
+    const { data: userData, error: claimsErr } = await supabase.auth.getUser(token);
+    if (claimsErr || !userData?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const userId = claimsData.claims.sub as string;
+    const userId = userData.user.id;
 
     const body = await req.json().catch(() => ({}));
     const invoiceId = typeof body?.invoice_id === "string" ? body.invoice_id : null;
@@ -232,6 +233,14 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Invoice not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: odooSettings, error: odooError } = await supabase.from("odoo_settings").select("enabled").eq("user_id", userId).maybeSingle();
+    if (odooError) throw odooError;
+    if (odooManagesInvoice(odooSettings?.enabled === true, inv)) {
+      return new Response(JSON.stringify({ error: "Facturation déléguée à Odoo : confirmez et envoyez la facture depuis Odoo" }), {
+        status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 

@@ -1,6 +1,6 @@
-import type { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { Odoo, normalizeVat } from "./odoo.ts";
-type Admin = ReturnType<typeof createClient>;
+// Structural client contract keeps this module testable outside Deno.
+type Admin = { from: (table: string) => any; storage: { from: (bucket: string) => any } };
 
 export async function loadOdoo(db: Admin, userId: string) {
   const { data: s, error } = await db.from("odoo_settings").select("*").eq("user_id", userId).maybeSingle();

@@ -17,7 +17,7 @@ export function OdooSettings() {
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [form, setForm] = useState({ enabled: false, url: "", database: "", username: "", sales_account_code: "700000", journal_code: "INV" });
+  const [form, setForm] = useState({ enabled: false, monthly_auto_transfer: false, url: "", database: "", username: "", sales_account_code: "700000", journal_code: "INV" });
   const [taxMap, setTaxMap] = useState<Record<string, string>>({});
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState<"" | "save" | "test" | "pull">("");
@@ -26,8 +26,9 @@ export function OdooSettings() {
     queryKey: ["odoo-settings", user?.id],
     enabled: !!user,
     queryFn: async () => {
+      if (!user) return null;
       const [{ data: s }, { data: hasKey }, { data: logs }] = await Promise.all([
-        supabase.from("odoo_settings").select("enabled, url, database, username, sales_account_code, journal_code, tax_map, last_test_at, last_test_ok, last_test_message").eq("user_id", user!.id).maybeSingle(),
+        supabase.from("odoo_settings").select("enabled, monthly_auto_transfer, url, database, username, sales_account_code, journal_code, tax_map, last_test_at, last_test_ok, last_test_message").eq("user_id", user.id).maybeSingle(),
         supabase.rpc("odoo_api_key_is_set"),
         supabase.from("odoo_sync_log").select("id, action, ok, message, created_at").order("created_at", { ascending: false }).limit(8),
       ]);
@@ -38,7 +39,7 @@ export function OdooSettings() {
   useEffect(() => {
     if (!data?.s) return;
     const s = data.s as any;
-    setForm({ enabled: s.enabled, url: s.url ?? "", database: s.database ?? "", username: s.username ?? "", sales_account_code: s.sales_account_code ?? "", journal_code: s.journal_code ?? "" });
+    setForm({ enabled: s.enabled, monthly_auto_transfer: s.monthly_auto_transfer ?? false, url: s.url ?? "", database: s.database ?? "", username: s.username ?? "", sales_account_code: s.sales_account_code ?? "", journal_code: s.journal_code ?? "" });
     setTaxMap(Object.fromEntries(Object.entries(s.tax_map ?? {}).map(([k, v]) => [k, String(v)])));
   }, [data?.s]);
 
@@ -51,12 +52,17 @@ export function OdooSettings() {
     setBusy("save");
     const tax_map = Object.fromEntries(Object.entries(taxMap).filter(([, v]) => /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)]));
     const row: any = { user_id: user.id, ...form, url: form.url.trim().replace(/\/+$/, ""), tax_map };
+    const previous = data?.s;
+    if (apiKey.trim() || row.url !== (previous?.url ?? "") || form.database !== (previous?.database ?? "") || form.username !== (previous?.username ?? "")) {
+      row.last_test_ok = false;
+    }
     if (apiKey.trim()) row.api_key = apiKey.trim();
     const { error } = await supabase.from("odoo_settings").upsert(row, { onConflict: "user_id" });
     setBusy("");
     if (error) { toast({ title: "Enregistrement impossible", description: error.message, variant: "destructive" }); return false; }
     setApiKey("");
     qc.invalidateQueries({ queryKey: ["odoo-settings"] });
+    qc.invalidateQueries({ queryKey: ["odoo-delegation"] });
     toast({ title: "Réglages Odoo enregistrés" });
     return true;
   };
@@ -86,7 +92,11 @@ export function OdooSettings() {
       <CardContent className="space-y-4">
         <div className="flex items-center gap-3">
           <Switch id="odoo-enabled" checked={form.enabled} onCheckedChange={(v) => setForm({ ...form, enabled: v })} />
-          <Label htmlFor="odoo-enabled">Activer l'envoi vers Odoo et la synchronisation automatique (toutes les heures)</Label>
+          <Label htmlFor="odoo-enabled">Déléguer la facturation et Peppol à Odoo</Label>
+        </div>
+        <div className="flex items-center gap-3">
+          <Switch id="odoo-monthly" checked={form.monthly_auto_transfer} disabled={!form.enabled} onCheckedChange={(v) => setForm({ ...form, monthly_auto_transfer: v })} />
+          <Label htmlFor="odoo-monthly">Transférer automatiquement les brouillons mensuels vers Odoo</Label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="odoo-url">Adresse de votre Odoo</Label><Input id="odoo-url" placeholder="https://moncabinet.odoo.com" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} /></div>

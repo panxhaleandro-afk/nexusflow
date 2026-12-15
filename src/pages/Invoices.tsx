@@ -56,6 +56,8 @@ import QuickRebillableExpenseForm from "@/components/QuickRebillableExpenseForm"
 import MonthlyBillingCalendar from "@/components/MonthlyBillingCalendar";
 import { OdooInvoiceButton } from "@/components/OdooInvoiceButton";
 import { pendingDraftInvoices } from "@/lib/draftInvoiceReminders";
+import { useOdooDelegation } from "@/hooks/useOdooDelegation";
+import { odooManagesInvoice } from "../../supabase/functions/_shared/odooHandoff";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -124,6 +126,8 @@ function formatCurrency(amount: number) {
 }
 
 export default function Invoices() {
+  const { data: odooDelegated = false, isLoading: odooLoading, isError: odooError } = useOdooDelegation();
+  const managedByOdoo = (invoice: { odoo_move_id?: number | null }) => odooLoading || odooError || odooManagesInvoice(odooDelegated, invoice);
   const { isFreemium } = useSubscription();
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
@@ -769,7 +773,7 @@ export default function Invoices() {
                       <TableCell className="font-mono text-sm">
                         <span className="flex items-center gap-1.5">
                           {inv.invoice_number}
-                          {(inv.status === "sent" || inv.status === "paid") ? (
+                          {(inv.status === "sent" || inv.status === "paid" || managedByOdoo(inv)) ? (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground" />
                           ) : (
                             <Button
@@ -787,7 +791,7 @@ export default function Invoices() {
                       <TableCell>{inv.clients?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>
-                        <Select value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
+                        <Select disabled={managedByOdoo(inv)} value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
                           <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
                             <span className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full ${statusDots[inv.status]}`} />
@@ -807,7 +811,7 @@ export default function Invoices() {
                         </Select>
                       </TableCell>
                       <TableCell>
-                        <Select value={inv.einvoice_status || "not_sent"} onValueChange={(v) => handleEinvoiceStatusChange(inv.id, v)}>
+                        {managedByOdoo(inv) ? <Badge variant="outline">Géré dans Odoo</Badge> : <Select value={inv.einvoice_status || "not_sent"} onValueChange={(v) => handleEinvoiceStatusChange(inv.id, v)}>
                           <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
                             <span className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full ${einvoiceDots[inv.einvoice_status || "not_sent"]}`} />
@@ -824,7 +828,7 @@ export default function Invoices() {
                               </SelectItem>
                             ))}
                           </SelectContent>
-                        </Select>
+                        </Select>}
                       </TableCell>
                       <TableCell className="text-right font-medium">{formatCurrency(Number(inv.total))}</TableCell>
                       <TableCell>
@@ -835,7 +839,7 @@ export default function Invoices() {
                           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => handleExportPdf(inv.id)} title={`Télécharger la facture ${inv.invoice_number} en PDF`} aria-label={`Télécharger la facture ${inv.invoice_number} en PDF`}>
                             <Download className="h-4 w-4" /> PDF
                           </Button>
-                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
+                          {!managedByOdoo(inv) && <><Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleExportUbl(inv.id)} title="UBL XML (EN 16931)">
                             <FileCode className="h-4 w-4" />
                           </Button>
                           <PeppolSendButton
@@ -847,14 +851,14 @@ export default function Invoices() {
                             clientPeppolCapable={inv.clients?.peppol_capable ?? null}
                             clientParticipantId={inv.clients?.peppol_participant_id ?? null}
                           />
-                          <PeppolHistoryButton invoiceId={inv.id} invoiceNumber={inv.invoice_number} />
+                          <PeppolHistoryButton invoiceId={inv.id} invoiceNumber={inv.invoice_number} /></>}
                           <OdooInvoiceButton invoice={inv} />
                           {(inv.status === "sent" || inv.status === "paid") && (
                             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setCreditNoteInvoiceId(inv.id)} title="Note de crédit">
                               <FileX className="h-4 w-4" />
                             </Button>
                           )}
-                          {inv.status !== "sent" && inv.status !== "paid" && (
+                          {inv.status !== "sent" && inv.status !== "paid" && !inv.odoo_move_id && (
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
                                 <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>

@@ -1,6 +1,6 @@
 # Feuille de route
 
-- [ ] Optional Odoo draft handoff: saved opt-in, monthly transfer, local Peppol protection, and verification.
+- [x] Optional Odoo draft handoff: saved opt-in, monthly transfer of pending drafts from every month, local Peppol protection; 25 tests and connected settings/invoice checks passed. Live Odoo creation awaits a configured connection.
 
 - [x] Alerte dashboard des factures brouillon avec accès aux brouillons de tous les mois ; sept tests réussis, anciens brouillons et parcours connecté vérifiés sur ordinateur/mobile.
 

@@ -6,12 +6,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron, requireUser } from "../_shared/auth.ts";
 import { billingClientId } from "../_shared/billingClient.ts";
 import { isFlatFeeDue } from "../_shared/flatFees.ts";
+import { transferPendingDrafts } from "../_shared/odooBilling.ts";
+import { monthlyOdooTransferEnabled } from "../_shared/odooHandoff.ts";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-cron-secret, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -104,6 +102,28 @@ Deno.serve(async (req) => {
     }
   }
 
+  let settingsQuery = admin.from("odoo_settings").select("user_id, enabled, monthly_auto_transfer, last_test_ok").eq("enabled", true).eq("monthly_auto_transfer", true);
+  if (onlyUser) settingsQuery = settingsQuery.eq("user_id", onlyUser);
+  const { data: settings, error: settingsError } = await settingsQuery;
+  if (settingsError) return json({ error: settingsError.message }, 500);
+  const transfers: Record<string, unknown> = {};
+  for (const setting of settings ?? []) {
+    if (!perUser.has(setting.user_id)) perUser.set(setting.user_id, { created: [], errors: [] });
+    const bucket = perUser.get(setting.user_id);
+    if (!bucket) continue;
+    if (!monthlyOdooTransferEnabled(setting)) {
+      bucket.errors.push("Transfert Odoo en attente : testez la connexion dans Réglages");
+      continue;
+    }
+    try {
+      const result = await transferPendingDrafts(admin, setting.user_id);
+      transfers[setting.user_id] = result;
+      bucket.errors.push(...result.errors);
+    } catch (error) {
+      bucket.errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   for (const [user, b] of perUser) {
     await admin.from("monthly_invoice_runs").insert({
       user_id: user, period, trigger, invoices_created: b.created.length, details: b.created,
@@ -112,5 +132,5 @@ Deno.serve(async (req) => {
   }
 
   const mine = onlyUser ? perUser.get(onlyUser) : null;
-  return json({ period, invoices_created: mine ? mine.created.length : [...perUser.values()].reduce((s, b) => s + b.created.length, 0), details: mine?.created, errors: mine?.errors });
+  return json({ period, invoices_created: mine ? mine.created.length : [...perUser.values()].reduce((s, b) => s + b.created.length, 0), details: mine?.created, errors: mine?.errors, odoo_transfer: onlyUser ? transfers[onlyUser] : undefined });
 });

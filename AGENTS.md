@@ -1,5 +1,7 @@
 # Architecture rules
 
+- Optional Odoo delegation uses `odoo_settings.enabled` and `monthly_auto_transfer`; manual and monthly handoffs share `_shared/odooBilling.ts`, with a transfer lease and stable remote reference for retry recovery. Never post or send remotely; Odoo owns confirmation and Peppol, and local Peppol rejects delegated or linked invoices.
+
 - Draft reminders and the linked invoice queue share `pendingDraftInvoices` without a month cutoff; older unsent drafts stay actionable while issued Odoo invoices are excluded.
 
 - Keep subscription prices and client quotas in `src/lib/subscriptionPricing.ts` for shared presentation and creation guards; annual-only plans always display their upfront total to avoid implying monthly collection.

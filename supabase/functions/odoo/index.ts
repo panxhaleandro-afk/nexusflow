@@ -19,10 +19,10 @@ const admin = () => createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.ge
 type Admin = ReturnType<typeof admin>;
 
 async function pullUser(db: Admin, userId: string) {
-  const { data: invs } = await db.from("invoices").select("id, status, odoo_move_id").eq("created_by", userId).not("odoo_move_id", "is", null).neq("status", "cancelled");
+  const { data: invs } = await db.from("invoices").select("id, status, total, odoo_move_id").eq("created_by", userId).not("odoo_move_id", "is", null).neq("status", "cancelled");
   if (!invs?.length) return { updated: 0 };
   const { odoo } = await loadOdoo(db, userId);
-  const moves: any[] = await odoo.call("account.move", "read", [invs.map((i) => i.odoo_move_id)], { fields: ["name", "state", "payment_state"] });
+  const moves: any[] = await odoo.call("account.move", "read", [invs.map((i) => i.odoo_move_id)], { fields: ["name", "state", "payment_state", "amount_total"] });
   const byId = new Map(moves.map((m) => [m.id, m]));
   let updated = 0;
   for (const inv of invs) {
@@ -38,7 +38,7 @@ async function pullUser(db: Admin, userId: string) {
     else if (m.state === "posted") status = "sent";
     await db.from("invoices").update({
       odoo_name: m.name && m.name !== "/" ? m.name : null, odoo_state: m.state, odoo_payment_state: m.payment_state,
-      odoo_synced_at: now, odoo_error: null, status,
+      odoo_synced_at: now, odoo_error: Math.abs(Number(m.amount_total) - Number(inv.total)) > 0.02 ? "Écart de total avec Odoo : vérifiez les taxes et arrondis" : null, status,
     }).eq("id", inv.id);
     if (status === "cancelled" && inv.status !== "cancelled") {
       // Free the services and expenses so they can be billed again

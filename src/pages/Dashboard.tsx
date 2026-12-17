@@ -19,6 +19,8 @@ import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } fro
 import { parseLocalDate } from "@/lib/utils";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { DraftInvoiceAlert } from "@/components/DraftInvoiceAlert";
+import { useOdooTransmissions } from "@/hooks/useOdooTransmissions";
+import { OdooSentAlert, OdooTransmissionHistory } from "@/components/OdooTransmissionCenter";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());
@@ -56,6 +58,7 @@ export default function Dashboard() {
   const { data: clients = [], isLoading } = useClients();
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();
+  const { data: odooTransmissions = [], isLoading: transmissionsLoading, isError: transmissionsError, refetch: refreshTransmissions } = useOdooTransmissions();
   const { data: expenses = [] } = useExpenses();
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const { isFreemium, isPro, isTrialing, trialDaysLeft, clientLimit } = useSubscription();
@@ -137,6 +140,7 @@ export default function Dashboard() {
       </div>
 
       <DraftInvoiceAlert invoices={invoices} />
+      <OdooSentAlert transmissions={odooTransmissions} />
 
       {isTrialing && (
         <Alert className="border-primary/30 bg-primary/5">
@@ -398,6 +402,16 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
+      )}
+      {transmissionsError ? (
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            Historique Odoo indisponible.
+            <Button variant="outline" size="sm" onClick={() => refreshTransmissions()}>Réessayer</Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <OdooTransmissionHistory transmissions={odooTransmissions} loading={transmissionsLoading} />
       )}
       <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </div>

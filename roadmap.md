@@ -1,6 +1,6 @@
 # Feuille de route
 
-- [ ] Alerte dashboard des factures réellement envoyées dans Odoo et historique des transmissions ; détection via `is_move_sent`, tests et parcours connecté à vérifier.
+- [x] Alerte dashboard des factures réellement envoyées dans Odoo et historique des cinquante derniers échanges ; 25 tests réussis, parcours connecté avec transmissions fictives vérifié sur ordinateur/mobile. Détection réelle en production en attente d’une connexion Odoo configurée.
 - [x] Optional Odoo draft handoff: saved opt-in, monthly transfer of pending drafts from every month, local Peppol protection; 25 tests and connected settings/invoice checks passed. Live Odoo creation awaits a configured connection.
 
 - [x] Alerte dashboard des factures brouillon avec accès aux brouillons de tous les mois ; sept tests réussis, anciens brouillons et parcours connecté vérifiés sur ordinateur/mobile.

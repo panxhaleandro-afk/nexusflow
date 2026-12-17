@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { requireCron, requireUser } from "../_shared/auth.ts";
 import { loadOdoo, log, push } from "../_shared/odooBilling.ts";
+import { newOdooSendEvents } from "../_shared/odooHandoff.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const json = (b: unknown, status = 200) =>
@@ -19,10 +20,28 @@ const admin = () => createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.ge
 type Admin = ReturnType<typeof admin>;
 
 async function pullUser(db: Admin, userId: string) {
-  const { data: invs } = await db.from("invoices").select("id, status, total, odoo_move_id").eq("created_by", userId).not("odoo_move_id", "is", null).neq("status", "cancelled");
+  const { data: invs, error: invoicesError } = await db.from("invoices").select("id, status, total, odoo_move_id").eq("created_by", userId).not("odoo_move_id", "is", null).neq("status", "cancelled");
+  if (invoicesError) throw invoicesError;
   if (!invs?.length) return { updated: 0 };
   const { odoo } = await loadOdoo(db, userId);
-  const moves: any[] = await odoo.call("account.move", "read", [invs.map((i) => i.odoo_move_id)], { fields: ["name", "state", "payment_state", "amount_total"] });
+  // Older Odoo versions may not expose this flag. Never infer sending from posting.
+  const fields = await odoo.call("account.move", "fields_get", [["is_move_sent"]], { attributes: ["type"] });
+  const moves: any[] = await odoo.call("account.move", "read", [invs.map((i) => i.odoo_move_id)], { fields: ["name", "state", "payment_state", "amount_total", ...(fields?.is_move_sent ? ["is_move_sent"] : [])] });
+  const { data: recorded, error: historyError } = await db.from("odoo_sync_log")
+    .select("invoice_id").eq("user_id", userId).eq("action", "sent").eq("ok", true);
+  if (historyError) throw historyError;
+  const sentEvents = newOdooSendEvents(
+    invs.filter((inv): inv is typeof inv & { odoo_move_id: number } => typeof inv.odoo_move_id === "number"),
+    moves,
+    new Set((recorded ?? []).flatMap((row) => row.invoice_id ? [row.invoice_id] : [])),
+  );
+  for (const event of sentEvents) {
+    const { error } = await db.from("odoo_sync_log").insert({
+      user_id: userId, invoice_id: event.invoiceId, action: "sent", ok: true,
+      message: `Envoi confirmé par Odoo (${event.odooName || "facture"}) — détecté lors de la synchronisation`,
+    });
+    if (error) throw error;
+  }
   const byId = new Map(moves.map((m) => [m.id, m]));
   let updated = 0;
   for (const inv of invs) {
@@ -36,10 +55,11 @@ async function pullUser(db: Admin, userId: string) {
     if (m.state === "cancel") status = "cancelled";
     else if (["paid", "in_payment"].includes(m.payment_state)) status = "paid";
     else if (m.state === "posted") status = "sent";
-    await db.from("invoices").update({
+    const { error: updateError } = await db.from("invoices").update({
       odoo_name: m.name && m.name !== "/" ? m.name : null, odoo_state: m.state, odoo_payment_state: m.payment_state,
       odoo_synced_at: now, odoo_error: Math.abs(Number(m.amount_total) - Number(inv.total)) > 0.02 ? "Écart de total avec Odoo : vérifiez les taxes et arrondis" : null, status,
     }).eq("id", inv.id);
+    if (updateError) throw updateError;
     if (status === "cancelled" && inv.status !== "cancelled") {
       // Free the services and expenses so they can be billed again
       const { data: ls } = await db.from("invoice_lines").select("time_entry_id").eq("invoice_id", inv.id);

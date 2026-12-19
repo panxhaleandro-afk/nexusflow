@@ -1,5 +1,7 @@
 # Feuille de route
 
+- [ ] Suivi des paiements reçus par client, solde restant et alerte d’acompte dû (`client_payments`, onglets Paiements, alerte dashboard/fiche client) — tests et vérification connectée à exécuter.
+
 - [x] Alerte dashboard des factures réellement envoyées dans Odoo et historique des cinquante derniers échanges ; 25 tests réussis, parcours connecté avec transmissions fictives vérifié sur ordinateur/mobile. Détection réelle en production en attente d’une connexion Odoo configurée.
 - [x] Optional Odoo draft handoff: saved opt-in, monthly transfer of pending drafts from every month, local Peppol protection; 25 tests and connected settings/invoice checks passed. Live Odoo creation awaits a configured connection.
 

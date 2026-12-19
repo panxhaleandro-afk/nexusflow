@@ -19,8 +19,11 @@ import { format, isBefore, startOfDay, addDays, differenceInYears, setYear } fro
 import { parseLocalDate } from "@/lib/utils";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { DraftInvoiceAlert } from "@/components/DraftInvoiceAlert";
+import { DueAdvanceAlert } from "@/components/DueAdvanceAlert";
 import { useOdooTransmissions } from "@/hooks/useOdooTransmissions";
 import { OdooSentAlert, OdooTransmissionHistory } from "@/components/OdooTransmissionCenter";
+import { useClientPayments } from "@/hooks/useClientPayments";
+import { useCreditNotes } from "@/hooks/useCreditNotes";
 
 function getUpcomingBirthdays(clients: any[], daysAhead = 30) {
   const today = startOfDay(new Date());
@@ -59,6 +62,8 @@ export default function Dashboard() {
   const { data: deadlines = [] } = useDeadlines();
   const { data: invoices = [] } = useInvoices();
   const { data: odooTransmissions = [], isLoading: transmissionsLoading, isError: transmissionsError, refetch: refreshTransmissions } = useOdooTransmissions();
+  const { data: clientPayments = [] } = useClientPayments();
+  const { data: creditNotes = [] } = useCreditNotes();
   const { data: expenses = [] } = useExpenses();
   const { data: companyProfile, isLoading: profileLoading } = useCompanyProfile();
   const { isFreemium, isPro, isTrialing, trialDaysLeft, clientLimit } = useSubscription();
@@ -140,6 +145,7 @@ export default function Dashboard() {
       </div>
 
       <DraftInvoiceAlert invoices={invoices} />
+      <DueAdvanceAlert invoices={invoices} payments={clientPayments} creditNotes={creditNotes as any[]} clients={clients} />
       <OdooSentAlert transmissions={odooTransmissions} />
 
       {isTrialing && (

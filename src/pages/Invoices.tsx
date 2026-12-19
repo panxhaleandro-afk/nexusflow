@@ -38,6 +38,7 @@ import { generatePurchaseOrderPdf } from "@/lib/generatePurchaseOrderPdf";
 import { downloadUblXml } from "@/lib/einvoice/ubl21Xml";
 import { PeppolSendButton } from "@/components/PeppolSendButton";
 import { PeppolHistoryButton } from "@/components/PeppolHistoryButton";
+import { ClientPaymentsSection } from "@/components/ClientPaymentsSection";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
 import type { UblInvoiceData } from "@/lib/einvoice/types";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
@@ -144,6 +145,7 @@ export default function Invoices() {
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "invoices";
   const showDraftsOnly = searchParams.get("status") === "draft";
   const visibleInvoices = showDraftsOnly ? pendingDraftInvoices(invoices) : invoices;
   useEffect(() => {
@@ -725,9 +727,18 @@ export default function Invoices() {
       </div>
 
       {/* Tabs: Invoices / Analytics */}
-      <Tabs defaultValue="invoices">
-        <TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === "invoices") next.delete("tab");
+          else next.set("tab", value);
+          return next;
+        })}
+      >
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="invoices">Factures</TabsTrigger>
+          <TabsTrigger value="payments">Paiements</TabsTrigger>
           <TabsTrigger value="purchase_orders" className="gap-1">
             <ClipboardList className="h-4 w-4" /> Bons de commande
           </TabsTrigger>
@@ -1017,6 +1028,10 @@ export default function Invoices() {
           <FeatureGate requiredPlan="pro">
             <BillingAnalytics invoices={invoices} timeEntries={entries as any[]} expenses={expenses as any[]} />
           </FeatureGate>
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-4">
+          <ClientPaymentsSection clients={clients} invoices={invoices as any[]} />
         </TabsContent>
       </Tabs>
 

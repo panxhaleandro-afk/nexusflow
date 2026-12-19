@@ -1,7 +1,12 @@
 import { STATUS_META, normalizeStatus } from "@/lib/deadlineStatus";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import VatSubmissionsCard from "@/components/VatSubmissionsCard";
 import ClientEntityLinks from "@/components/ClientEntityLinks";
+import { ClientPaymentsSection } from "@/components/ClientPaymentsSection";
+import { DueAdvanceAlert } from "@/components/DueAdvanceAlert";
+import { useInvoices } from "@/hooks/useInvoices";
+import { useClientPayments } from "@/hooks/useClientPayments";
+import { useCreditNotes } from "@/hooks/useCreditNotes";
 import {
   useClient,
   useLinkedClient,
@@ -61,6 +66,8 @@ const mandateTypeLabels: Record<MandateType, string> = {
 export default function ClientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "overview";
   const { toast } = useToast();
   const peppolLookup = usePeppolLookup();
   const { data: client, isLoading } = useClient(id);
@@ -86,6 +93,9 @@ export default function ClientDetail() {
   const updateClient = useUpdateClient();
   const generateBelgianDeadlines = useGenerateBelgianDeadlines();
   const { data: correspondence = [] } = useClientCorrespondence(id);
+  const { data: allInvoices = [] } = useInvoices();
+  const { data: clientPayments = [] } = useClientPayments(id);
+  const { data: creditNotes = [] } = useCreditNotes();
 
   const [noteText, setNoteText] = useState("");
   const [noteTarget, setNoteTarget] = useState<string>("primary");
@@ -225,9 +235,29 @@ export default function ClientDetail() {
 
       <ClientEditDialog client={client} open={editOpen} onOpenChange={setEditOpen} />
 
-      <Tabs defaultValue="overview">
+      {activeTab !== "payments" && (
+        <DueAdvanceAlert
+          invoices={allInvoices as any[]}
+          payments={clientPayments}
+          creditNotes={creditNotes as any[]}
+          clients={[client]}
+          clientId={client.id}
+          onAction={() => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set("tab", "payments"); return n; })}
+        />
+      )}
+
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === "overview") next.delete("tab");
+          else next.set("tab", value);
+          return next;
+        })}
+      >
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="payments">Paiements</TabsTrigger>
           <TabsTrigger value="deadlines">Deadlines ({clientDeadlines.length})</TabsTrigger>
           <TabsTrigger value="mandates">Mandates ({mandates.length})</TabsTrigger>
           <TabsTrigger value="contacts">Contacts</TabsTrigger>
@@ -715,6 +745,10 @@ export default function ClientDetail() {
 
         <TabsContent value="billing" className="space-y-4 mt-4">
           <ClientFlatFees clientId={client.id} />
+        </TabsContent>
+
+        <TabsContent value="payments" className="space-y-4 mt-4">
+          <ClientPaymentsSection clients={[client]} invoices={allInvoices as any[]} clientId={client.id} />
         </TabsContent>
 
         <TabsContent value="vat" className="space-y-4 mt-4">

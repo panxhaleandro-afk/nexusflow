@@ -127,6 +127,13 @@
       "when": 1797674729044,
       "tag": "0017_create_client_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797860278195,
+      "tag": "0018_client_payment_overview",
+      "breakpoints": true
     }
   ]
 }

@@ -2673,6 +2673,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      client_payment_overview: { Args: { _client_id?: string }; Returns: Json }
       count_test_data: { Args: Record<PropertyKey, never>; Returns: Json }
       firm_managed_user_ids: {
         Args: Record<PropertyKey, never>

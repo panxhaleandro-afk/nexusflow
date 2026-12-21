@@ -71,7 +71,7 @@ export function localTodayIso(now = new Date()): string {
 function creditTotalByInvoice(creditNotes: CreditNoteRecord[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const cn of creditNotes) {
-    if (cn.status === "cancelled") continue;
+    if (cn.status === "cancelled" || cn.status === "draft") continue;
     map.set(cn.invoice_id, r2((map.get(cn.invoice_id) ?? 0) + Number(cn.total)));
   }
   return map;
@@ -114,7 +114,7 @@ export function dueAdvances(
   for (const inv of invoices) {
     if (inv.invoice_kind !== "advance" || inv.status !== "sent") continue;
     const dueDate = inv.due_date || null;
-    if (dueDate && dueDate > todayIso) continue;
+    if (!dueDate || dueDate > todayIso) continue;
     const net = r2(Math.max(0, Number(inv.total) - (credits.get(inv.id) ?? 0)));
     const paid = r2(paidByInv.get(inv.id) ?? 0);
     const remaining = r2(Math.max(0, net - paid));

@@ -1,6 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import type { ClientBalanceSummary, DueAdvanceItem } from "@/lib/clientPayments";
+
+export function useClientPaymentOverview(clientId?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["client_payments", "overview", clientId ?? "all"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("client_payment_overview", { _client_id: clientId ?? null });
+      if (error) throw error;
+      return data as unknown as { balances: ClientBalanceSummary[]; advances: DueAdvanceItem[] };
+    },
+    enabled: !!user,
+    refetchInterval: 60_000,
+  });
+}
 
 export interface ClientPaymentRow {
   id: string;
@@ -22,15 +37,22 @@ export function useClientPayments(clientId?: string) {
   return useQuery({
     queryKey: ["client_payments", clientId ?? "all"],
     queryFn: async () => {
+      const rows: ClientPaymentRow[] = [];
+      while (true) {
       let query = supabase
         .from("client_payments")
         .select("*, clients(company_name), invoices(invoice_number, invoice_kind)")
         .order("payment_date", { ascending: false })
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(rows.length, rows.length + 499);
       if (clientId) query = query.eq("client_id", clientId);
       const { data, error } = await query;
       if (error) throw error;
-      return (data ?? []) as ClientPaymentRow[];
+      if (!data?.length) break;
+      rows.push(...data as ClientPaymentRow[]);
+      }
+      return rows;
     },
     enabled: !!user,
   });
@@ -80,8 +102,9 @@ export function useDeleteClientPayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("client_payments").delete().eq("id", id);
+      const { data, error } = await supabase.from("client_payments").delete().eq("id", id).select("id").single();
       if (error) throw error;
+      if (!data) throw new Error("Le paiement n’a pas été supprimé.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["client_payments"] });

@@ -55,7 +55,7 @@ export function ClientPaymentDialog({
     setMethod("bank_transfer");
     setReference("");
     setNotes("");
-  }, [open, fixedClientId, initialClientId, clients]);
+  }, [open, fixedClientId, initialClientId]);
 
   const clientInvoices = useMemo(
     () =>

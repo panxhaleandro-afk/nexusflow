@@ -12,6 +12,26 @@ const clients = [
 ];
 
 describe("client payments and remaining balance", () => {
+  it("keeps an unpaid advance due today actionable in later months and requires an explicit due date", () => {
+    const inv = { id: "a", client_id: "c1", invoice_number: "2026-001", issue_date: "2026-12-01", due_date: "2026-12-17", status: "sent", total: 121, invoice_kind: "advance" };
+    expect(dueAdvances([inv], [], [], clients, "2026-12-17")[0]).toMatchObject({ remaining: 121, isOverdue: false });
+    expect(dueAdvances([inv], [], [], clients, "2027-03-01")[0]).toMatchObject({ remaining: 121, isOverdue: true });
+    expect(dueAdvances([{ ...inv, due_date: null }], [], [], clients, "2027-03-01")).toEqual([]);
+  });
+
+  it("ignores draft credit notes and clears an advance alert after its linked payment", () => {
+    const inv = { id: "a", client_id: "c1", invoice_number: "2026-001", issue_date: "2026-12-01", due_date: "2026-12-17", status: "sent", total: 121, invoice_kind: "advance" };
+    const draft = { id: "cn", invoice_id: "a", total: 121, status: "draft" };
+    expect(invoiceRemainingAmount(inv, [], [draft])).toBe(121);
+    expect(dueAdvances([inv], [{ id: "p", client_id: "c1", invoice_id: "a", amount: 121, payment_date: "2026-12-17" }], [draft], clients, "2026-12-17")).toEqual([]);
+  });
+
+  it("shows overpayments as client credit without a negative remaining balance", () => {
+    const inv = { id: "a", client_id: "c1", invoice_number: "2026-001", issue_date: "2026-12-01", status: "sent", total: 100 };
+    const summary = summarizeSingleClientBalance(clients[0], [inv], [{ id: "p", client_id: "c1", invoice_id: "a", amount: 120, payment_date: "2026-12-17" }]);
+    expect(summary.remainingBalance).toBe(0);
+    expect(summary.overpayment).toBe(20);
+  });
   it("calculates remaining balance from issued invoices minus credit notes and payments, ignoring drafts and cancelled", () => {
     const invoices = [
       { id: "i1", client_id: "c1", invoice_number: "2026-001", issue_date: "2026-11-01", status: "sent", total: 1000, invoice_kind: "standard" },

@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useClientPaymentOverview } from "@/hooks/useClientPayments";
 import {
   dueAdvances,
   type BalanceClient,
@@ -28,9 +29,9 @@ export function DueAdvanceAlert({
   onAction?: () => void;
 }) {
   const navigate = useNavigate();
-  const scopedInvoices = clientId ? invoices.filter((i) => i.client_id === clientId) : invoices;
-  const scopedPayments = clientId ? payments.filter((p) => p.client_id === clientId) : payments;
-  const items = dueAdvances(scopedInvoices, scopedPayments, creditNotes, clients);
+  const overview = useClientPaymentOverview(clientId);
+  if (overview.isError) return <Alert variant="destructive"><AlertDescription>Vérification des acomptes indisponible. <Button variant="outline" size="sm" onClick={() => overview.refetch()}>Réessayer</Button></AlertDescription></Alert>;
+  const items = overview.data?.advances ?? [];
   if (!items.length) return null;
 
   const totalDue = items.reduce((sum, item) => sum + item.remaining, 0);

@@ -10,7 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { useClientPayments, useDeleteClientPayment } from "@/hooks/useClientPayments";
+import { useClientPayments, useDeleteClientPayment, useClientPaymentOverview } from "@/hooks/useClientPayments";
 import { useCreditNotes } from "@/hooks/useCreditNotes";
 import {
   summarizeClientBalances,
@@ -42,19 +42,16 @@ export function ClientPaymentsSection({
 }) {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { data: payments = [], isLoading } = useClientPayments(clientId);
-  const { data: creditNotes = [] } = useCreditNotes();
+  const history = useClientPayments(clientId);
+  const { data: payments = [], isLoading } = history;
+  const creditQuery = useCreditNotes();
+  const { data: creditNotes = [] } = creditQuery;
+  const overview = useClientPaymentOverview(clientId);
   const deletePayment = useDeleteClientPayment();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [preselectedClientId, setPreselectedClientId] = useState<string | undefined>(clientId);
 
-  const singleClient = clientId ? clients.find((c) => c.id === clientId) : undefined;
-  const balances = useMemo(() => {
-    if (singleClient) {
-      return [summarizeSingleClientBalance(singleClient, invoices, payments, creditNotes as any[])];
-    }
-    return summarizeClientBalances(clients, invoices, payments, creditNotes as any[]);
-  }, [singleClient, clients, invoices, payments, creditNotes]);
+  const balances = overview.data?.balances ?? [];
 
   const totals = useMemo(() => {
     return balances.reduce(
@@ -81,6 +78,13 @@ export function ClientPaymentsSection({
       toast({ title: "Erreur", description: err?.message || "Suppression impossible.", variant: "destructive" });
     }
   };
+
+  if (history.isError || overview.isError || creditQuery.isError) return (
+    <div role="alert" className="rounded-lg border border-destructive p-4">Suivi des paiements indisponible.
+      <Button variant="outline" className="ml-3" onClick={() => { history.refetch(); overview.refetch(); creditQuery.refetch(); }}>Réessayer</Button>
+    </div>
+  );
+  if (overview.isLoading || isLoading || creditQuery.isLoading) return <p className="py-8 text-muted-foreground">Chargement des paiements…</p>;
 
   return (
     <div className="space-y-4">
@@ -125,6 +129,8 @@ export function ClientPaymentsSection({
           </CardContent>
         </Card>
       </div>
+      <p className="text-xs text-muted-foreground">Les factures marquées payées (y compris depuis Odoo) sont comptées une seule fois. Les paiements libres réduisent le solde client ; associez un paiement à sa facture d’acompte pour solder son alerte. Aucun paiement n’est transmis à Odoo depuis cet écran.</p>
+      {balances.some((b) => b.overpayment > 0) && <p className="text-sm text-primary">Crédit client disponible : {eur.format(balances.reduce((sum, b) => sum + b.overpayment, 0))}</p>}
 
       {!clientId && (
         <Card>

@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     }
 
     // Clean the number: remove dots and spaces
-    const cleanNumber = enterprise_number.replace(/^\s*BE/i, "").replace(/[\.\s-]/g, "");
+    const cleanNumber = enterprise_number.replace(/^\s*BE/i, "").replace(/[.\s-]/g, "");
     if (!/^\d{9,10}$/.test(cleanNumber)) {
       return new Response(JSON.stringify({ error: "Numéro d'entreprise invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }

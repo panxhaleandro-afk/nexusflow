@@ -84,7 +84,7 @@ export default function ClientNew() {
     start_date: "",
   });
 
-  const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");
+  const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[.\s-]/g, "");
 
   const update = (field: string, value: string) => setForm((prev) => {
     const next = { ...prev, [field]: value };
@@ -97,7 +97,7 @@ export default function ClientNew() {
       next.vat_number = deriveVat(value);
     }
     if (field === "vat_number" && value && !next.company_number) {
-      const digits = value.replace(/^BE/i, "").replace(/[\.\s-]/g, "");
+      const digits = value.replace(/^BE/i, "").replace(/[.\s-]/g, "");
       if (digits.length >= 9) {
         next.company_number = digits.replace(/(\d{4})(\d{3})(\d{3})/, "$1.$2.$3");
       }
@@ -160,10 +160,10 @@ export default function ClientNew() {
           }
           // Sync company_number ↔ vat_number
           if (data.company_number && !data.vat_number) {
-            next.vat_number = "BE" + data.company_number.replace(/[\.\s-]/g, "");
+            next.vat_number = "BE" + data.company_number.replace(/[.\s-]/g, "");
           }
           if (data.vat_number && !data.company_number) {
-            const digits = data.vat_number.replace(/^BE/i, "").replace(/[\.\s-]/g, "");
+            const digits = data.vat_number.replace(/^BE/i, "").replace(/[.\s-]/g, "");
             if (digits.length >= 9) next.company_number = digits.replace(/(\d{4})(\d{3})(\d{3})/, "$1.$2.$3");
           }
           return next;

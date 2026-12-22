@@ -73,7 +73,7 @@ function ApprovalTab() {
             <TableBody>
               {list.map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell><input type="checkbox" aria-label="Sélectionner" checked={sel.has(e.id)} onChange={(ev) => { const n = new Set(sel); ev.target.checked ? n.add(e.id) : n.delete(e.id); setSel(n); }} /></TableCell>
+                  <TableCell><input type="checkbox" aria-label="Sélectionner" checked={sel.has(e.id)} onChange={(ev) => { const n = new Set(sel); if (ev.target.checked) n.add(e.id); else n.delete(e.id); setSel(n); }} /></TableCell>
                   <TableCell>{e.date}</TableCell>
                   <TableCell>{people?.get(e.created_by) ?? "—"}</TableCell>
                   <TableCell>{e.clients?.company_name ?? "—"}</TableCell>

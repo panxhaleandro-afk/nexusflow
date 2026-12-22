@@ -127,7 +127,7 @@ export function parseDate(cell: Cell | undefined): string {
   } else {
     const s = text(cell);
     const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(s);
-    const local = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(s);
+    const local = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
     if (iso) { year = +iso[1]; month = +iso[2]; day = +iso[3]; }
     else if (local) { year = +local[3]; month = +local[2]; day = +local[1]; }
     else throw new Error("Date attendue : JJ/MM/AAAA ou AAAA-MM-JJ");

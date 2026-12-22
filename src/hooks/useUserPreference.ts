@@ -41,7 +41,7 @@ export function useUserPreference<T>(key: string, defaultValue: T) {
         const v = (data.value as any)?.v ?? data.value;
         setValue(v as T);
         lastSavedRef.current = JSON.stringify(v);
-        try { localStorage.setItem(lsKey, JSON.stringify(v)); } catch {}
+        try { localStorage.setItem(lsKey, JSON.stringify(v)); } catch { /* storage unavailable: keep the in-memory value */ }
       }
       setLoaded(true);
     })();
@@ -51,7 +51,7 @@ export function useUserPreference<T>(key: string, defaultValue: T) {
 
   // Persist on change (after initial load), debounced
   useEffect(() => {
-    try { localStorage.setItem(lsKey, JSON.stringify(value)); } catch {}
+    try { localStorage.setItem(lsKey, JSON.stringify(value)); } catch { /* storage unavailable: keep the in-memory value */ }
     if (!loaded || !user) return;
     const serialized = JSON.stringify(value);
     if (serialized === lastSavedRef.current) return;

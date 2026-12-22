@@ -141,6 +141,13 @@
       "when": 1797946678195,
       "tag": "0019_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798033078195,
+      "tag": "0020_billing_integrity",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { TablesInsert } from "@/integrations/supabase/types";
+import { timeAmounts } from "@/lib/timeAmounts";
 
 export function useTimeEntries(dateRange?: { from: string; to: string }) {
   const { user } = useAuth();
@@ -67,10 +68,6 @@ export function useUpdateTimeEntry() {
       for (const line of (linkedLines as any[]) || []) {
         if (line.invoices?.status !== "draft") continue;
         const entry: any = data;
-        const hours = (entry.duration_minutes || 0) / 60;
-        const unitPrice = Number(entry.hourly_rate || 0);
-        const quantity = parseFloat(hours.toFixed(2));
-        const lineTotal = parseFloat((hours * unitPrice).toFixed(2));
         const dateStr = new Date(entry.date).toLocaleDateString("fr-BE", {
           day: "2-digit", month: "2-digit", year: "numeric",
         });
@@ -84,9 +81,7 @@ export function useUpdateTimeEntry() {
           .from("invoice_lines")
           .update({
             description,
-            quantity,
-            unit_price: unitPrice,
-            line_total: lineTotal,
+            ...timeAmounts(entry.duration_minutes, Number(entry.hourly_rate || 0)),
           } as any)
           .eq("id", line.id);
         if (lineError) throw lineError;
@@ -159,6 +154,7 @@ export function useToggleInvoiced() {
         .update({
           invoiced,
           invoiced_at: invoiced ? new Date().toISOString() : null,
+          invoice_id: null,
         } as any)
         .eq("id", id);
       if (error) throw error;

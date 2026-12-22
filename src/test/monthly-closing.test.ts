@@ -16,7 +16,7 @@ describe("monthly closing balance", () => {
       { id: "adv", client_id: "c", issue_date: "2026-10-01", status: "sent", subtotal: 150, invoice_kind: "advance" },
       { id: "old", client_id: "c", issue_date: "2026-09-01", status: "sent", subtotal: 999, invoice_kind: "advance" },
     ],
-    deductedAdvanceIds: ["old"],
+    advanceUsed: { old: 999 },
   })[0];
   it("balance = approved + expenses + flat fees − open advances; unapproved and later-month hours excluded", () => {
     const r = run();

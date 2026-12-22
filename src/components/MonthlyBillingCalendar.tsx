@@ -40,11 +40,11 @@ export default function MonthlyBillingCalendar({ entries, expenses }: { entries:
     },
   });
 
-  // Preview of what will be invoiced on the next run (current month) and what is pending from last month.
+  // What a run for this month bills: everything approved and still open up to the end of it, as in monthly-invoicing.
   const preview = (key: string) => {
     const by: Record<string, { name: string; time: number; exp: number }> = {};
     for (const e of entries) {
-      if (!isInvoiceableTimeEntry(e) || !e.date?.startsWith(key)) continue;
+      if (!isInvoiceableTimeEntry(e) || !e.date || e.date.slice(0, 7) > key) continue;
       const c = (by[e.client_id] ||= { name: e.clients?.company_name || "Client", time: 0, exp: 0 });
       c.time += (e.duration_minutes / 60) * (e.hourly_rate || 0);
     }
@@ -69,7 +69,7 @@ export default function MonthlyBillingCalendar({ entries, expenses }: { entries:
       toast({ title: errors.length ? "Facturation terminée avec des erreurs" : `${data.invoices_created} facture(s) brouillon créée(s)`,
         description: errors.length ? errors.join("; ") : `Période ${format(prevMonthStart, "MMMM yyyy", { locale: fr })}${data.odoo_transfer ? ` · ${data.odoo_transfer.transferred} brouillon(s) transféré(s) à Odoo` : ""}`,
         variant: errors.length ? "destructive" : "default" });
-      ["invoices", "time_entries", "expenses", "monthly_invoice_runs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["invoices", "time_entries", "expenses", "monthly_invoice_runs", "client_flat_fees", "client-flat-fees", "advance_deductions", "closing_inputs"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     } catch (e: any) {
       toast({ title: "Erreur", description: e.message, variant: "destructive" });
     } finally {

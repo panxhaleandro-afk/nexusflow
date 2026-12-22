@@ -1,6 +1,7 @@
 import { billingClientId, type BillingClient } from "../../supabase/functions/_shared/billingClient";
 // Monthly closing per client: approved work, advances, sent invoices and balance to invoice.
 import { isFlatFeeDue, type FlatFee } from "../../supabase/functions/_shared/flatFees";
+import { openAdvanceInvoices } from "./advances";
 
 export interface CEntry { client_id: string | null; date: string; duration_minutes: number; hourly_rate: number | null; billable: boolean; invoiced: boolean; approval_status: string }
 export interface CExpense { client_id: string | null; expense_date: string; amount: number; markup_percent: number | null; rebillable: boolean; invoiced: boolean }
@@ -19,7 +20,7 @@ export interface ClosingRow {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function monthlyClosing(period: string, d: { entries: CEntry[]; expenses: CExpense[]; fees: CFee[]; invoices: CInvoice[]; deductedAdvanceIds: string[]; clients?: BillingClient[] }): ClosingRow[] {
+export function monthlyClosing(period: string, d: { entries: CEntry[]; expenses: CExpense[]; fees: CFee[]; invoices: CInvoice[]; advanceUsed: Record<string, number>; clients?: BillingClient[] }): ClosingRow[] {
   const end = `${period}-31`;
   const rows = new Map<string, ClosingRow>();
   const row = (id: string) => {
@@ -44,10 +45,10 @@ export function monthlyClosing(period: string, d: { entries: CEntry[]; expenses:
     if (i.status === "cancelled") continue;
     if (i.invoice_kind === "advance" && i.status !== "draft") {
       if (i.issue_date.startsWith(period)) row(i.client_id).advancesInvoiced += Number(i.subtotal);
-      if (!d.deductedAdvanceIds.includes(i.id)) row(i.client_id).openAdvances += Number(i.subtotal);
     }
     if (i.status !== "draft" && i.issue_date.startsWith(period)) row(i.client_id).invoicedInMonth += Number(i.subtotal);
   }
+  for (const a of openAdvanceInvoices(d.invoices, d.advanceUsed)) row(a.client_id).openAdvances += a.remaining;
   return [...rows.values()].map((r) => {
     const gross = r.approvedValue + r.expenses + r.flatFees;
     return {

@@ -1,9 +1,10 @@
 import { billingClientId, sourceDescription } from "../../supabase/functions/_shared/billingClient";
 import { useState } from "react";
 import { useClients } from "@/hooks/useClients";
-import { useCreateInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
+import { useCreateInvoice } from "@/hooks/useInvoices";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { roundCents } from "@/lib/timeAmounts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +39,6 @@ interface ManualInvoiceDialogProps {
 export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoiceDialogProps) {
   const { data: clients = [] } = useClients();
   const createInvoice = useCreateInvoice();
-  const getNextInvoiceNumber = useNextInvoiceNumber();
   const { toast } = useToast();
 
   const [clientId, setClientId] = useState("");
@@ -58,9 +58,10 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
 
   const addLine = () => setLines((prev) => [...prev, newLine()]);
 
-  const subtotal = lines.reduce((s, l) => s + l.quantity * l.unit_price, 0);
-  const vatAmount = lines.reduce((s, l) => s + l.quantity * l.unit_price * (l.vat_rate / 100), 0);
-  const total = subtotal + vatAmount;
+  const lineTotal = (l: ManualLine) => roundCents(l.quantity * l.unit_price);
+  const subtotal = roundCents(lines.reduce((s, l) => s + lineTotal(l), 0));
+  const vatAmount = roundCents(lines.reduce((s, l) => s + lineTotal(l) * (l.vat_rate / 100), 0));
+  const total = roundCents(subtotal + vatAmount);
 
   const canSubmit = clientId && lines.length > 0 && lines.every((l) => l.description.trim() && l.quantity > 0 && l.unit_price > 0);
 
@@ -77,7 +78,6 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
 
       await createInvoice.mutateAsync({
         client_id: recipientId,
-        invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,
@@ -90,15 +90,11 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
           quantity: l.quantity,
           unit_price: l.unit_price,
           vat_rate: l.vat_rate,
-          line_total: l.quantity * l.unit_price,
+          line_total: lineTotal(l),
         })),
       });
       toast({ title: "Facture créée avec succès" });
-      onOpenChange(false);
-      // Reset
-      setClientId("");
-      setLines([newLine()]);
-      setNotes("");
+      handleOpenChange(false);
     } catch (err: any) {
       toast({ title: "Erreur", description: err.message, variant: "destructive" });
     }
@@ -109,6 +105,7 @@ export default function ManualInvoiceDialog({ open, onOpenChange }: ManualInvoic
       setClientId("");
       setLines([newLine()]);
       setNotes("");
+      setIsAdvance(false);
     }
     onOpenChange(open);
   };

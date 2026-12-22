@@ -59,3 +59,10 @@ Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées
 ${signature}`,
   };
 }
+
+/** The same reminder always gets the same id, so a repeated attempt is recognised by the mail service. */
+export async function reminderMailId(invoiceId: string, type: ReminderType): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${invoiceId}:${type}`)));
+  const hex = Array.from(hash.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}

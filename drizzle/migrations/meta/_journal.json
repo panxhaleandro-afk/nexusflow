@@ -162,6 +162,13 @@
       "when": 1797941182000,
       "tag": "0022_work_follow_up",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797944014000,
+      "tag": "0023_client_email",
+      "breakpoints": true
     }
   ]
 }

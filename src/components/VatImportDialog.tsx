@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Upload, Mail, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Loader2, Upload, Mail, ExternalLink, CheckCircle2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +15,9 @@ import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useCanSendEmail, useConfirmEmail, useSendClientEmail } from "@/hooks/useClientEmail";
 import { buildVatEmail, buildVaEmail, vaDueDate, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
 import { buildEpcPayload, epcQrDataUrl } from "@/lib/vat/epcQr";
 import { SPF_BIC, isValidIban, resolveSpfIban } from "@/lib/vat/spfAccounts";
@@ -44,6 +47,12 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
   const { data: clients = [] } = useClients();
   const { data: deadlines = [] } = useDeadlines();
   const { data: profile } = useCompanyProfile();
+  const canSend = useCanSendEmail();
+  const sendEmail = useSendClientEmail();
+  const confirmEmail = useConfirmEmail();
+  /** What an earlier attempt already saved, so trying again neither saves nor sends it twice. */
+  const saved = useRef<{ file: File; clientId: string; documentId: string; submissionId?: string; requestId: string } | null>(null);
+  const [attach, setAttach] = useState(true);
 
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -72,6 +81,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
 
   useEffect(() => {
     if (!open) {
+      saved.current = null; setAttach(true);
       setFile(null); setParsed(null); setClientId(""); setDeadlineId("none"); setEdited(false);
       setCase71(0); setCase72(0); setOgm(""); setSubject(""); setBody("");
       setVaAmount(0); setDocIban(null); setDocBic(null); setDocDue(null); setQrPreview(null);
@@ -173,21 +183,25 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     }
   };
 
-  const send = async () => {
+  const send = async (byApp: boolean) => {
     if (!user || !file || !client) return;
     if (!ogmOk) { toast({ title: "Communication structurée invalide", variant: "destructive" }); return; }
     setSaving(true);
     try {
-      const ext = file.name.split(".").pop();
-      const path = userStoragePath(user.id, client.id, "vat", `${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`);
-      const { error: upErr } = await supabase.storage.from("client-documents").upload(path, file);
-      if (upErr) throw upErr;
       const dl = deadlineId !== "none" ? deadlineId : null;
-      const { data: doc, error: docErr } = await supabase.from("documents").insert({
-        client_id: client.id, deadline_id: dl, file_path: path, file_name: file.name,
-        document_type: "vat_return", created_by: user.id, tags: ["TVA", periodLabel],
-      }).select("id").single();
-      if (docErr) throw docErr;
+      let work = saved.current;
+      if (!work || work.file !== file || work.clientId !== client.id) {
+        const ext = file.name.split(".").pop();
+        const path = userStoragePath(user.id, client.id, "vat", `${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`);
+        const { error: upErr } = await supabase.storage.from("client-documents").upload(path, file);
+        if (upErr) throw upErr;
+        const { data: doc, error: docErr } = await supabase.from("documents").insert({
+          client_id: client.id, deadline_id: dl, file_path: path, file_name: file.name,
+          document_type: "vat_return", created_by: user.id, tags: ["TVA", periodLabel],
+        }).select("id").single();
+        if (docErr) throw docErr;
+        work = saved.current = { file, clientId: client.id, documentId: doc.id, requestId: crypto.randomUUID() };
+      }
       // QR code: stored with the client's documents and linked from the e-mail.
       let finalBody = body;
       if (epc && finalBody.includes(QR_TOKEN)) {
@@ -197,37 +211,56 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
         const { error: qrErr } = await supabase.storage.from("client-documents").upload(qrPath, blob, { contentType: "image/png" });
         if (qrErr) throw qrErr;
         const { data: signed } = await supabase.storage.from("client-documents").createSignedUrl(qrPath, 60 * 60 * 24 * 30);
-        finalBody = finalBody.split(QR_TOKEN).join(signed?.signedUrl ?? "");
+        if (!signed?.signedUrl) throw new Error("Lien du QR code indisponible");
+        finalBody = finalBody.split(QR_TOKEN).join(signed.signedUrl);
       }
-      const { error: subErr } = await supabase.from("vat_submissions").insert({
+      // The database sets email_sent_at and completes the deadline once the e-mail has really left.
+      const submission = {
         kind, amount_due: amountToPay, spf_iban: spfIban, spf_bic: spfBic,
         created_by: user.id, client_id: client.id, deadline_id: dl, period: kind === "va" ? `VA T${periodNo} ${year}` : vatPeriodLabel(period, "fr"),
         case_71: case71, case_72: case72, ogm: ogm ? ogmDigits(ogm) : null, payment_due_date: dueDate,
-        source_format: parsed?.format || "pdf", source_document_id: doc.id, email_subject: subject,
-        email_sent_at: new Date().toISOString(), language: lang,
-      });
+        source_format: parsed?.format || "pdf", source_document_id: work.documentId, email_subject: subject, language: lang,
+      };
+      const { data: sub, error: subErr } = work.submissionId
+        ? await supabase.from("vat_submissions").update(submission).eq("id", work.submissionId).select("id").single()
+        : await supabase.from("vat_submissions").insert(submission).select("id").single();
       if (subErr) throw subErr;
-      await supabase.from("client_correspondence").insert({
-        client_id: client.id, deadline_id: dl, subject, body: finalBody, recipient_email: recipient || null, created_by: user.id,
-      });
-      if (dl) await supabase.from("deadlines").update({ status: "completed", completed_at: new Date().toISOString() }).eq("id", dl);
+      work.submissionId = sub.id;
       const clientPatch: { vat_payment_reference?: string; va_payment_reference?: string; preferred_language?: string } = {};
       if (ogm && kind === "vat" && client.vat_payment_reference !== ogmDigits(ogm)) clientPatch.vat_payment_reference = ogmDigits(ogm);
       if (ogm && kind === "va" && client.va_payment_reference !== ogmDigits(ogm)) clientPatch.va_payment_reference = ogmDigits(ogm);
       if (lang !== client.preferred_language) clientPatch.preferred_language = lang;
       if (Object.keys(clientPatch).length) await supabase.from("clients").update(clientPatch).eq("id", client.id);
 
-      window.open(`mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(finalBody)}`, "_blank");
-      ["deadlines", "clients", "vat_submissions", "documents"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      toast({ title: "Déclaration enregistrée", description: "L'e-mail s'ouvre dans votre messagerie ; joignez-y le fichier si besoin." });
+      if (byApp) {
+        const r = await sendEmail.mutateAsync({
+          requestId: work.requestId, clientId: client.id, subject, body: finalBody, deadlineId: dl,
+          documentId: attach ? work.documentId : null, vatSubmissionId: work.submissionId,
+        });
+        const left = r.status !== "failed" && r.status !== "sending";
+        toast(left ? { title: "Déclaration enregistrée et e-mail envoyé", description: `À ${client.email}` }
+          : { title: "Déclaration enregistrée, e-mail pas envoyé", description: `${r.error ?? ""} Réessayez depuis l'onglet E-mails du client.`.trim(), variant: "destructive" });
+      } else {
+        const { data: mail, error: mailErr } = await supabase.from("client_correspondence").insert({
+          client_id: client.id, deadline_id: dl, subject, body: finalBody, recipient_email: recipient || null, created_by: user.id, vat_submission_id: work.submissionId,
+        }).select("id").single();
+        if (mailErr) throw mailErr;
+        window.open(`mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(finalBody)}`, "_blank");
+        toast({
+          title: "Déclaration enregistrée", description: "Joignez le fichier si besoin, puis confirmez l'envoi pour terminer l'échéance.", duration: 30_000,
+          action: <ToastAction altText="Marquer comme envoyé" onClick={() => confirmEmail.mutate(mail.id, { onError: (e) => toast({ title: "Confirmation impossible", description: e.message, variant: "destructive" }) })}>Marquer comme envoyé</ToastAction>,
+        });
+      }
+      ["deadlines", "clients", "vat_submissions", "documents", "client_correspondence"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onOpenChange(false);
     } catch (e: any) {
-      toast({ title: "Enregistrement impossible", description: e.message, variant: "destructive" });
+      toast({ title: "Envoi impossible", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }
   };
 
+  const sendable = canSend && !!client?.email;
   const outcome = kind === "va" ? "Versement anticipé" : case71 > 0 ? "À payer" : case72 > 0 ? "À récupérer" : "Déclaration à zéro";
 
   return (
@@ -343,7 +376,8 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
             )}
             <div className="space-y-1">
               <Label htmlFor="vat-to">Destinataire</Label>
-              <Input id="vat-to" type="email" value={recipient} onChange={(e) => setRecipient(e.target.value)} />
+              <Input id="vat-to" type="email" value={recipient} readOnly={sendable} onChange={(e) => setRecipient(e.target.value)} />
+              {sendable && <p className="text-xs text-muted-foreground">Adresse de la fiche du client.</p>}
             </div>
             <div className="space-y-1">
               <Label htmlFor="vat-subject">Objet</Label>
@@ -353,15 +387,25 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
               <Label htmlFor="vat-body">Message</Label>
               <Textarea id="vat-body" rows={12} value={body} onChange={(e) => { setBody(e.target.value); setEdited(true); }} />
             </div>
+            {sendable && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={attach} onCheckedChange={(v) => setAttach(v === true)} /> Joindre {file?.name}
+              </label>
+            )}
           </div>
         )}
 
         {parsed && (
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
             <Button variant="outline" onClick={() => { setParsed(null); setFile(null); }}>Changer de fichier</Button>
-            <Button onClick={send} disabled={!client || saving || !ogmOk} className="gap-2">
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Enregistrer et envoyer
+            <Button variant={sendable ? "outline" : "default"} onClick={() => send(false)} disabled={!client || saving || !ogmOk} className="gap-2">
+              {saving && !sendable ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />} Enregistrer et ouvrir ma messagerie
             </Button>
+            {sendable && (
+              <Button onClick={() => send(true)} disabled={saving || !ogmOk || !subject.trim() || !body.trim()} className="gap-2">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Enregistrer et envoyer
+              </Button>
+            )}
           </DialogFooter>
         )}
       </DialogContent>

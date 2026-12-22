@@ -25,6 +25,10 @@ export interface ClientCorrespondence {
   sent_at: string;
   created_by: string;
   deadline_id: string | null;
+  document_id: string | null;
+  status: string;
+  error: string | null;
+  request_id: string | null;
 }
 
 export function useEmailTemplates(category?: string) {
@@ -77,11 +81,12 @@ export function useClientCorrespondence(clientId: string | undefined) {
   });
 }
 
+/** Logs that an e-mail was handed to the user's own mail program. Only the server can log one as sent. */
 export function useLogCorrespondence() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: async (entry: Omit<ClientCorrespondence, "id" | "created_by" | "sent_at">) => {
+    mutationFn: async (entry: Pick<ClientCorrespondence, "client_id" | "template_id" | "subject" | "body" | "recipient_email" | "deadline_id">) => {
       const { data, error } = await supabase
         .from("client_correspondence")
         .insert({ ...entry, created_by: user!.id })

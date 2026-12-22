@@ -32,3 +32,12 @@ verify_jwt = false
 
 [functions.odoo]
 verify_jwt = false
+
+[functions.send-client-email]
+verify_jwt = false
+
+[functions.email-domain]
+verify_jwt = false
+
+[functions.resend-webhook]
+verify_jwt = false

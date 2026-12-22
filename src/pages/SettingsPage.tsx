@@ -1,5 +1,6 @@
 import { SUBSCRIPTION_PRICING as PRICES } from "@/lib/subscriptionPricing";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { EmailSenderSettings } from "@/components/EmailSenderSettings";
 import FirmTeamCard from "@/components/FirmTeamCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,8 @@ export default function SettingsPage() {
 
       <CompanyProfileSettings />
       <FirmTeamCard />
+
+      <EmailSenderSettings />
 
       <OdooSettings />
 

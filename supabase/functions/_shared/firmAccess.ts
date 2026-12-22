@@ -11,7 +11,14 @@ async function rows<T>(query: PromiseLike<{ data: T[] | null; error: unknown }>)
   return data ?? [];
 }
 
-export interface FirmScope { peers: Set<string>; managed: Set<string> }
+export interface FirmPeople { owner: string; ids: Set<string> }
+export interface FirmScope { peers: Set<string>; managed: Set<string>; firms: (FirmPeople & { manages: boolean })[] }
+
+/** The firm that has both the client and the person who did the work acts for them; a person's own firm comes first. */
+export function firmOwnerFor(firms: readonly FirmPeople[], worker: string, clientOwner: string): string {
+  const shared = firms.filter((f) => f.ids.has(worker) && f.ids.has(clientOwner));
+  return (shared.find((f) => f.owner === clientOwner) ?? shared.find((f) => f.owner === worker) ?? shared[0])?.owner ?? worker;
+}
 
 export async function firmScope(db: Db, userId: string): Promise<FirmScope> {
   const [owned, memberships] = await Promise.all([
@@ -20,7 +27,7 @@ export async function firmScope(db: Db, userId: string): Promise<FirmScope> {
   ]);
   const adminFirms = new Set([...owned.map((f) => f.id), ...memberships.filter((m) => ["admin", "partner"].includes(m.role)).map((m) => m.firm_id)]);
   const firmIds = [...new Set([...adminFirms, ...memberships.map((m) => m.firm_id)])];
-  const scope: FirmScope = { peers: new Set([userId]), managed: new Set([userId]) };
+  const scope: FirmScope = { peers: new Set([userId]), managed: new Set([userId]), firms: [] };
   if (!firmIds.length) return scope;
   const [firms, members] = await Promise.all([
     rows<{ id: string; owner_id: string }>(db.from("firms").select("id, owner_id").in("id", firmIds)),
@@ -33,6 +40,10 @@ export async function firmScope(db: Db, userId: string): Promise<FirmScope> {
   };
   firms.forEach((f) => add(f.id, f.owner_id));
   members.forEach((m) => add(m.firm_id, m.user_id));
+  scope.firms = firms.map((f) => ({
+    owner: f.owner_id, manages: adminFirms.has(f.id),
+    ids: new Set([f.owner_id, ...members.flatMap((m) => m.firm_id === f.id && m.user_id ? [m.user_id] : [])]),
+  }));
   return scope;
 }
 

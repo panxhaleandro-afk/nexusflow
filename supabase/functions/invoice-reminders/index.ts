@@ -1,9 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron } from "../_shared/auth.ts";
-import { firmScope, type FirmScope } from "../_shared/firmAccess.ts";
+import { firmOwnerFor, firmScope, type FirmScope } from "../_shared/firmAccess.ts";
+import { sendMail } from "../_shared/mailer.ts";
+import { takeMail, verifiedSender } from "../_shared/clientMail.ts";
 import { fetchAll } from "../_shared/fetchAll.ts";
 import { invoiceRemainingAmount } from "../_shared/invoiceBalance.ts";
-import { nextReminder, reminderMail } from "../_shared/reminders.ts";
+import { nextReminder, reminderMail, reminderMailId } from "../_shared/reminders.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -80,24 +82,37 @@ Deno.serve(async (req) => {
         if (profileError) throw profileError;
         const { subject, body } = reminderMail(type, { invoiceNumber: inv.invoice_number, dueDate: inv.due_date, total: Number(inv.total), remaining, company: profile ?? {} });
 
-        if (!lovableApiKey) { await failed("Service e-mail non configuré"); continue; }
-        const response = await fetch("https://api.lovable.dev/v1/email/send", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ to, subject, text: body, from_name: profile?.company_name || "Votre comptable" }),
-          signal: AbortSignal.timeout(20_000),
-        });
-        const answer = await response.text();
-        if (!response.ok) {
-          console.error("Reminder refused", inv.id, response.status, answer.slice(0, 300));
-          await failed(`E-mail refusé (HTTP ${response.status})`);
-          continue;
+        // From the firm's own domain once it is verified, otherwise through the general sender.
+        const mailId = await reminderMailId(inv.id, type);
+        let providerId: string | null = null;
+        const owner = firmOwnerFor(scope.firms, inv.created_by, inv.clients.created_by);
+        const from = await verifiedSender(supabase, owner);
+        if (from) {
+          const limit = await takeMail(supabase, owner);
+          if (limit) { await failed(limit); continue; }
+          const sent = await sendMail(fetch, Deno.env.get("RESEND_API_KEY"), `reminder-${inv.id}-${type}`, { ...from, to, subject, text: body, correspondenceId: mailId });
+          if (sent.status !== "sent") { await failed(sent.error); continue; }
+          providerId = sent.id;
+        } else {
+          if (!lovableApiKey) { await failed("Service e-mail non configuré"); continue; }
+          const response = await fetch("https://api.lovable.dev/v1/email/send", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ to, subject, text: body, from_name: profile?.company_name || "Votre comptable" }),
+            signal: AbortSignal.timeout(20_000),
+          });
+          const answer = await response.text();
+          if (!response.ok) {
+            console.error("Reminder refused", inv.id, response.status, answer.slice(0, 300));
+            await failed(`E-mail refusé (HTTP ${response.status})`);
+            continue;
+          }
         }
 
         // Only an accepted message counts as a reminder; anything else is tried again on the next run.
         const { error: logError } = await supabase.from("invoice_reminders").insert({ invoice_id: inv.id, reminder_type: type, recipient_email: to });
         if (logError) console.error("Reminder sent but not recorded", inv.id, logError.message);
-        const { error: mailError } = await supabase.from("client_correspondence").insert({ client_id: inv.client_id, created_by: inv.created_by, subject, body, recipient_email: to });
+        const { error: mailError } = await supabase.from("client_correspondence").insert({ id: mailId, client_id: inv.client_id, created_by: inv.created_by, subject, body, recipient_email: to, status: "sent", provider_id: providerId });
         if (mailError) console.error("Correspondence not recorded", inv.id, mailError.message);
         if (inv.reminder_error) await supabase.from("invoices").update({ reminder_error: null }).eq("id", inv.id);
         report("sent", { level: type });

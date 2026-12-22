@@ -1,6 +1,7 @@
 // Pure grouping of the monthly run: one draft per debtor, created under the firm owner.
 // Shared by the edge function and Vitest. prepare_monthly_invoice re-reads and checks every source.
 import { billingClientId, type BillingClient } from "./billingClient.ts";
+import { firmOwnerFor } from "./firmAccess.ts";
 
 export interface MonthlySource { id: string; created_by: string; client_id: string }
 export interface MonthlyEntry extends MonthlySource { hourly_rate: number | null }
@@ -20,11 +21,6 @@ export function monthlyGroups(d: MonthlyInput): { groups: MonthlyGroup[]; errors
     owner: f.owner_id,
     ids: new Set([f.owner_id, ...d.members.flatMap((m) => m.firm_id === f.id && m.user_id ? [m.user_id] : [])]),
   }));
-  // The firm that has both the client and the person who did the work bills it; a person's own firm comes first.
-  const biller = (worker: string, clientOwner: string) => {
-    const shared = people.filter((f) => f.ids.has(worker) && f.ids.has(clientOwner));
-    return (shared.find((f) => f.owner === clientOwner) ?? shared.find((f) => f.owner === worker) ?? shared[0])?.owner ?? worker;
-  };
 
   const groups = new Map<string, MonthlyGroup>();
   const problems = new Map<string, Set<string>>();
@@ -33,7 +29,7 @@ export function monthlyGroups(d: MonthlyInput): { groups: MonthlyGroup[]; errors
 
   const add = <K extends "entries" | "expenses" | "fees">(kind: K, item: MonthlyGroup[K][number]) => {
     const source = clients.get(item.client_id);
-    const user = biller(item.created_by, source?.created_by ?? item.created_by);
+    const user = firmOwnerFor(people, item.created_by, source?.created_by ?? item.created_by);
     let target: string;
     try {
       target = billingClientId(item.client_id, [source, clients.get(source?.billing_client_id ?? "")].filter((c) => c !== undefined));

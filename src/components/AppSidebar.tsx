@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck, FolderOpen, ChevronDown } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck, FolderOpen, ChevronDown, ListTodo } from "lucide-react";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -29,20 +29,21 @@ import {
 import { Button } from "@/components/ui/button";
 
 const navItems = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
+  { title: "Mon travail", url: "/work", icon: ListTodo, requiresPro: false },
+  { title: "Tableau de bord", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
   { title: "Clients", url: "/clients", icon: Users, requiresPro: false, children: [
     { title: "Liste des clients", url: "/clients", icon: Users },
     { title: "Documents", url: "/documents", icon: FolderOpen },
   ] },
-  { title: "Deadlines", url: "/deadlines", icon: CalendarClock, requiresPro: true },
-  { title: "Time Tracking", url: "/time", icon: Timer, requiresPro: false, children: [
+  { title: "Échéances", url: "/deadlines", icon: CalendarClock, requiresPro: true },
+  { title: "Temps & facturation", url: "/time", icon: Timer, requiresPro: false, children: [
     { title: "Prestations", url: "/time", icon: Timer },
     { title: "Factures", url: "/invoices", icon: Receipt },
     { title: "Clôture mensuelle", url: "/closing", icon: CalendarCheck },
   ] },
   { title: "Rentabilité", url: "/profitability", icon: TrendingUp, requiresPro: true, hideForCollaborator: true },
-  { title: "Compliance", url: "/compliance", icon: ShieldCheck, requiresPro: false },
-  { title: "Settings", url: "/settings", icon: Settings, requiresPro: false },
+  { title: "Conformité", url: "/compliance", icon: ShieldCheck, requiresPro: false },
+  { title: "Paramètres", url: "/settings", icon: Settings, requiresPro: false },
 ];
 
 export function AppSidebar() {
@@ -129,7 +130,7 @@ export function AppSidebar() {
         )}
         <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent" onClick={signOut} aria-label="Se déconnecter">
           <LogOut className="h-4 w-4" aria-hidden="true" />
-          {!collapsed && "Sign out"}
+          {!collapsed && "Se déconnecter"}
         </Button>
       </SidebarFooter>
       <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />

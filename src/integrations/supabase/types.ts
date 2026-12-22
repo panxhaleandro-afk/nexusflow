@@ -1105,8 +1105,11 @@ export type Database = {
           filing_reference: string | null
           id: string
           is_test_data: boolean
+          next_created_at: string | null
           obligation_type_id: string | null
+          occurrence_key: string | null
           priority: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_day: number | null
           recurrence_interval: string | null
           recurring: boolean | null
           status: Database["public"]["Enums"]["deadline_status"]
@@ -1128,8 +1131,11 @@ export type Database = {
           filing_reference?: string | null
           id?: string
           is_test_data?: boolean
+          next_created_at?: string | null
           obligation_type_id?: string | null
+          occurrence_key?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_day?: number | null
           recurrence_interval?: string | null
           recurring?: boolean | null
           status?: Database["public"]["Enums"]["deadline_status"]
@@ -1150,8 +1156,11 @@ export type Database = {
           filing_reference?: string | null
           id?: string
           is_test_data?: boolean
+          next_created_at?: string | null
           obligation_type_id?: string | null
+          occurrence_key?: string | null
           priority?: Database["public"]["Enums"]["deadline_priority"]
+          recurrence_day?: number | null
           recurrence_interval?: string | null
           recurring?: boolean | null
           status?: Database["public"]["Enums"]["deadline_status"]
@@ -2408,6 +2417,7 @@ export type Database = {
           created_at: string
           created_by: string
           date: string
+          deadline_id: string | null
           description: string | null
           duration_minutes: number
           end_time: string | null
@@ -2419,6 +2429,7 @@ export type Database = {
           is_test_data: boolean
           mandate_id: string | null
           start_time: string | null
+          task_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -2431,6 +2442,7 @@ export type Database = {
           created_at?: string
           created_by: string
           date?: string
+          deadline_id?: string | null
           description?: string | null
           duration_minutes?: number
           end_time?: string | null
@@ -2442,6 +2454,7 @@ export type Database = {
           is_test_data?: boolean
           mandate_id?: string | null
           start_time?: string | null
+          task_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -2453,6 +2466,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           date?: string
+          deadline_id?: string | null
           description?: string | null
           duration_minutes?: number
           end_time?: string | null
@@ -2464,6 +2478,7 @@ export type Database = {
           is_test_data?: boolean
           mandate_id?: string | null
           start_time?: string | null
+          task_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2702,6 +2717,10 @@ export type Database = {
           _time_ids?: string[]
         }
         Returns: Json
+      }
+      deadline_minutes: {
+        Args: { _ids: string[] }
+        Returns: { deadline_id: string; minutes: number }[]
       }
       firm_managed_user_ids: {
         Args: Record<PropertyKey, never>

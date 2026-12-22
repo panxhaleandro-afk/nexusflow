@@ -36,6 +36,29 @@ export function useFirmPeople() {
   });
 }
 
+/** Colleagues work can be assigned to, and whose work the caller manages. The database applies the same two lists. */
+export function useFirmScope() {
+  const { user } = useAuth();
+  const { data: people } = useFirmPeople();
+  const { data } = useQuery({
+    queryKey: ["firm_people", "scope", user?.id],
+    queryFn: async () => {
+      const [peers, managed] = await Promise.all([supabase.rpc("firm_peer_user_ids"), supabase.rpc("firm_managed_user_ids")]);
+      if (peers.error ?? managed.error) throw peers.error ?? managed.error;
+      return { peers: peers.data as string[], managed: managed.data as string[] };
+    },
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+  const nameOf = (id: string) => people?.get(id) ?? (id === user?.id ? "Moi" : "Collègue");
+  return {
+    nameOf,
+    peers: (data?.peers ?? []).map((id) => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name)),
+    /** An assignee may update an item, but only its author or a firm manager can hand it over or delete it. */
+    manages: (createdBy: string) => createdBy === user?.id || (data?.managed.includes(createdBy) ?? false),
+  };
+}
+
 export function useFirmAction() {
   const qc = useQueryClient();
   return useMutation({

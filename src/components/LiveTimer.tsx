@@ -3,7 +3,7 @@ import { Square, Timer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import ClientPicker from "@/components/ClientPicker";
 import { useSuggestedHourlyRate } from "@/hooks/useTimeEntries";
 import { elapsedSeconds, type RunningTimer } from "@/lib/timer";
 
@@ -36,36 +36,30 @@ export default function LiveTimer({ timer, clients, saving, onChange, onStop, on
 
   return (
     <Card className="border-primary/30 bg-primary/5">
-      <CardContent className="p-4">
-        <div className="flex flex-wrap items-center gap-4">
+      <CardContent className="p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-3">
             <Timer className="h-5 w-5 text-primary animate-pulse" />
             <span className="text-2xl font-mono font-bold tabular-nums">{formatTimerDisplay(elapsedSeconds(timer.startedAt))}</span>
           </div>
           <Input
-            placeholder="What are you working on?"
+            placeholder="Sur quoi travaillez-vous ?" aria-label="Description"
             value={timer.description}
             onChange={(e) => onChange({ ...timer, description: e.target.value })}
             className="flex-1 min-w-40"
           />
-          <Select value={timer.clientId || undefined} onValueChange={(clientId) => onChange({ ...timer, clientId })}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="Select client" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No client</SelectItem>
-              {clients.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ClientPicker
+            className="min-w-36 flex-1 sm:w-52 sm:flex-none" value={timer.clientId} clients={clients}
+            // Another client means other work, so the link to the first client's task ends.
+            onChange={(clientId) => onChange({ ...timer, clientId, ...(timer.clientId && timer.clientId !== clientId ? { taskId: null, deadlineId: null } : {}) })}
+          />
           <Input
-            type="number" min="0" step="0.01" placeholder="€/h" aria-label="Hourly rate (€)" className="w-24"
+            type="number" min="0" step="0.01" placeholder="€/h" aria-label="Taux horaire (€)" className="w-20 sm:w-24"
             value={rate}
             onChange={(e) => onChange({ ...timer, hourlyRate: e.target.value })}
           />
           <Button
-            variant="destructive" size="icon" aria-label="Stop timer" disabled={saving}
+            variant="destructive" size="icon" title="Arrêter et enregistrer" aria-label="Arrêter le chronomètre" disabled={saving}
             onClick={() => onStop({
               seconds: elapsedSeconds(timer.startedAt), clientId: timer.clientId, description: timer.description,
               hourlyRate: rate === "" ? null : Number(rate),
@@ -73,7 +67,7 @@ export default function LiveTimer({ timer, clients, saving, onChange, onStop, on
           >
             <Square className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Discard timer" disabled={saving} onClick={onDiscard}>
+          <Button variant="ghost" size="icon" title="Supprimer sans enregistrer" aria-label="Supprimer le chronomètre" disabled={saving} onClick={onDiscard}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>

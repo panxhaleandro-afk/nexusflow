@@ -6,11 +6,14 @@ import { GlobalSearch } from "@/components/GlobalSearch";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarning } from "@/components/InactivityWarning";
 import { FirmInvitationBanner } from "@/components/FirmInvitationBanner";
+import { TimerBar } from "@/components/TimerControls";
+import { TimerProvider } from "@/contexts/TimerContext";
 
 export function AppLayout() {
   const { showWarning, dismissWarning } = useInactivityTimeout();
 
   return (
+    <TimerProvider>
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
         <AppSidebar />
@@ -21,6 +24,7 @@ export function AppLayout() {
             <NotificationCenter />
           </header>
           <FirmInvitationBanner />
+          <TimerBar />
           <main className="flex-1 overflow-auto bg-muted/30 p-6" role="main" aria-label="Contenu principal">
             <Outlet />
           </main>
@@ -28,5 +32,6 @@ export function AppLayout() {
       </div>
       <InactivityWarning open={showWarning} onDismiss={dismissWarning} />
     </SidebarProvider>
+    </TimerProvider>
   );
 }

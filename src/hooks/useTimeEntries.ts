@@ -4,46 +4,41 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { TablesInsert } from "@/integrations/supabase/types";
 import { timeAmounts } from "@/lib/timeAmounts";
+import { fetchAll } from "../../supabase/functions/_shared/fetchAll";
 
 export function useTimeEntries(dateRange?: { from: string; to: string }) {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["time_entries", dateRange],
-    queryFn: async () => {
+    queryFn: () => fetchAll((from, to) => {
       let query = supabase
         .from("time_entries")
-        .select("*, clients(company_name), client_mandates(mandate_type)")
-        .order("date", { ascending: false })
-        .order("created_at", { ascending: false });
-
-      if (dateRange) {
-        query = query.gte("date", dateRange.from).lte("date", dateRange.to);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-      return data;
-    },
+        .select("*, clients(company_name), client_mandates(mandate_type)");
+      if (dateRange) query = query.gte("date", dateRange.from).lte("date", dateRange.to);
+      return query.order("date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to);
+    }),
     enabled: !!user,
   });
 }
 
 /** The user's last rate for this client, or their last rate for any client. There is no default rate in the settings. */
+export async function suggestedHourlyRate(userId: string, clientId: string) {
+  const last = async (forClient?: string) => {
+    let query = supabase.from("time_entries").select("hourly_rate").eq("created_by", userId).gt("hourly_rate", 0);
+    if (forClient) query = query.eq("client_id", forClient);
+    const { data, error } = await query.order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1);
+    if (error) throw error;
+    return data[0]?.hourly_rate ?? null;
+  };
+  const client = clientId === "none" ? "" : clientId;
+  return (client ? await last(client) : null) ?? await last();
+}
+
 export function useSuggestedHourlyRate(clientId: string) {
   const { user } = useAuth();
-  const client = clientId === "none" ? "" : clientId;
   return useQuery({
-    queryKey: ["time_entries", "suggested_rate", client],
-    queryFn: async () => {
-      const last = async (forClient?: string) => {
-        let query = supabase.from("time_entries").select("hourly_rate").eq("created_by", user!.id).gt("hourly_rate", 0);
-        if (forClient) query = query.eq("client_id", forClient);
-        const { data, error } = await query.order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1);
-        if (error) throw error;
-        return data[0]?.hourly_rate ?? null;
-      };
-      return (client ? await last(client) : null) ?? await last();
-    },
+    queryKey: ["time_entries", "suggested_rate", clientId],
+    queryFn: () => suggestedHourlyRate(user!.id, clientId),
     enabled: !!user,
   });
 }

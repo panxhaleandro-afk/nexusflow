@@ -5,6 +5,9 @@ export interface RunningTimer {
   description: string;
   /** As typed; null = use the rate suggested for the client. */
   hourlyRate: string | null;
+  /** The work the time is booked on. A task also counts for its deadline. */
+  taskId?: string | null;
+  deadlineId?: string | null;
 }
 
 export const timerKey = (userId: string) => `nexusflow_timer:${userId}`;

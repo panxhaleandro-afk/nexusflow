@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron } from "../_shared/auth.ts";
+import { rollDeadlines } from "../_shared/rollDeadlines.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,6 +51,11 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceKey);
 
+    // Repeating deadlines share this daily run; a problem there must not stop the AGO deadlines.
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+    const repeated = await rollDeadlines(supabase, today).catch((e) => ({ created: 0, errors: [(e as Error).message ?? String(e)] }));
+    if (repeated.errors.length) console.error("Repeating deadlines", repeated.errors);
+
     const currentYear = new Date().getFullYear();
 
     // Fetch all active business clients that have ago_month set
@@ -62,7 +68,7 @@ Deno.serve(async (req) => {
 
     if (clientErr) throw clientErr;
     if (!clients || clients.length === 0) {
-      return new Response(JSON.stringify({ created: 0, message: "No clients with AGO month" }), {
+      return new Response(JSON.stringify({ created: 0, message: "No clients with AGO month", repeated }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -131,7 +137,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ created, checked: clients.length, errors }),
+      JSON.stringify({ created, checked: clients.length, errors, repeated }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {

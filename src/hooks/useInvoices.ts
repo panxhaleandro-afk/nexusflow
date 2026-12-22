@@ -30,7 +30,7 @@ export function useInvoice(id?: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city), invoice_lines!invoice_lines_invoice_id_fkey(*)")
+        .select("*, clients(company_name, vat_number, address, postal_code, city, country), invoice_lines!invoice_lines_invoice_id_fkey(*)")
         .eq("id", id!)
         .single();
       if (error) throw error;

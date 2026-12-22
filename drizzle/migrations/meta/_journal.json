@@ -148,6 +148,13 @@
       "when": 1798033078195,
       "tag": "0020_billing_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798119478195,
+      "tag": "0021_invoice_zero_vat_reason",
+      "breakpoints": true
     }
   ]
 }

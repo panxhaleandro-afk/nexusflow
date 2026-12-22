@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { buildUblInvoice, invoiceToUbl } from "../_shared/ublInvoice.ts";
 import { requireUser } from "../_shared/auth.ts";
 import { odooManagesInvoice } from "../_shared/odooHandoff.ts";
 
@@ -28,70 +29,6 @@ function resolvePeppolBaseUrl(rawUrl: string | null | undefined, fallback: strin
     return fallback.replace(/\/+$/, "");
   }
   return (parsed.origin + parsed.pathname).replace(/\/+$/, "");
-}
-
-function esc(s: string | null | undefined): string {
-  if (!s) return "";
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function buildUblXml(inv: any, client: any, profile: any): string {
-  const lines = (inv.invoice_lines || []) as any[];
-  const cur = "EUR";
-  const supplierVat = (profile.vat_number || "").replace(/\s/g, "");
-  const customerVat = (client.vat_number || "").replace(/\s/g, "");
-  const senderId = profile.peppol_sender_id || `9925:${supplierVat}`;
-  const receiverId = client.peppol_participant_id || `9925:${customerVat}`;
-  const [sScheme, ...sRest] = senderId.split(":");
-  const [rScheme, ...rRest] = receiverId.split(":");
-
-  const lineXml = lines
-    .map(
-      (l, i) => `  <cac:InvoiceLine>
-    <cbc:ID>${i + 1}</cbc:ID>
-    <cbc:InvoicedQuantity unitCode="C62">${Number(l.quantity)}</cbc:InvoicedQuantity>
-    <cbc:LineExtensionAmount currencyID="${cur}">${Number(l.line_total).toFixed(2)}</cbc:LineExtensionAmount>
-    <cac:Item><cbc:Name>${esc(l.description)}</cbc:Name>
-      <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>${Number(l.vat_rate)}</cbc:Percent>
-        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
-    <cac:Price><cbc:PriceAmount currencyID="${cur}">${Number(l.unit_price).toFixed(2)}</cbc:PriceAmount></cac:Price>
-  </cac:InvoiceLine>`,
-    )
-    .join("\n");
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
-  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
-  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-  <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>
-  <cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>
-  <cbc:ID>${esc(inv.invoice_number)}</cbc:ID>
-  <cbc:IssueDate>${inv.issue_date}</cbc:IssueDate>
-  ${inv.due_date ? `<cbc:DueDate>${inv.due_date}</cbc:DueDate>` : ""}
-  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
-  <cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode>
-  <cac:AccountingSupplierParty><cac:Party>
-    <cbc:EndpointID schemeID="${sScheme}">${esc(sRest.join(":"))}</cbc:EndpointID>
-    <cac:PartyName><cbc:Name>${esc(profile.company_name)}</cbc:Name></cac:PartyName>
-    <cac:PartyLegalEntity><cbc:RegistrationName>${esc(profile.company_name)}</cbc:RegistrationName></cac:PartyLegalEntity>
-  </cac:Party></cac:AccountingSupplierParty>
-  <cac:AccountingCustomerParty><cac:Party>
-    <cbc:EndpointID schemeID="${rScheme}">${esc(rRest.join(":"))}</cbc:EndpointID>
-    <cac:PartyName><cbc:Name>${esc(client.company_name)}</cbc:Name></cac:PartyName>
-    <cac:PartyLegalEntity><cbc:RegistrationName>${esc(client.company_name)}</cbc:RegistrationName></cac:PartyLegalEntity>
-  </cac:Party></cac:AccountingCustomerParty>
-  <cac:LegalMonetaryTotal>
-    <cbc:LineExtensionAmount currencyID="${cur}">${Number(inv.subtotal).toFixed(2)}</cbc:LineExtensionAmount>
-    <cbc:TaxExclusiveAmount currencyID="${cur}">${Number(inv.subtotal).toFixed(2)}</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="${cur}">${Number(inv.total).toFixed(2)}</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="${cur}">${Number(inv.total).toFixed(2)}</cbc:PayableAmount>
-  </cac:LegalMonetaryTotal>
-${lineXml}
-</Invoice>`;
 }
 
 interface SendResult {
@@ -279,6 +216,20 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Refuse here, with a clear reason, what the network would reject.
+    let xml: string;
+    let senderId: string;
+    try {
+      const ubl = invoiceToUbl(inv, client, profile);
+      if (!ubl.supplier.peppolEndpointId) throw new Error("Identifiant participant PEPPOL expéditeur manquant.");
+      senderId = ubl.supplier.peppolEndpointId;
+      xml = buildUblInvoice(ubl);
+    } catch (e) {
+      return new Response(JSON.stringify({ error: (e as Error).message }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Rate limit: 1 send per invoice per 10s
     const { data: recent } = await supabase
       .from("peppol_transmissions")
@@ -303,9 +254,6 @@ Deno.serve(async (req) => {
       .eq("invoice_id", invoiceId);
     const attemptNumber = (count || 0) + 1;
 
-    const xml = buildUblXml(inv, client, profile);
-    const supplierVat = (profile.vat_number || "").replace(/\s/g, "");
-    const senderId = profile.peppol_sender_id || `9925:${supplierVat}`;
 
     // Insert pending transmission row
     const { data: tx, error: txErr } = await supabase

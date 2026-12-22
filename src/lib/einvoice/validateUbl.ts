@@ -1,3 +1,4 @@
+import { ublProblems } from "../../../supabase/functions/_shared/ublInvoice";
 import type { UblInvoiceData } from "./types";
 
 export interface UblValidationResult {
@@ -38,10 +39,8 @@ export function validateUblData(data: UblInvoiceData): UblValidationResult {
     for (let i = 0; i < data.lines.length; i++) {
       const l = data.lines[i];
       if (!l.description) errors.push(`Ligne ${i + 1}: description manquante`);
-      if (l.quantity <= 0) errors.push(`Ligne ${i + 1}: quantité doit être > 0`);
-      if (l.unitPrice < 0) errors.push(`Ligne ${i + 1}: prix unitaire négatif`);
-      if (l.lineTotal < 0) warnings.push(`Ligne ${i + 1}: montant total négatif`);
     }
+    errors.push(...ublProblems(data));
   }
 
   // Monetary totals (BG-22)

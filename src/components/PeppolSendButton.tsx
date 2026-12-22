@@ -15,6 +15,8 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { usePeppolSend } from "@/hooks/usePeppolSend";
+import { useToast } from "@/hooks/use-toast";
+import { useZeroVatReason, ZeroVatReasonField } from "@/components/ZeroVatReason";
 
 interface Props {
   invoiceId: string;
@@ -37,6 +39,18 @@ export function PeppolSendButton({
 }: Props) {
   const [open, setOpen] = useState(false);
   const send = usePeppolSend();
+  const zeroVat = useZeroVatReason(open ? invoiceId : null);
+  const { toast } = useToast();
+
+  const confirm = async () => {
+    try {
+      await zeroVat.save();
+    } catch (e) {
+      toast({ title: "Motif non enregistré", description: (e as Error).message, variant: "destructive" });
+      return;
+    }
+    send.mutate(invoiceId, { onSuccess: () => setOpen(false) });
+  };
 
   let disabledReason: string | null = null;
   if (invoiceStatus === "draft") disabledReason = "Finalisez la facture avant de l'envoyer";
@@ -87,12 +101,15 @@ export function PeppolSendButton({
             </span>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {zeroVat.needed && <ZeroVatReasonField value={zeroVat.reason} onChange={zeroVat.setReason} />}
+        {zeroVat.error && <p className="text-sm text-destructive">Facture illisible : {zeroVat.error.message}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel>Annuler</AlertDialogCancel>
           <AlertDialogAction
+            disabled={!zeroVat.ready || send.isPending}
             onClick={(e) => {
               e.preventDefault();
-              send.mutate(invoiceId, { onSuccess: () => setOpen(false) });
+              void confirm();
             }}
           >
             Envoyer

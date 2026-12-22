@@ -41,7 +41,8 @@ import { PeppolSendButton } from "@/components/PeppolSendButton";
 import { PeppolHistoryButton } from "@/components/PeppolHistoryButton";
 import { ClientPaymentsSection } from "@/components/ClientPaymentsSection";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
-import type { UblInvoiceData } from "@/lib/einvoice/types";
+import { invoiceToUbl } from "../../supabase/functions/_shared/ublInvoice";
+import { ZeroVatReasonDialog } from "@/components/ZeroVatReason";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
@@ -302,54 +303,24 @@ export default function Invoices() {
     }
   };
 
-  const buildUblData = (inv: any): UblInvoiceData => ({
-    invoiceNumber: inv.invoice_number,
-    issueDate: inv.issue_date,
-    dueDate: inv.due_date,
-    supplier: {
-      name: companyProfile?.company_name || "—",
-      vatNumber: companyProfile?.vat_number,
-      address: companyProfile?.address,
-      postalCode: companyProfile?.postal_code,
-      city: companyProfile?.city,
-      email: companyProfile?.email,
-      phone: companyProfile?.phone,
-    },
-    customer: {
-      name: inv.clients?.company_name || "—",
-      vatNumber: inv.clients?.vat_number,
-      peppolEndpointId: inv.clients?.peppol_endpoint_id,
-      address: inv.clients?.address,
-      postalCode: inv.clients?.postal_code,
-      city: inv.clients?.city,
-    },
-    lines: (inv.invoice_lines || []).map((l: any, i: number) => ({
-      id: String(i + 1),
-      description: l.description,
-      quantity: Number(l.quantity),
-      unitPrice: Number(l.unit_price),
-      vatRate: Number(l.vat_rate),
-      lineTotal: Number(l.line_total),
-    })),
-    subtotal: Number(inv.subtotal),
-    vatAmount: Number(inv.vat_amount),
-    total: Number(inv.total),
-    notes: inv.notes,
-    paymentIban: companyProfile?.iban,
-    paymentBic: companyProfile?.bic,
-  });
+  const [zeroVatInvoiceId, setZeroVatInvoiceId] = useState<string | null>(null);
 
   const handleExportUbl = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city, peppol_endpoint_id), invoice_lines!invoice_lines_invoice_id_fkey(*)")
+        .select("*, clients(company_name, company_number, vat_number, address, postal_code, city, country, peppol_participant_id, peppol_endpoint_id), invoice_lines!invoice_lines_invoice_id_fkey(*)")
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
 
-      const ublData = buildUblData(data);
+      if (!data.zero_vat_reason && data.invoice_lines.some((l) => Number(l.vat_rate) === 0)) {
+        setZeroVatInvoiceId(invoiceId);
+        return;
+      }
+
+      const ublData = invoiceToUbl(data, data.clients ?? {}, companyProfile ?? {});
       const validation = validateUblData(ublData);
 
       if (!validation.valid) {
@@ -580,18 +551,23 @@ export default function Invoices() {
       const { data, error } = await supabase.functions.invoke("invoice-reminders");
       if (error) throw error;
       const results = data?.results || [];
-      const sent = results.filter((r: any) => r.status === "sent" || r.status === "recorded_no_email_service").length;
+      const sent = results.filter((r: any) => r.status === "sent").length;
+      const failed = results.filter((r: any) => r.status === "failed").length;
       const skipped = results.filter((r: any) => r.status === "skipped_no_email").length;
       const alreadySent = results.filter((r: any) => r.status === "already_sent").length;
       
       if (sent > 0) {
-        toast({ title: `${sent} rappel(s) envoyé(s)`, description: skipped > 0 ? `${skipped} client(s) sans email` : undefined });
+        toast({ title: `${sent} rappel(s) envoyé(s)`, description: [failed && `${failed} non envoyé(s), motif sur la facture`, skipped && `${skipped} client(s) sans email`].filter(Boolean).join(" • ") || undefined });
+      } else if (failed > 0) {
+        toast({ title: `${failed} rappel(s) non envoyé(s)`, description: "Le motif est indiqué sur chaque facture ; ils seront réessayés.", variant: "destructive" });
       } else if (alreadySent > 0) {
         toast({ title: "Rappels déjà envoyés", description: "Tous les rappels ont déjà été traités." });
       } else if (results.length === 0) {
         toast({ title: "Aucune facture en retard", description: "Toutes les factures sont à jour." });
-      } else {
+      } else if (skipped > 0) {
         toast({ title: "Aucun rappel envoyé", description: `${skipped} client(s) sans adresse email`, variant: "destructive" });
+      } else {
+        toast({ title: "Aucun rappel à envoyer", description: "Les factures échues n'ont plus de solde à payer." });
       }
     } catch (err: any) {
       toast({ title: "Erreur rappels", description: err.message, variant: "destructive" });
@@ -787,6 +763,7 @@ export default function Invoices() {
                             </Button>
                           )}
                         </span>
+                        {inv.reminder_error && inv.status === "sent" && <span className="block font-sans text-xs text-destructive">Rappel non envoyé : {inv.reminder_error}</span>}
                       </TableCell>
                       <TableCell>{inv.clients?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
@@ -1191,6 +1168,9 @@ export default function Invoices() {
           await handleSaveInvoiceNumber(next);
         }}
       />
+      {zeroVatInvoiceId && (
+        <ZeroVatReasonDialog key={zeroVatInvoiceId} invoiceId={zeroVatInvoiceId} onClose={() => setZeroVatInvoiceId(null)} onSaved={() => void handleExportUbl(zeroVatInvoiceId)} />
+      )}
     </div>
   );
 }

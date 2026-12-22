@@ -1,6 +1,6 @@
 # Architecture rules
 
-- Client payment tracking stores received payments in `public.client_payments` and shares balance/due-advance rules in `src/lib/clientPayments.ts` (issued invoices net of credit notes minus recorded/paid amounts without double-counting; unpaid `advance` invoices with `due_date <= today` trigger dashboard and client alerts).
+- Client payment tracking stores received payments in `public.client_payments` and shares balance/due-advance rules in `src/lib/clientPayments.ts` (the per-invoice balance itself in `_shared/invoiceBalance.ts`, also used by the reminders; issued invoices net of credit notes minus recorded/paid amounts without double-counting; unpaid `advance` invoices with `due_date <= today` trigger dashboard and client alerts).
 
 - Odoo dashboard send alerts use confirmed `is_move_sent` events in `odoo_sync_log`, never `posted` or `odoo_sent_at` (draft handoff); the same history query refreshes every minute so alerts and transmission details agree.
 
@@ -42,3 +42,6 @@
 - Build every storage path with `src/lib/storagePath.ts`: the first folder must be the signed-in user (storage RLS) and accented file names are refused by Storage; `src/test/upload-paths.test.ts` guards this.
 - The running timer keeps only its start time (`src/lib/timer.ts`, localStorage per user); elapsed time always comes from the clock. Its rate is suggested from the user's last entry for that client.
 - `src/lib/intervat/period.ts` reads the VAT period from the deadline title and never guesses one.
+- Reminder rules and texts live in `_shared/reminders.ts`: a reminder is recorded only once the mail provider accepted it, a failure goes to `invoices.reminder_error` and is retried, and the formal second one follows the first by at least a week.
+- Peppol XML is built only by `_shared/ublInvoice.ts` (send function and browser export); after a change, write the samples with `UBL_OUT=<dir> vitest run src/test/ubl-invoice.test.ts` and check them with the official EN 16931 and Peppol Schematron files. 0% lines need `invoices.zero_vat_reason`, chosen by the user and never guessed.
+- Peppol lookups go through `_shared/peppolDirectory.ts`: a failed lookup never overwrites `peppol_capable`; only an explicit "not registered" answer does. Callbacks are matched by the provider's references (`_shared/peppolReferences.ts`) before our own row ID.

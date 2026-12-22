@@ -1620,6 +1620,7 @@ export type Database = {
           total: number
           updated_at: string
           vat_amount: number
+          zero_vat_reason: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1655,6 +1656,7 @@ export type Database = {
           total?: number
           updated_at?: string
           vat_amount?: number
+          zero_vat_reason?: string | null
         }
         Update: {
           client_id?: string
@@ -1689,6 +1691,7 @@ export type Database = {
           total?: number
           updated_at?: string
           vat_amount?: number
+          zero_vat_reason?: string | null
         }
         Relationships: [
           {

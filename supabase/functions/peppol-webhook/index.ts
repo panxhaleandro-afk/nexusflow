@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { isUuid, pickTransmission, providerReferences } from "../_shared/peppolReferences.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -99,21 +100,18 @@ Deno.serve(async (req) => {
       return v;
     }
 
+    // Taken from the original message: Falco may send its reference under several names.
+    const references = providerReferences(payload);
+
     if (looksLikeFalco) {
       const fEvent =
         payload?.event_type ?? payload?.status ?? payload?.delivery_status ?? payload?.falco_event;
-      const fMsgId =
-        payload?.peppol_message_id ?? payload?.document_id ?? payload?.message_id ?? null;
-      const fTxId =
-        payload?.transmission_reference ?? payload?.transmission_id ?? payload?.reference ?? null;
       const fErr =
         payload?.error?.message ?? payload?.error_message ?? payload?.reason ?? payload?.failure_reason ?? null;
       const fAt =
         payload?.timestamp ?? payload?.occurred_at ?? payload?.event_time ?? payload?.received_at ?? null;
       payload = {
         event: mapFalcoStatus(fEvent),
-        message_id: fMsgId,
-        transmission_id: fTxId,
         error_message: fErr,
         received_at: fAt,
         raw: payload,
@@ -121,9 +119,6 @@ Deno.serve(async (req) => {
       };
     }
 
-    const messageId = typeof payload?.message_id === "string" ? payload.message_id : null;
-    const transmissionId =
-      typeof payload?.transmission_id === "string" ? payload.transmission_id : null;
     const event = typeof payload?.event === "string" ? payload.event : null;
     const errorMessage =
       typeof payload?.error_message === "string" ? payload.error_message : null;
@@ -136,7 +131,7 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    if (!messageId && !transmissionId) {
+    if (!references.length) {
       return new Response(
         JSON.stringify({ ok: false, error: "message_id or transmission_id required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -149,13 +144,16 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Lookup transmission
-    let q = supabase.from("peppol_transmissions").select("*");
-    q = transmissionId ? q.eq("id", transmissionId) : q.eq("message_id", messageId!);
-    const { data: tx, error: txErr } = await q.maybeSingle();
-    if (txErr) throw txErr;
+    // Lookup transmission: by the provider's own ID, then by our row ID.
+    const columns = "id, invoice_id, message_id, status, mlr_received_at, response_body";
+    const byMessage = await supabase.from("peppol_transmissions").select(columns).in("message_id", references).order("created_at", { ascending: false });
+    if (byMessage.error) throw byMessage.error;
+    const rowIds = references.filter(isUuid);
+    const byRow = rowIds.length ? await supabase.from("peppol_transmissions").select(columns).in("id", rowIds) : { data: [], error: null };
+    if (byRow.error) throw byRow.error;
+    const tx = pickTransmission([...(byMessage.data ?? []), ...(byRow.data ?? [])], references);
     if (!tx) {
-      console.log("Webhook: unknown message", { messageId, transmissionId });
+      console.log("Webhook: unknown message", { references });
       return new Response(JSON.stringify({ ok: false, reason: "unknown_message" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

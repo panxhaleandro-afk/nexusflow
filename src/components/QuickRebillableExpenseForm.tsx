@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreateExpense } from "@/hooks/useExpenses";
 import { useToast } from "@/hooks/use-toast";
@@ -39,10 +40,10 @@ export default function QuickRebillableExpenseForm({ clientId }: { clientId: str
       let document_name: string | undefined;
       // Upload each justification document; first one is linked to the expense,
       // extra ones are stored under the same prefix.
-      const prefix = `${user!.id}/${Date.now()}`;
+      const stamp = Date.now();
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
-        const path = `${prefix}-${i}-${f.name}`;
+        const path = userStoragePath(user!.id, `${stamp}-${i}-${f.name}`);
         const { error } = await supabase.storage.from("expense-documents").upload(path, f);
         if (error) throw error;
         if (i === 0) { document_path = path; document_name = f.name; }

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Paperclip, Upload, Trash2, Download, FileText } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ export default function TaskDocumentsPopover({ taskId, clientId, deadlineId }: P
   });
 
   const handleUpload = async (file: File) => {
+    if (!user) return;
     if (!clientId) {
       toast({ title: "Client requis", description: "Cette tâche n'est liée à aucun client.", variant: "destructive" });
       return;
@@ -57,7 +59,7 @@ export default function TaskDocumentsPopover({ taskId, clientId, deadlineId }: P
     setUploading(true);
     try {
       const ext = file.name.split(".").pop();
-      const path = `${clientId}/tasks/${taskId}/${Date.now()}.${ext}`;
+      const path = userStoragePath(user.id, clientId, "tasks", taskId, `${Date.now()}.${ext}`);
       const { error: upErr } = await supabase.storage.from("client-documents").upload(path, file);
       if (upErr) throw upErr;
       const { error: insErr } = await supabase.from("documents").insert({
@@ -67,7 +69,7 @@ export default function TaskDocumentsPopover({ taskId, clientId, deadlineId }: P
         file_path: path,
         file_name: file.name,
         document_type: docType,
-        created_by: user!.id,
+        created_by: user.id,
       } as any);
       if (insErr) throw insErr;
       qc.invalidateQueries({ queryKey: ["task_documents", taskId] });

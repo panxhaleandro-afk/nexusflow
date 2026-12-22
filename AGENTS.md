@@ -39,3 +39,6 @@
 - Users with a verified second factor need an `aal2` session everywhere: `ProtectedRoute`, `requireUser` (`_shared/mfa.ts`) and a restrictive "Require second factor" RLS policy using `mfa_satisfied()`. Every new table needs that policy, and user-facing SECURITY DEFINER functions that skip RLS must call `mfa_satisfied()`.
 - Service-role code skips RLS, so it checks ownership with `_shared/firmAccess.ts` before reading or sending a client, expense or receipt; triggers keep `client_id` and invoice-line sources inside the caller's firm.
 - Paid AI and lookup calls go through `limitAiCall` (`_shared/aiLimit.ts`) right before the request: one daily counter per user in `ai_usage`, closed when the counter is unreachable, plus an input-length cap.
+- Build every storage path with `src/lib/storagePath.ts`: the first folder must be the signed-in user (storage RLS) and accented file names are refused by Storage; `src/test/upload-paths.test.ts` guards this.
+- The running timer keeps only its start time (`src/lib/timer.ts`, localStorage per user); elapsed time always comes from the clock. Its rate is suggested from the user's last entry for that client.
+- `src/lib/intervat/period.ts` reads the VAT period from the deadline title and never guesses one.

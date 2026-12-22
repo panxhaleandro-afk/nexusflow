@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Plus, Trash2, Upload, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 
 const EXPENSE_CATEGORIES = [
   { value: "loyer", label: "Loyer" },
@@ -76,7 +77,7 @@ export default function ExpensesTab() {
       let document_name: string | undefined;
 
       if (file && user) {
-        const filePath = `${user.id}/${Date.now()}-${file.name}`;
+        const filePath = userStoragePath(user.id, `${Date.now()}-${file.name}`);
         const { error: uploadErr } = await supabase.storage
           .from("expense-documents")
           .upload(filePath, file);

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Upload, Mail, CheckCircle2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
@@ -178,7 +179,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     setSaving(true);
     try {
       const ext = file.name.split(".").pop();
-      const path = `${client.id}/vat/${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`;
+      const path = userStoragePath(user.id, client.id, "vat", `${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`);
       const { error: upErr } = await supabase.storage.from("client-documents").upload(path, file);
       if (upErr) throw upErr;
       const dl = deadlineId !== "none" ? deadlineId : null;
@@ -192,7 +193,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
       if (epc && finalBody.includes(QR_TOKEN)) {
         const dataUrl = await epcQrDataUrl(epc);
         const blob = await (await fetch(dataUrl)).blob();
-        const qrPath = `${client.id}/vat/qr-${kind}-${year}-${periodNo}-${Date.now()}.png`;
+        const qrPath = userStoragePath(user.id, client.id, "vat", `qr-${kind}-${year}-${periodNo}-${Date.now()}.png`);
         const { error: qrErr } = await supabase.storage.from("client-documents").upload(qrPath, blob, { contentType: "image/png" });
         if (qrErr) throw qrErr;
         const { data: signed } = await supabase.storage.from("client-documents").createSignedUrl(qrPath, 60 * 60 * 24 * 30);

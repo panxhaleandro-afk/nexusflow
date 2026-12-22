@@ -6,6 +6,8 @@ import {
   useDeleteContactPerson,
 } from "@/hooks/useContactPersons";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +50,7 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
   const createContact = useCreateContactPerson();
   const updateContact = useUpdateContactPerson();
   const deleteContact = useDeleteContactPerson();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", role: "other", is_primary: false, notes: "" });
@@ -60,8 +63,9 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
   const replaceInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const uploadFile = async (file: File, contactId: string) => {
+    if (!user) throw new Error("Not signed in");
     const ext = file.name.split(".").pop();
-    const path = `${clientId}/contacts/${contactId}/id-document.${ext}`;
+    const path = userStoragePath(user.id, clientId, "contacts", contactId, `id-document.${ext}`);
     const { error } = await supabase.storage.from("client-documents").upload(path, file, { upsert: true });
     if (error) throw error;
     return path;
@@ -71,14 +75,21 @@ export default function ContactPersonsTab({ clientId }: { clientId: string }) {
     e.preventDefault();
     try {
       const result = await createContact.mutateAsync({ client_id: clientId, ...form });
-      if (idFile && result.id) {
-        const path = await uploadFile(idFile, result.id);
-        await updateContact.mutateAsync({ id: result.id, client_id: clientId, id_document_path: path });
-      }
-      toast({ title: "Contact added" });
+      // The contact exists from here on: close the form first, so a failed upload cannot lead to a duplicate.
+      const file = idFile;
       setDialogOpen(false);
       setForm({ full_name: "", email: "", phone: "", role: "other", is_primary: false, notes: "" });
       setIdFile(null);
+      if (file) {
+        try {
+          const path = await uploadFile(file, result.id);
+          await updateContact.mutateAsync({ id: result.id, client_id: clientId, id_document_path: path });
+        } catch (err: any) {
+          toast({ title: "Contact added without its ID document", description: `${err.message} — add the document from the contact's card.`, variant: "destructive" });
+          return;
+        }
+      }
+      toast({ title: "Contact added" });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }

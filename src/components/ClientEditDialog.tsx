@@ -80,7 +80,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     }
   }, [client, open]);
 
-  const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[\.\s-]/g, "");
+  const deriveVat = (companyNum: string) => "BE" + companyNum.replace(/[.\s-]/g, "");
 
   const update = (field: string, value: string) => setForm((prev) => {
     const next = { ...prev, [field]: value };
@@ -93,7 +93,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
       next.vat_number = deriveVat(value);
     }
     if (field === "vat_number" && value && !next.company_number) {
-      const digits = value.replace(/^BE/i, "").replace(/[\.\s-]/g, "");
+      const digits = value.replace(/^BE/i, "").replace(/[.\s-]/g, "");
       if (digits.length >= 9) {
         next.company_number = digits.replace(/(\d{4})(\d{3})(\d{3})/, "$1.$2.$3");
       }

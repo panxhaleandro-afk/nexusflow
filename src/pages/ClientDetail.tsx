@@ -480,9 +480,6 @@ export default function ClientDetail() {
               try {
               const { legal_form: rawLf, ...updateData } = data;
               const updatePayload: Record<string, any> = { ...updateData };
-              if (updatePayload.start_date) {
-                updatePayload.start_date = updatePayload.start_date;
-              }
               if (rawLf) {
                 const normMap: Record<string, string> = {
                   "société à responsabilité limitée": "SRL", "société anonyme": "SA",

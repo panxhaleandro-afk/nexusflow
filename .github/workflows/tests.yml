@@ -18,12 +18,15 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
+        id: install
         run: bun install --frozen-lockfile
 
       - name: Lint
         run: bun run lint
 
       - name: Run tests with coverage
+        # A lint error must not hide test results.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bun run test:ci
         env:
           CI: "true"

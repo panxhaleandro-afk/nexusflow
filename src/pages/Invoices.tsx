@@ -221,7 +221,7 @@ export default function Invoices() {
             details: { from: editNumberInvoice.current, to: next },
           });
         }
-      } catch {}
+      } catch { /* the number is saved; a failed audit entry must not block it */ }
       toast({ title: "Numéro de facture mis à jour" });
       setEditNumberInvoice(null);
     } catch (err: any) {
@@ -1105,7 +1105,7 @@ export default function Invoices() {
                               checked={!excludedExpenseIds.has(x.id)}
                               onChange={(ev) => {
                                 const n = new Set(excludedExpenseIds);
-                                ev.target.checked ? n.delete(x.id) : n.add(x.id);
+                                if (ev.target.checked) n.delete(x.id); else n.add(x.id);
                                 setExcludedExpenseIds(n);
                               }}
                             />
@@ -1139,7 +1139,7 @@ export default function Invoices() {
                       <label key={a.id} className="flex items-center justify-between gap-2 text-sm cursor-pointer">
                         <span className="flex items-center gap-2">
                           <input type="checkbox" checked={!excludedAdvanceIds.has(a.id)} onChange={(ev) => {
-                            const n = new Set(excludedAdvanceIds); ev.target.checked ? n.delete(a.id) : n.add(a.id); setExcludedAdvanceIds(n);
+                            const n = new Set(excludedAdvanceIds); if (ev.target.checked) n.delete(a.id); else n.add(a.id); setExcludedAdvanceIds(n);
                           }} />
                           Facture {a.invoice_number}
                         </span>

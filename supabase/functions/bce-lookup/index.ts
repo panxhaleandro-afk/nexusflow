@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     }
 
     // Clean the number: remove dots and spaces
-    const cleanNumber = enterprise_number.replace(/[\.\s-]/g, "");
+    const cleanNumber = enterprise_number.replace(/[.\s-]/g, "");
 
     const bceUrl = `https://kbopub.economie.fgov.be/kbopub/zoeknummerform.html?lang=fr&nummer=${cleanNumber}&actionLu=Rechercher`;
     console.log("Scraping BCE URL:", bceUrl);

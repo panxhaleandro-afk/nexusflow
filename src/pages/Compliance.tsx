@@ -301,7 +301,7 @@ export default function Compliance() {
                     <TableRow key={q.clientId}>
                       <TableCell>
                         {canRenew && <Checkbox aria-label={`Sélectionner ${q.clientName}`} checked={selected.has(q.clientId)}
-                          onCheckedChange={(v) => setSelected((s) => { const n = new Set(s); v ? n.add(q.clientId) : n.delete(q.clientId); return n; })} />}
+                          onCheckedChange={(v) => setSelected((s) => { const n = new Set(s); if (v) n.add(q.clientId); else n.delete(q.clientId); return n; })} />}
                       </TableCell>
                       <TableCell className="font-medium"><Link to={`/clients/${q.clientId}`} className="hover:underline">{q.clientName}</Link></TableCell>
                       <TableCell>{q.owner}</TableCell>

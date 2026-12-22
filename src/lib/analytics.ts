@@ -27,6 +27,8 @@ function ensureGtag() {
 
   (window as any).dataLayer = (window as any).dataLayer || [];
   function gtag(...args: any[]) {
+    // Google Analytics only accepts the arguments object here, not an array.
+    // eslint-disable-next-line prefer-rest-params
     (window as any).dataLayer.push(arguments);
   }
   (window as any).gtag = gtag;

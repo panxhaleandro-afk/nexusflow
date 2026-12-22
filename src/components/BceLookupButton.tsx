@@ -38,7 +38,7 @@ export default function BceLookupButton({ onExtracted, initialNumber = "" }: Bce
   const { toast } = useToast();
 
   const handleLookup = async () => {
-    const cleaned = number.replace(/[\.\s-]/g, "");
+    const cleaned = number.replace(/[.\s-]/g, "");
     if (!cleaned || cleaned.length < 9) {
       toast({ title: "Numéro invalide", description: "Entrez un numéro d'entreprise belge valide (10 chiffres).", variant: "destructive" });
       return;

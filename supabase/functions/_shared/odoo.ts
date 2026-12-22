@@ -54,7 +54,7 @@ export class Odoo {
 /** Normalise a VAT/company number to Odoo's usual form, e.g. "BE 0123.456.789" -> "BE0123456789". */
 export function normalizeVat(v: string | null | undefined): string | null {
   if (!v) return null;
-  const s = v.replace(/[\s.\-]/g, "").toUpperCase();
+  const s = v.replace(/[\s.-]/g, "").toUpperCase();
   if (/^\d{10}$/.test(s)) return `BE${s}`;
   if (/^\d{9}$/.test(s)) return `BE0${s}`;
   return s;

@@ -54,3 +54,4 @@
 - A user can only log `opened` and confirm it as `confirmed`; every other status comes from the server (`guard_correspondence`). Never show `opened` or `recorded` as sent. `vat_submissions.email_sent_at` and the linked deadline are set only by the `complete_vat_email` trigger, once the e-mail has left.
 - Each firm sends from its own domain: `email_senders` (one row per firm owner) is written only through `_shared/emailDomain.ts`, and sending needs `status = 'verified'`. `invoice-reminders` uses the general sender until then. All mails of a firm share the daily counter `email_usage`.
 - `resend-webhook` accepts only reports signed by Svix (`_shared/svix.ts`), and a status only moves forward.
+- The VAT window preselects a deadline only through `src/lib/vat/deadlineMatch.ts`, for exactly the period of the document; no match means no choice, because sending completes the deadline.

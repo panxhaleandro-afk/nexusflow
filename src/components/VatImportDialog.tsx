@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
+import { matchVatDeadline, VAT_CATEGORY } from "@/lib/vat/deadlineMatch";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,7 +59,8 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
   const [parsing, setParsing] = useState(false);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [clientId, setClientId] = useState<string>("");
-  const [deadlineId, setDeadlineId] = useState<string>("none");
+  /** The deadline the user chose; until then it follows the client and the period. */
+  const [pickedDeadline, setPickedDeadline] = useState<string | null>(null);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [periodKind, setPeriodKind] = useState<"month" | "quarter">("quarter");
   const [periodNo, setPeriodNo] = useState<number>(1);
@@ -82,7 +84,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
   useEffect(() => {
     if (!open) {
       saved.current = null; setAttach(true);
-      setFile(null); setParsed(null); setClientId(""); setDeadlineId("none"); setEdited(false);
+      setFile(null); setParsed(null); setClientId(""); setPickedDeadline(null); setEdited(false);
       setCase71(0); setCase72(0); setOgm(""); setSubject(""); setBody("");
       setVaAmount(0); setDocIban(null); setDocBic(null); setDocDue(null); setQrPreview(null);
       setKind(deadline?.category === "advance_payment" ? "va" : "vat");
@@ -91,11 +93,13 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
 
   const client: any = clients.find((c: any) => c.id === clientId);
   const clientVatDeadlines = useMemo(
-    () => (deadlines as any[]).filter((d) => d.client_id === clientId && d.category === (kind === "va" ? "advance_payment" : "vat_return") && d.status !== "completed"),
+    () => (deadlines as any[]).filter((d) => d.client_id === clientId && d.category === VAT_CATEGORY[kind] && d.status !== "completed"),
     [deadlines, clientId, kind],
   );
 
   const period = { year, month: periodKind === "month" ? periodNo : null, quarter: periodKind === "quarter" ? periodNo : null };
+  const openedFor = deadline && deadline.client_id === clientId && deadline.category === VAT_CATEGORY[kind] ? deadline.id : null;
+  const deadlineId: string = pickedDeadline ?? openedFor ?? matchVatDeadline(deadlines as any[], { clientId, kind, ...period }) ?? "none";
   const dueDate = docDue || (kind === "va" ? vaDueDate(year, periodNo) : vatPaymentDueDate(period));
   const spfIban = resolveSpfIban(kind, docIban, kind === "va" ? profile?.spf_va_iban : profile?.spf_vat_iban);
   const spfBic = (isValidIban(docIban) && docBic) || (kind === "va" ? profile?.spf_va_bic : profile?.spf_vat_bic) || SPF_BIC;
@@ -133,10 +137,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     setLang(((c.preferred_language as VatLang) || "fr"));
     setRecipient(c.email || "");
     setOgm(resolveFiscalOgm(kindRef.current, c, docOgm) ?? "");
-    const cat = kindRef.current === "va" ? "advance_payment" : "vat_return";
-    const open = (deadlines as any[]).filter((d) => d.client_id === id && d.category === cat && d.status !== "completed")
-      .sort((a, b) => a.due_date.localeCompare(b.due_date));
-    setDeadlineId(deadline?.id || open[0]?.id || "none");
+    setPickedDeadline(null);
   };
 
   const analyse = async (f: File) => {
@@ -297,7 +298,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Type</Label>
-                <Select value={kind} onValueChange={(v: any) => { setKind(v); kindRef.current = v; setEdited(false); if (v === "va") setPeriodKind("quarter"); }}>
+                <Select value={kind} onValueChange={(v: any) => { setKind(v); setPickedDeadline(null); kindRef.current = v; setEdited(false); if (v === "va") setPeriodKind("quarter"); }}>
                   <SelectTrigger aria-label="Type de document"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="vat">Déclaration TVA</SelectItem><SelectItem value="va">Versement anticipé</SelectItem></SelectContent>
                 </Select>
@@ -315,13 +316,16 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
               </div>
               <div className="space-y-1">
                 <Label>Échéance TVA liée</Label>
-                <Select value={deadlineId} onValueChange={setDeadlineId}>
+                <Select value={deadlineId} onValueChange={setPickedDeadline}>
                   <SelectTrigger aria-label="Échéance TVA liée"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Aucune</SelectItem>
                     {clientVatDeadlines.map((d) => <SelectItem key={d.id} value={d.id}>{d.title} ({d.due_date})</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {clientId && deadlineId === "none" && pickedDeadline === null && (
+                  <p className="text-xs text-muted-foreground">Aucune échéance ouverte pour cette période. Choisissez-en une si besoin.</p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label>Période</Label>

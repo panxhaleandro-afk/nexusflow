@@ -62,7 +62,7 @@ export default function PrivacyPage() {
           <h2>6. Durées de conservation</h2>
           <ul>
             <li><strong>Données de compte</strong> : durée du contrat + 1 an après clôture</li>
-            <li><strong>Données fiscales et comptables</strong> : 7 ans (obligation légale belge)</li>
+            <li><strong>Données fiscales et comptables</strong> : 7 ans (obligation légale belge), ou plus longtemps pour les documents relatifs à des immeubles soumis à la révision de la TVA</li>
             <li><strong>Documents AML/KYC</strong> : 10 ans après la fin de la relation (loi anti-blanchiment)</li>
             <li><strong>Logs d'audit</strong> : 5 ans</li>
             <li><strong>Données de connexion</strong> : 12 mois</li>

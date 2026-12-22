@@ -1,7 +1,7 @@
 // Dates of the Belgian obligations and rules for repeating deadlines. Shared by the app, the daily job and Vitest.
 // Dates are plain "YYYY-MM-DD" strings, calculated in UTC so no time zone can shift them.
 
-/** Legal due dates in one place: check them every year against the FPS Finance calendar. Months are 1–12. */
+/** Legal due dates in one place: confirmed in December 2026, check them again every year. Months are 1–12. */
 export const LEGAL_DATES = {
   vatMonthlyDay: 20, // of the month after the period
   vatQuarterlyDay: 25, // of the month after the quarter
@@ -59,9 +59,9 @@ export function belgianDeadlines({ clientId, clientType, vatFrequency, year }: {
 
   if (clientType === "physical_person") {
     const own = LEGAL_DATES.personalTax, mandate = LEGAL_DATES.personalTaxByAccountant;
-    add(`ipp:${year}`, `Personal Income Tax (IPP) – Tax year ${year - 1}`, dueOn(year, own.month - 1, own.day), "income_tax", "high", "yearly",
+    add(`ipp:${year}`, `Personal Income Tax (IPP) – Assessment year ${year} (income ${year - 1})`, dueOn(year, own.month - 1, own.day), "income_tax", "high", "yearly",
       `Belgian personal income tax filing (IPP/PB) in ${year}, on the income of ${year - 1}. Own filing via Tax-on-Web.`);
-    add(`ipp-mandate:${year}`, `IPP via Accountant – Tax year ${year - 1}`, dueOn(year, mandate.month - 1, mandate.day), "income_tax", "medium", "yearly",
+    add(`ipp-mandate:${year}`, `IPP via Accountant – Assessment year ${year} (income ${year - 1})`, dueOn(year, mandate.month - 1, mandate.day), "income_tax", "medium", "yearly",
       `Belgian personal income tax filing in ${year} by an accountant or mandatary, on the income of ${year - 1}.`);
   } else {
     const tax = LEGAL_DATES.corporateTax;
@@ -80,6 +80,8 @@ export function belgianKey(clientId: string | null, title: string): string | nul
   let m = title.match(/^VAT Return – ([A-Z][a-z]+) (20\d{2})$/);
   if (m && EN.includes(m[1].toLowerCase())) return key(`vat:${m[2]}-${String(EN.indexOf(m[1].toLowerCase()) + 1).padStart(2, "0")}`);
   if ((m = title.match(/^VAT Return – (Q[1-4]) (20\d{2})\b/))) return key(`vat:${m[2]}-${m[1]}`);
+  if ((m = title.match(/^(Personal Income Tax \(IPP\)|IPP via Accountant) – Assessment year (20\d{2})\b/))) return key(`${m[1].startsWith("IPP") ? "ipp-mandate" : "ipp"}:${m[2]}`);
+  // Titles used until December 2026 name the income year.
   if ((m = title.match(/^Personal Income Tax \(IPP\) – Tax year (20\d{2})$/))) return key(`ipp:${Number(m[1]) + 1}`);
   if ((m = title.match(/^IPP via Accountant – Tax year (20\d{2})$/))) return key(`ipp-mandate:${Number(m[1]) + 1}`);
   if ((m = title.match(/^Corporate Tax \(ISOC\) – FY (20\d{2})$/))) return key(`isoc:${Number(m[1]) + 1}`);

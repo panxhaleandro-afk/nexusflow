@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belgianDeadlines, belgianKey, dueOn, nextOccurrence, nextTitle, nextYearDeadlines, type RecurringDeadline } from "../../supabase/functions/_shared/recurrence";
+import { belgianDeadlines, belgianKey, dueOn, nextOccurrence, nextTitle, nextYearDeadlines, withoutExisting, type RecurringDeadline } from "../../supabase/functions/_shared/recurrence";
 import { vatPeriodFromDeadline } from "@/lib/intervat/period";
 
 const CLIENT = "c1";
@@ -25,6 +25,17 @@ describe("Belgian year", () => {
     const quarterly = make({ vatFrequency: "quarterly" });
     expect(find(quarterly, "VAT Return – Q1 2026 (Jan–Mar)")).toBe("2026-04-27");
     expect(find(quarterly, "VAT Return – Q4 2026 (Oct–Dec)")).toBe("2027-01-25");
+  });
+
+  it("names personal tax by assessment year and still knows the older titles", () => {
+    const rows = make({ clientType: "physical_person", vatFrequency: null, year: 2027 });
+    expect(rows.map((r) => [r.title, r.due_date])).toEqual([
+      ["Personal Income Tax (IPP) – Assessment year 2027 (income 2026)", "2027-06-30"],
+      ["IPP via Accountant – Assessment year 2027 (income 2026)", "2027-10-15"],
+    ]);
+    for (const r of rows) expect(belgianKey(CLIENT, r.title)).toBe(r.occurrence_key);
+    const old = ["Personal Income Tax (IPP) – Tax year 2026", "IPP via Accountant – Tax year 2026"].map((title) => ({ client_id: CLIENT, title, occurrence_key: null }));
+    expect(withoutExisting(rows, old)).toEqual([]);
   });
 
   it("creates no VAT return when the frequency is unknown", () => {

@@ -28,6 +28,26 @@ export function useTimeEntries(dateRange?: { from: string; to: string }) {
   });
 }
 
+/** The user's last rate for this client, or their last rate for any client. There is no default rate in the settings. */
+export function useSuggestedHourlyRate(clientId: string) {
+  const { user } = useAuth();
+  const client = clientId === "none" ? "" : clientId;
+  return useQuery({
+    queryKey: ["time_entries", "suggested_rate", client],
+    queryFn: async () => {
+      const last = async (forClient?: string) => {
+        let query = supabase.from("time_entries").select("hourly_rate").eq("created_by", user!.id).gt("hourly_rate", 0);
+        if (forClient) query = query.eq("client_id", forClient);
+        const { data, error } = await query.order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1);
+        if (error) throw error;
+        return data[0]?.hourly_rate ?? null;
+      };
+      return (client ? await last(client) : null) ?? await last();
+    },
+    enabled: !!user,
+  });
+}
+
 export function useCreateTimeEntry() {
   const queryClient = useQueryClient();
   const { user } = useAuth();

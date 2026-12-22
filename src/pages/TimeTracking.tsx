@@ -55,12 +55,10 @@ import {
 import {
   Plus,
   Play,
-  Square,
   CalendarIcon,
   Clock,
   Trash2,
   Pencil,
-  Timer,
   CheckCircle2,
   Receipt,
   Search,
@@ -69,6 +67,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
+import LiveTimer, { type TimerResult } from "@/components/LiveTimer";
+import { useAuth } from "@/contexts/AuthContext";
+import { loadTimer, saveTimer, timerKey, type RunningTimer } from "@/lib/timer";
 import { useUserPreference } from "@/hooks/useUserPreference";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { generateTimesheetPdf } from "@/lib/generateTimesheetPdf";
@@ -92,83 +93,9 @@ function formatDuration(minutes: number) {
   return `${h}h ${m.toString().padStart(2, "0")}m`;
 }
 
-function formatTimerDisplay(seconds: number) {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-}
-
 function calcAmount(durationMinutes: number, hourlyRate: number | null) {
   if (!hourlyRate) return null;
   return (durationMinutes / 60) * hourlyRate;
-}
-
-// Live timer component
-function LiveTimer({
-  onStop,
-  clientId,
-  clients,
-}: {
-  onStop: (seconds: number, clientId: string, description: string) => void;
-  clientId: string;
-  clients: any[];
-}) {
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(true);
-  const [description, setDescription] = useState("");
-  const [selectedClient, setSelectedClient] = useState(clientId);
-  const intervalRef = useRef<ReturnType<typeof setInterval>>();
-
-  useEffect(() => {
-    if (running) {
-      intervalRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-    }
-    return () => clearInterval(intervalRef.current);
-  }, [running]);
-
-  const handleStop = () => {
-    setRunning(false);
-    clearInterval(intervalRef.current);
-    onStop(seconds, selectedClient, description);
-  };
-
-  return (
-    <Card className="border-primary/30 bg-primary/5">
-      <CardContent className="p-4">
-        <div className="flex items-center gap-4">
-          <div className="flex-1 flex items-center gap-3">
-            <Timer className="h-5 w-5 text-primary animate-pulse" />
-            <span className="text-2xl font-mono font-bold tabular-nums">
-              {formatTimerDisplay(seconds)}
-            </span>
-          </div>
-          <Input
-            placeholder="What are you working on?"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="flex-1"
-          />
-          <Select value={selectedClient} onValueChange={setSelectedClient}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="Select client" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">No client</SelectItem>
-              {clients.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.company_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="destructive" size="icon" onClick={handleStop}>
-            <Square className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
 }
 
 // Manual entry dialog
@@ -455,7 +382,21 @@ export default function TimeTracking() {
   };
   const [exportingPdf, setExportingPdf] = useState(false);
 
-  const [timerActive, setTimerActive] = useState(false);
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [timer, setTimer] = useState<RunningTimer | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    setTimer(loadTimer(userId));
+    // Follow a timer started, changed or stopped in another tab.
+    const sync = (e: StorageEvent) => { if (e.key === timerKey(userId)) setTimer(loadTimer(userId)); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [userId]);
+  const updateTimer = (next: RunningTimer | null) => {
+    setTimer(next);
+    if (userId) saveTimer(userId, next);
+  };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
   const [viewRange, setViewRange] = useUserPreference<"week" | "month" | "all" | "custom">("tt:viewRange", "all");
@@ -533,8 +474,7 @@ export default function TimeTracking() {
     .filter((e: any) => e.billable && e.hourly_rate)
     .reduce((sum: number, e: any) => sum + ((e.duration_minutes || 0) / 60) * (e.hourly_rate || 0), 0);
 
-  const handleTimerStop = async (seconds: number, clientId: string, description: string) => {
-    setTimerActive(false);
+  const handleTimerStop = async ({ seconds, clientId, description, hourlyRate }: TimerResult) => {
     const durationMinutes = Math.max(1, Math.round(seconds / 60));
     try {
       await createEntry.mutateAsync({
@@ -543,10 +483,15 @@ export default function TimeTracking() {
         description: description || null,
         client_id: clientId && clientId !== "none" ? clientId : null,
         billable: true,
+        hourly_rate: hourlyRate,
       });
-      toast({ title: `Logged ${formatDuration(durationMinutes)}` });
+      updateTimer(null);
+      toast({
+        title: `Logged ${formatDuration(durationMinutes)}`,
+        description: hourlyRate === null ? "No hourly rate: add one, or this entry will not be invoiced." : undefined,
+      });
     } catch {
-      toast({ title: "Error saving time entry", variant: "destructive" });
+      toast({ title: "Error saving time entry", description: "The timer is still running.", variant: "destructive" });
     }
   };
 
@@ -669,8 +614,8 @@ export default function TimeTracking() {
           >
             <FileDown className="h-4 w-4" /> {exportingPdf ? "Export…" : "Exporter PDF"}
           </Button>
-          {!timerActive && (
-            <Button variant="outline" onClick={() => setTimerActive(true)} className="gap-2">
+          {!timer && (
+            <Button variant="outline" onClick={() => updateTimer({ startedAt: Date.now(), clientId: "", description: "", hourlyRate: null })} className="gap-2">
               <Play className="h-4 w-4" /> Start timer
             </Button>
           )}
@@ -680,7 +625,9 @@ export default function TimeTracking() {
         </div>
       </div>
 
-      {timerActive && <LiveTimer onStop={handleTimerStop} clientId="" clients={clients} />}
+      {timer && (
+        <LiveTimer timer={timer} clients={clients} saving={createEntry.isPending} onChange={updateTimer} onStop={handleTimerStop} onDiscard={() => updateTimer(null)} />
+      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>

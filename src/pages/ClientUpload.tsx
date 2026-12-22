@@ -15,21 +15,21 @@ const TEXTS = {
     title: "Documents à transmettre", intro: (firm: string, day: string) => `${firm} vous demande les documents ci-dessous, au plus tard le ${day}.`, formats: "PDF, photo, Word, Excel, CSV ou XML, 20 Mo maximum par fichier.",
     add: "Ajouter un fichier", more: "Ajouter un autre fichier", none: "Je n'ai pas ce document", why: "Une précision ? (facultatif)", confirm: "Confirmer", back: "Retour", busy: "Envoi en cours…",
     received: (n: number) => `${n} fichier${n > 1 ? "s" : ""} reçu${n > 1 ? "s" : ""}`, not_available: "Vous avez indiqué ne pas avoir ce document.", accepted: "Vérifié, merci.", again: "À nous renvoyer :",
-    all: "Merci, nous avons une réponse pour chaque document. Vous pouvez fermer cette page.", complete: "Merci, nous avons tout reçu.", closed: "Ce lien n'est plus valable.", ask: "Contactez votre comptable pour recevoir un nouveau lien.", retry: "Réessayer",
+    all: "Merci, nous avons une réponse pour chaque document. Vous pouvez fermer cette page.", complete: "Merci, nous avons tout reçu.", closed: "Ce lien n'est plus valable.", ask: "Contactez votre comptable pour recevoir un nouveau lien.", retry: "Réessayer", privacy: "Confidentialité",
     errors: { type: "Ce type de fichier n'est pas accepté. Envoyez un PDF, une photo ou un fichier Word (.docx) ou Excel (.xlsx) sans macros.", size: "Ce fichier dépasse 20 Mo.", full: "Le nombre maximum de fichiers est atteint. Contactez votre comptable.", accepted: "Ce document a déjà été vérifié.", server: "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez." },
   },
   nl: {
     title: "Documenten doorsturen", intro: (firm: string, day: string) => `${firm} vraagt u de onderstaande documenten, uiterlijk op ${day}.`, formats: "PDF, foto, Word, Excel, CSV of XML, maximaal 20 MB per bestand.",
     add: "Bestand toevoegen", more: "Nog een bestand toevoegen", none: "Ik heb dit document niet", why: "Wilt u iets toelichten? (optioneel)", confirm: "Bevestigen", back: "Terug", busy: "Bezig met verzenden…",
     received: (n: number) => `${n} bestand${n > 1 ? "en" : ""} ontvangen`, not_available: "U hebt aangegeven dat u dit document niet hebt.", accepted: "Nagekeken, bedankt.", again: "Graag opnieuw bezorgen:",
-    all: "Bedankt, we hebben een antwoord voor elk document. U kunt deze pagina sluiten.", complete: "Bedankt, we hebben alles ontvangen.", closed: "Deze link is niet meer geldig.", ask: "Vraag uw accountant om een nieuwe link.", retry: "Opnieuw proberen",
+    all: "Bedankt, we hebben een antwoord voor elk document. U kunt deze pagina sluiten.", complete: "Bedankt, we hebben alles ontvangen.", closed: "Deze link is niet meer geldig.", ask: "Vraag uw accountant om een nieuwe link.", retry: "Opnieuw proberen", privacy: "Privacy",
     errors: { type: "Dit bestandstype wordt niet aanvaard. Stuur een PDF, een foto of een Word- (.docx) of Excel-bestand (.xlsx) zonder macro's.", size: "Dit bestand is groter dan 20 MB.", full: "Het maximale aantal bestanden is bereikt. Neem contact op met uw accountant.", accepted: "Dit document is al nagekeken.", server: "Het verzenden is niet gelukt. Controleer uw verbinding en probeer opnieuw." },
   },
   en: {
     title: "Send documents", intro: (firm: string, day: string) => `${firm} asks you for the documents below, by ${day}.`, formats: "PDF, photo, Word, Excel, CSV or XML, up to 20 MB per file.",
     add: "Add a file", more: "Add another file", none: "I do not have this document", why: "Anything to add? (optional)", confirm: "Confirm", back: "Back", busy: "Sending…",
     received: (n: number) => `${n} file${n > 1 ? "s" : ""} received`, not_available: "You told us you do not have this document.", accepted: "Checked, thank you.", again: "Please send again:",
-    all: "Thank you, we have an answer for every document. You can close this page.", complete: "Thank you, we have received everything.", closed: "This link no longer works.", ask: "Ask your accountant for a new link.", retry: "Try again",
+    all: "Thank you, we have an answer for every document. You can close this page.", complete: "Thank you, we have received everything.", closed: "This link no longer works.", ask: "Ask your accountant for a new link.", retry: "Try again", privacy: "Privacy",
     errors: { type: "This type of file is not accepted. Send a PDF, a photo, or a Word (.docx) or Excel (.xlsx) file without macros.", size: "This file is larger than 20 MB.", full: "The maximum number of files has been reached. Contact your accountant.", accepted: "This document has already been checked.", server: "Sending failed. Check your connection and try again." },
   },
 };
@@ -74,6 +74,7 @@ export default function ClientUpload() {
       </header>
       <ul className="space-y-3">{view.items.map((item) => <Item key={item.id} item={item} token={token} w={w} reload={load} />)}</ul>
       {view.items.every((i) => i.status !== "missing") && <p role="status" className="flex items-start gap-2 text-sm"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" /> {w.all}</p>}
+      <footer><a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline underline-offset-2">{w.privacy}</a></footer>
     </Page>
   );
 }

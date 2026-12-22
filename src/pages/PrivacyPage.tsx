@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <PublicNavbar />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="mb-8 text-3xl font-bold text-foreground">Politique de confidentialité</h1>
-        <p className="mb-4 text-sm text-muted-foreground">Dernière mise à jour : 11 mars 2026</p>
+        <p className="mb-4 text-sm text-muted-foreground">Dernière mise à jour : 22 décembre 2026</p>
 
         <section className="space-y-4 text-foreground/90 [&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-lg [&_h3]:font-medium [&_h3]:text-foreground [&_ul]:ml-6 [&_ul]:list-disc [&_ul]:space-y-1">
           <h2>1. Responsable du traitement</h2>
@@ -49,7 +49,17 @@ export default function PrivacyPage() {
           </ul>
           <p>Aucune donnée n'est transférée en dehors de l'Espace Économique Européen sans garanties appropriées (clauses contractuelles types, art. 46.2.c RGPD).</p>
 
-          <h2>5. Durées de conservation</h2>
+          <h2>5. Documents transmis par lien et e-mails de votre comptable</h2>
+          <p>Votre comptable ou conseiller fiscal peut utiliser NexusFlow pour vous demander des documents et vous informer de l'avancement de votre dossier. Il est alors responsable du traitement de vos données ; NexusFlow agit comme sous-traitant, sur ses instructions (art. 28 RGPD).</p>
+          <ul>
+            <li><strong>Données traitées</strong> : votre adresse e-mail, le contenu des e-mails et leur statut d'envoi, les fichiers que vous déposez, vos réponses et leur date.</li>
+            <li><strong>Lien personnel</strong> : aucun compte n'est nécessaire. Toute personne qui possède le lien peut déposer un fichier ; ne le partagez donc pas. La page ne permet pas de consulter les fichiers déposés. Le lien cesse de fonctionner à la clôture de la demande et au plus tard 60 jours après la date demandée.</li>
+            <li><strong>Accès</strong> : les fichiers sont accessibles aux personnes du cabinet chargées de votre dossier et aux responsables du cabinet.</li>
+            <li><strong>Conservation</strong> : votre cabinet fixe la durée de conservation, selon ses obligations légales.</li>
+            <li><strong>Vos droits</strong> : adressez-vous d'abord à votre cabinet. NexusFlow l'aide à répondre à votre demande.</li>
+          </ul>
+
+          <h2>6. Durées de conservation</h2>
           <ul>
             <li><strong>Données de compte</strong> : durée du contrat + 1 an après clôture</li>
             <li><strong>Données fiscales et comptables</strong> : 7 ans (obligation légale belge)</li>
@@ -58,7 +68,7 @@ export default function PrivacyPage() {
             <li><strong>Données de connexion</strong> : 12 mois</li>
           </ul>
 
-          <h2>6. Vos droits</h2>
+          <h2>7. Vos droits</h2>
           <p>Conformément au RGPD, vous disposez des droits suivants :</p>
           <ul>
             <li><strong>Droit d'accès</strong> (art. 15) : obtenir une copie de vos données</li>
@@ -74,20 +84,20 @@ export default function PrivacyPage() {
             Nous répondrons dans un délai de 30 jours.
           </p>
 
-          <h2>7. Sécurité</h2>
+          <h2>8. Sécurité</h2>
           <p>
             Nous mettons en œuvre des mesures techniques et organisationnelles appropriées : chiffrement TLS en transit,
             chiffrement au repos, authentification multi-facteurs (MFA), contrôle d'accès basé sur les rôles (RBAC),
             journalisation d'audit, timeout d'inactivité, et sauvegardes automatiques.
           </p>
 
-          <h2>8. Cookies</h2>
+          <h2>9. Cookies</h2>
           <p>
             Notre utilisation des cookies est décrite dans notre{" "}
             <a href="/cookies" className="text-primary hover:underline">Politique Cookies</a>.
           </p>
 
-          <h2>9. Réclamation</h2>
+          <h2>10. Réclamation</h2>
           <p>
             Si vous estimez que le traitement de vos données n'est pas conforme au RGPD, vous avez le droit d'introduire
             une réclamation auprès de l'<strong>Autorité de protection des données</strong> (APD) :<br />
@@ -97,7 +107,7 @@ export default function PrivacyPage() {
             </a>
           </p>
 
-          <h2>10. Modifications</h2>
+          <h2>11. Modifications</h2>
           <p>
             Nous nous réservons le droit de modifier cette politique. Toute modification substantielle sera communiquée
             par email ou via une notification dans l'application.

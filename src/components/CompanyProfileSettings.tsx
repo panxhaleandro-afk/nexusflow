@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useCompanyProfile, useUpsertCompanyProfile } from "@/hooks/useCompanyProfile";
+import { SPF_BIC, SPF_VA_IBAN, SPF_VAT_IBAN, isValidIban, resolveSpfIban } from "@/lib/vat/spfAccounts";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Building2, Save, Upload, X, FileText, CalendarClock } from "lucide-react";
@@ -44,10 +45,10 @@ export function CompanyProfileSettings() {
     ago_deadline_days_before: 15,
     default_vat_rate: "",
     vat_registration_date: "",
-    spf_vat_iban: "BE39679200229319",
-    spf_vat_bic: "PCHQBEBB",
-    spf_va_iban: "BE61679200400617",
-    spf_va_bic: "PCHQBEBB",
+    spf_vat_iban: SPF_VAT_IBAN,
+    spf_vat_bic: SPF_BIC,
+    spf_va_iban: SPF_VA_IBAN,
+    spf_va_bic: SPF_BIC,
   });
 
   useEffect(() => {
@@ -73,10 +74,10 @@ export function CompanyProfileSettings() {
         ago_deadline_days_before: profile.ago_deadline_days_before ?? 15,
         default_vat_rate: profile.default_vat_rate != null ? String(profile.default_vat_rate) : "",
         vat_registration_date: profile.vat_registration_date || "",
-        spf_vat_iban: profile.spf_vat_iban || "BE39679200229319",
-        spf_vat_bic: profile.spf_vat_bic || "PCHQBEBB",
-        spf_va_iban: profile.spf_va_iban || "BE61679200400617",
-        spf_va_bic: profile.spf_va_bic || "PCHQBEBB",
+        spf_vat_iban: resolveSpfIban("vat", null, profile.spf_vat_iban),
+        spf_vat_bic: profile.spf_vat_bic || SPF_BIC,
+        spf_va_iban: resolveSpfIban("va", null, profile.spf_va_iban),
+        spf_va_bic: profile.spf_va_bic || SPF_BIC,
       });
     }
   }, [profile]);
@@ -108,6 +109,10 @@ export function CompanyProfileSettings() {
   const isAL = /alban/i.test(form.country || "");
 
   const handleSave = async () => {
+    if (!isValidIban(form.spf_vat_iban) || !isValidIban(form.spf_va_iban)) {
+      toast({ title: "Compte SPF Finances invalide", description: "Vérifiez les deux numéros IBAN du SPF Finances.", variant: "destructive" });
+      return;
+    }
     try {
       await upsert.mutateAsync({
         ...form,

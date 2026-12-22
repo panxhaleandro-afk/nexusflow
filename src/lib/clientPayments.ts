@@ -1,32 +1,7 @@
-export interface PaymentInvoice {
-  id: string;
-  client_id: string;
-  invoice_number: string;
-  issue_date: string;
-  due_date?: string | null;
-  status: string;
-  total: number | string;
-  invoice_kind?: string | null;
-  clients?: { company_name?: string | null } | null;
-}
+import { creditTotalByInvoice, paymentsByInvoice, r2, type CreditNoteRecord, type PaymentInvoice, type PaymentRecord } from "../../supabase/functions/_shared/invoiceBalance";
 
-export interface PaymentRecord {
-  id: string;
-  client_id: string;
-  invoice_id?: string | null;
-  amount: number | string;
-  payment_date: string;
-  payment_method?: string | null;
-  reference?: string | null;
-  notes?: string | null;
-}
-
-export interface CreditNoteRecord {
-  id: string;
-  invoice_id: string;
-  total: number | string;
-  status?: string | null;
-}
+export { invoiceRemainingAmount } from "../../supabase/functions/_shared/invoiceBalance";
+export type { CreditNoteRecord, PaymentInvoice, PaymentRecord } from "../../supabase/functions/_shared/invoiceBalance";
 
 export interface BalanceClient {
   id: string;
@@ -59,44 +34,11 @@ export interface ClientBalanceSummary {
   dueAdvanceTotal: number;
 }
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-
 export function localTodayIso(now = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-function creditTotalByInvoice(creditNotes: CreditNoteRecord[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const cn of creditNotes) {
-    if (cn.status === "cancelled" || cn.status === "draft") continue;
-    map.set(cn.invoice_id, r2((map.get(cn.invoice_id) ?? 0) + Number(cn.total)));
-  }
-  return map;
-}
-
-function paymentsByInvoice(payments: PaymentRecord[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const p of payments) {
-    if (!p.invoice_id) continue;
-    map.set(p.invoice_id, r2((map.get(p.invoice_id) ?? 0) + Number(p.amount)));
-  }
-  return map;
-}
-
-export function invoiceRemainingAmount(
-  invoice: PaymentInvoice,
-  payments: PaymentRecord[],
-  creditNotes: CreditNoteRecord[] = []
-): number {
-  if (invoice.status !== "sent" && invoice.status !== "paid") return 0;
-  const credited = creditTotalByInvoice(creditNotes).get(invoice.id) ?? 0;
-  const net = r2(Math.max(0, Number(invoice.total) - credited));
-  if (invoice.status === "paid") return 0;
-  const paid = paymentsByInvoice(payments).get(invoice.id) ?? 0;
-  return r2(Math.max(0, net - paid));
 }
 
 export function dueAdvances(

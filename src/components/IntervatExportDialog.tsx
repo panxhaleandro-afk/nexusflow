@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Download } from "lucide-react";
 import type { VatReturnData, VatGridCase } from "@/lib/intervat/types";
 import { downloadVatReturnFile } from "@/lib/intervat/vatReturnXml";
+import { vatPeriodFromDeadline } from "@/lib/intervat/period";
 
 /** Standard Belgian VAT grid cases for a periodic return */
 const DEFAULT_CASES = [
@@ -49,16 +50,12 @@ export default function IntervatExportDialog({
   const { toast } = useToast();
   const [gridValues, setGridValues] = useState<Record<string, number>>({});
 
-  // Parse period from deadline title (e.g. "TVA Q1 2026" or "TVA M03 2026")
   const title = deadline?.title || "";
-  const isMonthly = /M\d{2}/.test(title);
-  const periodMatch = title.match(/(M(\d{2})|Q(\d))\s*(\d{4})/);
-  const year = periodMatch ? parseInt(periodMatch[4]) : new Date().getFullYear();
-  const periodNumber = periodMatch
-    ? isMonthly
-      ? parseInt(periodMatch[2])
-      : parseInt(periodMatch[3])
-    : 1;
+  const period = vatPeriodFromDeadline(deadline ?? {});
+
+  // Amounts belong to one return: never carry them over to the next client or period.
+  const deadlineId = deadline?.id;
+  useEffect(() => setGridValues({}), [deadlineId]);
 
   const handleExport = () => {
     const vatNum = clientVatNumber?.replace(/[^0-9]/g, "") || "";
@@ -66,6 +63,11 @@ export default function IntervatExportDialog({
       toast({ title: "Numéro de TVA manquant", variant: "destructive" });
       return;
     }
+    if (!period) {
+      toast({ title: "Période introuvable", description: "Indiquez-la dans le titre de l'échéance, par exemple « TVA janvier 2026 » ou « TVA Q1 2026 ».", variant: "destructive" });
+      return;
+    }
+    const isMonthly = period.frequency === "monthly";
 
     const gridCases: VatGridCase[] = Object.entries(gridValues)
       .filter(([, amount]) => amount !== 0)
@@ -73,10 +75,8 @@ export default function IntervatExportDialog({
 
     const data: VatReturnData = {
       declarantVatNumber: vatNum,
-      period: isMonthly ? `${year}-${String(periodNumber).padStart(2, "0")}` : `${year}-Q${periodNumber}`,
-      frequency: isMonthly ? "monthly" : "quarterly",
-      year,
-      periodNumber,
+      ...period,
+      period: isMonthly ? `${period.year}-${String(period.periodNumber).padStart(2, "0")}` : `${period.year}-Q${period.periodNumber}`,
       gridCases,
       declarantName: clientName,
     };
@@ -101,6 +101,8 @@ export default function IntervatExportDialog({
             Client : <span className="font-medium text-foreground">{clientName || "—"}</span>
             {" · TVA : "}
             <span className="font-mono text-foreground">{clientVatNumber || "—"}</span>
+            {" · Période : "}
+            <span className="text-foreground">{period ? `${period.frequency === "monthly" ? "mois" : "trimestre"} ${period.periodNumber}/${period.year}` : "introuvable"}</span>
           </div>
 
           <div className="grid gap-2">

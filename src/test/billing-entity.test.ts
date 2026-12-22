@@ -30,14 +30,14 @@ describe("Entité de facturation", () => {
       clients, entries: [entry, { ...entry, client_id: "tiptong", duration_minutes: 60 }, { ...entry, approval_status: "draft", duration_minutes: 30 }],
       expenses: [{ client_id: "fedrik", expense_date: "2026-11-15", amount: 50, markup_percent: 10, rebillable: true, invoiced: false }],
       fees: [{ client_id: "fedrik", amount: 100, frequency: "monthly", start_date: "2026-01-01", active: true }],
-      invoices: [{ id: "advance", client_id: "tiptong", issue_date: "2026-11-01", status: "sent", subtotal: 50, invoice_kind: "advance" }], deductedAdvanceIds: [],
+      invoices: [{ id: "advance", client_id: "tiptong", issue_date: "2026-11-01", status: "sent", subtotal: 50, invoice_kind: "advance" }], advanceUsed: {},
     });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ clientId: "tiptong", approvedHours: 2.5, approvedValue: 200, pendingValue: 40, expenses: 55, flatFees: 100, openAdvances: 50, balance: 305 });
     expect(entry.client_id).toBe("fedrik");
   });
   it("keeps issued invoices on their original debtor after a linkage change", () => {
-    const rows = monthlyClosing("2026-11", { clients, entries: [], expenses: [], fees: [], invoices: [{ id: "old", client_id: "fedrik", issue_date: "2026-11-01", status: "sent", subtotal: 200 }], deductedAdvanceIds: [] });
+    const rows = monthlyClosing("2026-11", { clients, entries: [], expenses: [], fees: [], invoices: [{ id: "old", client_id: "fedrik", issue_date: "2026-11-01", status: "sent", subtotal: 200 }], advanceUsed: {} });
     expect(rows[0]).toMatchObject({ clientId: "fedrik", invoicedInMonth: 200 });
   });
 });

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { functionErrorMessage } from "@/lib/functionError";
 
 export function usePeppolSend() {
   const qc = useQueryClient();
@@ -11,7 +12,7 @@ export function usePeppolSend() {
       const { data, error } = await supabase.functions.invoke("peppol-send-invoice", {
         body: { invoice_id: invoiceId },
       });
-      if (error) throw new Error(error.message || "Erreur d'envoi PEPPOL");
+      if (error) throw new Error(await functionErrorMessage(error));
       if (data && data.ok === false) throw new Error(data.error || "Échec de l'envoi");
       return data;
     },

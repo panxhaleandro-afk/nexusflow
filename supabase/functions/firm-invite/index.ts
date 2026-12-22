@@ -1,4 +1,5 @@
 // Firm team management: the firm owner/admin invites or removes collaborators.
+// Inviting never gives access: the person accepts through respond_firm_invitation().
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.23.8";
@@ -58,6 +59,9 @@ Deno.serve(async (req) => {
     if (!userId) return json({ error: "Invitation impossible : " + invErr.message }, 400);
   }
   if (userId === uid) return json({ error: "Vous êtes déjà le titulaire du cabinet" }, 400);
-  const { error } = await admin.from("firm_members").upsert({ firm_id: firmId, email, user_id: userId, role: p.role, status: "active" }, { onConflict: "firm_id,email" });
-  return error ? json({ error: error.message }, 500) : json({ ok: true, invited: !!inv?.user });
+  const { data: current, error: currentErr } = await admin.from("firm_members").select("status").eq("firm_id", firmId).eq("email", email).maybeSingle();
+  if (currentErr) return json({ error: currentErr.message }, 500);
+  if (current?.status === "active") return json({ error: "Cette personne fait déjà partie de l'équipe" }, 400);
+  const { error } = await admin.from("firm_members").upsert({ firm_id: firmId, email, user_id: userId, role: p.role, status: "invited" }, { onConflict: "firm_id,email" });
+  return error ? json({ error: error.message }, 500) : json({ ok: true });
 });

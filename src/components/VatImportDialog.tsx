@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Upload, Mail, CheckCircle2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import { useClients } from "@/hooks/useClients";
 import { useDeadlines } from "@/hooks/useDeadlines";
@@ -16,6 +17,7 @@ import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useToast } from "@/hooks/use-toast";
 import { buildVatEmail, buildVaEmail, vaDueDate, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
 import { buildEpcPayload, epcQrDataUrl } from "@/lib/vat/epcQr";
+import { SPF_BIC, isValidIban, resolveSpfIban } from "@/lib/vat/spfAccounts";
 import { isValidOgm, formatOgm, ogmDigits, resolveFiscalOgm } from "@/lib/vat/ogm";
 
 interface Props {
@@ -85,8 +87,8 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
 
   const period = { year, month: periodKind === "month" ? periodNo : null, quarter: periodKind === "quarter" ? periodNo : null };
   const dueDate = docDue || (kind === "va" ? vaDueDate(year, periodNo) : vatPaymentDueDate(period));
-  const spfIban = docIban || (kind === "va" ? (profile as any)?.spf_va_iban || "BE61679200400617" : (profile as any)?.spf_vat_iban || "BE39679200229319");
-  const spfBic = docBic || (kind === "va" ? (profile as any)?.spf_va_bic : (profile as any)?.spf_vat_bic) || "PCHQBEBB";
+  const spfIban = resolveSpfIban(kind, docIban, kind === "va" ? profile?.spf_va_iban : profile?.spf_vat_iban);
+  const spfBic = (isValidIban(docIban) && docBic) || (kind === "va" ? profile?.spf_va_bic : profile?.spf_vat_bic) || SPF_BIC;
   const amountToPay = kind === "va" ? vaAmount : case71;
   const epc = buildEpcPayload({ name: "SPF Finances", iban: spfIban, bic: spfBic, amount: amountToPay, ogm: ogm && isValidOgm(ogm) ? ogm : null });
   const periodLabel = vatPeriodLabel(period, lang);
@@ -177,7 +179,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
     setSaving(true);
     try {
       const ext = file.name.split(".").pop();
-      const path = `${client.id}/vat/${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`;
+      const path = userStoragePath(user.id, client.id, "vat", `${year}-${periodKind === "month" ? "M" : "T"}${periodNo}-${Date.now()}.${ext}`);
       const { error: upErr } = await supabase.storage.from("client-documents").upload(path, file);
       if (upErr) throw upErr;
       const dl = deadlineId !== "none" ? deadlineId : null;
@@ -191,7 +193,7 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
       if (epc && finalBody.includes(QR_TOKEN)) {
         const dataUrl = await epcQrDataUrl(epc);
         const blob = await (await fetch(dataUrl)).blob();
-        const qrPath = `${client.id}/vat/qr-${kind}-${year}-${periodNo}-${Date.now()}.png`;
+        const qrPath = userStoragePath(user.id, client.id, "vat", `qr-${kind}-${year}-${periodNo}-${Date.now()}.png`);
         const { error: qrErr } = await supabase.storage.from("client-documents").upload(qrPath, blob, { contentType: "image/png" });
         if (qrErr) throw qrErr;
         const { data: signed } = await supabase.storage.from("client-documents").createSignedUrl(qrPath, 60 * 60 * 24 * 30);

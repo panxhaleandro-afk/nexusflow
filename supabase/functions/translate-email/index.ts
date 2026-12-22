@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { requireUser } from "../_shared/auth.ts";
+import { AI_MAX_TEXT } from "../_shared/aiQuota.ts";
+import { limitAiCall } from "../_shared/aiLimit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -26,12 +28,21 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (String(subject).length + String(body).length > AI_MAX_TEXT) {
+      return new Response(JSON.stringify({ error: "Texte trop long pour l'analyse" }), { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const langNames: Record<string, string> = {
       fr: "French",
       en: "English",
       nl: "Dutch",
     };
-    const langName = langNames[targetLanguage] || targetLanguage;
+    const langName = langNames[targetLanguage];
+    if (!langName) {
+      return new Response(JSON.stringify({ error: "Langue non prise en charge" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const refusal = await limitAiCall(auth);
+    if (refusal) return new Response(JSON.stringify({ error: refusal.error }), { status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

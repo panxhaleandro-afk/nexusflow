@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, PlugZap, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { saveOwnRow } from "@/lib/saveOwnRow";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -57,7 +58,7 @@ export function OdooSettings() {
       row.last_test_ok = false;
     }
     if (apiKey.trim()) row.api_key = apiKey.trim();
-    const { error } = await supabase.from("odoo_settings").upsert(row, { onConflict: "user_id" });
+    const { error } = await saveOwnRow("odoo_settings", user.id, row);
     setBusy("");
     if (error) { toast({ title: "Enregistrement impossible", description: error.message, variant: "destructive" }); return false; }
     setApiKey("");

@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireUser } from "../_shared/auth.ts";
+import { limitAiCall } from "../_shared/aiLimit.ts";
 import { parseVatXml, UnsafeXmlError } from "../_shared/vatXml.ts";
 
 const corsHeaders = {
@@ -295,28 +297,11 @@ Deno.serve(async (req) => {
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
     // Authenticate user
-    const authHeader = req.headers.get("authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const userId = await requireUser(req);
+    if (userId instanceof Response) {
+      return new Response(userId.body, { status: userId.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const userClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(token);
-    if (claimsError || !claimsData?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    const userId = claimsData.claims.sub as string;
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -348,6 +333,9 @@ Deno.serve(async (req) => {
       }
     }
     if (file.type && file.type !== "application/pdf") return json({ error: "Seuls les fichiers PDF ou XML sont acceptés" }, 400);
+
+    const refusal = await limitAiCall(userId);
+    if (refusal) return json({ error: refusal.error }, refusal.status);
 
     if (!deadlineId) {
       // Direct import (no deadline yet): analyse synchronously.

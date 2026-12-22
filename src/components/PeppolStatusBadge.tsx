@@ -31,12 +31,12 @@ export default function PeppolStatusBadge({
   error,
   compact,
 }: Props) {
-  // Never checked
+  // Never checked, or the check itself failed
   if (capable === null || capable === undefined) {
     return (
-      <Badge variant="outline" className="gap-1 text-xs">
+      <Badge variant="outline" className="gap-1 text-xs" title={error ?? undefined}>
         <HelpCircle className="h-3 w-3" />
-        {compact ? "PEPPOL ?" : "PEPPOL : non vérifié"}
+        {compact ? "PEPPOL ?" : error ? "PEPPOL : vérification impossible" : "PEPPOL : non vérifié"}
       </Badge>
     );
   }
@@ -67,7 +67,7 @@ export default function PeppolStatusBadge({
                   </ul>
                 </div>
               )}
-              {date && <div className="opacity-70 pt-1 border-t border-border/50">Vérifié le {date}</div>}
+              {date && <div className="opacity-70 pt-1 border-t border-border/50">{error ? `Dernière vérification échouée le ${date} : ${error}` : `Vérifié le ${date}`}</div>}
             </div>
           </TooltipContent>
         </Tooltip>

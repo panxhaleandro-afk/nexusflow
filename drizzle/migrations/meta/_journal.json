@@ -134,6 +134,27 @@
       "when": 1797860278195,
       "tag": "0018_client_payment_overview",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797946678195,
+      "tag": "0019_security_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798033078195,
+      "tag": "0020_billing_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798119478195,
+      "tag": "0021_invoice_zero_vat_reason",
+      "breakpoints": true
     }
   ]
 }

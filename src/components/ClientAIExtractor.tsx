@@ -7,6 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Sparkles, ChevronDown, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorMessage } from "@/lib/functionError";
 
 interface ClientAIExtractorProps {
   onExtracted: (data: Record<string, string>) => void;
@@ -47,7 +48,7 @@ export default function ClientAIExtractor({ onExtracted }: ClientAIExtractorProp
         body: { text: text.trim() },
       });
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(await functionErrorMessage(error));
       if (data?.error) throw new Error(data.error);
 
       const fields = data.extracted as Record<string, string>;

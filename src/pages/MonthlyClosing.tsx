@@ -12,6 +12,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { useFirmPeople } from "@/hooks/useFirm";
 import { canApproveTime } from "@/lib/roles";
 import { monthlyClosing, type ClosingRow } from "@/lib/monthlyClosing";
+import { ADVANCE_USAGE_SELECT, advanceUsage, type AdvanceUsageLine } from "@/lib/advances";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -110,10 +111,10 @@ function ClosingTab() {
       const [ex, fees, ded] = await Promise.all([
         supabase.from("expenses").select("client_id, expense_date, amount, markup_percent, rebillable, invoiced").eq("rebillable", true).eq("invoiced", false),
         supabase.from("client_flat_fees").select("client_id, amount, frequency, start_date, end_date, active, last_billed_period").eq("active", true),
-        supabase.from("invoice_lines").select("advance_origin_id").not("advance_origin_id", "is", null),
+        supabase.from("invoice_lines").select(ADVANCE_USAGE_SELECT).eq("is_advance_deduction", true),
       ]);
       for (const r of [ex, fees, ded]) if (r.error) throw r.error;
-      return { expenses: ex.data ?? [], fees: fees.data ?? [], deducted: (ded.data ?? []).map((d) => d.advance_origin_id as string) };
+      return { expenses: ex.data ?? [], fees: fees.data ?? [], advanceUsed: advanceUsage((ded.data ?? []) as unknown as AdvanceUsageLine[]) };
     },
   });
   const { data: closing } = useQuery({
@@ -126,7 +127,7 @@ function ClosingTab() {
   });
 
   const rows: ClosingRow[] = useMemo(() => !extra ? [] : monthlyClosing(period, {
-    entries: entries as any, expenses: extra.expenses as any, fees: extra.fees as any, invoices: invoices as any, deductedAdvanceIds: extra.deducted, clients,
+    entries: entries as any, expenses: extra.expenses as any, fees: extra.fees as any, invoices: invoices as any, advanceUsed: extra.advanceUsed, clients,
   }).sort((a, b) => b.balance - a.balance), [extra, entries, invoices, period, clients]);
   const name = (id: string) => (clients as any[]).find((c) => c.id === id)?.company_name || "—";
   const T = rows.reduce((a, r) => ({ v: a.v + r.approvedValue, p: a.p + r.pendingValue, x: a.x + r.expenses + r.flatFees, adv: a.adv + r.openAdvances, inv: a.inv + r.invoicedInMonth, bal: a.bal + r.balance }), { v: 0, p: 0, x: 0, adv: 0, inv: 0, bal: 0 });

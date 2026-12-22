@@ -2,12 +2,13 @@ import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { billingClientId, sourceDescription } from "../../supabase/functions/_shared/billingClient";
 import { isInvoiceableTimeEntry } from "@/lib/timeApproval";
-import { advanceDeductions } from "@/lib/advances";
+import { ADVANCE_USAGE_SELECT, advanceDeductions, advanceUsage, openAdvanceInvoices, type AdvanceUsageLine } from "@/lib/advances";
+import { hasHourlyRate, roundCents, timeAmounts } from "@/lib/timeAmounts";
 import { useQuery as useRQ } from "@tanstack/react-query";
 import { useSubscription } from "@/hooks/useSubscription";
 import { FeatureGate } from "@/components/FeatureGate";
 import { ProBadge } from "@/components/ProBadge";
-import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice, useNextInvoiceNumber } from "@/hooks/useInvoices";
+import { useInvoices, useCreateInvoice, useUpdateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useTimeEntries } from "@/hooks/useTimeEntries";
 import { useClients } from "@/hooks/useClients";
@@ -40,7 +41,8 @@ import { PeppolSendButton } from "@/components/PeppolSendButton";
 import { PeppolHistoryButton } from "@/components/PeppolHistoryButton";
 import { ClientPaymentsSection } from "@/components/ClientPaymentsSection";
 import { validateUblData } from "@/lib/einvoice/validateUbl";
-import type { UblInvoiceData } from "@/lib/einvoice/types";
+import { invoiceToUbl } from "../../supabase/functions/_shared/ublInvoice";
+import { ZeroVatReasonDialog } from "@/components/ZeroVatReason";
 import ManualInvoiceDialog from "@/components/ManualInvoiceDialog";
 import InvoicePreviewDialog from "@/components/InvoicePreviewDialog";
 import BillingAnalytics from "@/components/BillingAnalytics";
@@ -139,7 +141,6 @@ export default function Invoices() {
   const createInvoice = useCreateInvoice();
   const updateInvoice = useUpdateInvoice();
   const deleteInvoice = useDeleteInvoice();
-  const getNextInvoiceNumber = useNextInvoiceNumber();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
@@ -302,54 +303,24 @@ export default function Invoices() {
     }
   };
 
-  const buildUblData = (inv: any): UblInvoiceData => ({
-    invoiceNumber: inv.invoice_number,
-    issueDate: inv.issue_date,
-    dueDate: inv.due_date,
-    supplier: {
-      name: companyProfile?.company_name || "—",
-      vatNumber: companyProfile?.vat_number,
-      address: companyProfile?.address,
-      postalCode: companyProfile?.postal_code,
-      city: companyProfile?.city,
-      email: companyProfile?.email,
-      phone: companyProfile?.phone,
-    },
-    customer: {
-      name: inv.clients?.company_name || "—",
-      vatNumber: inv.clients?.vat_number,
-      peppolEndpointId: inv.clients?.peppol_endpoint_id,
-      address: inv.clients?.address,
-      postalCode: inv.clients?.postal_code,
-      city: inv.clients?.city,
-    },
-    lines: (inv.invoice_lines || []).map((l: any, i: number) => ({
-      id: String(i + 1),
-      description: l.description,
-      quantity: Number(l.quantity),
-      unitPrice: Number(l.unit_price),
-      vatRate: Number(l.vat_rate),
-      lineTotal: Number(l.line_total),
-    })),
-    subtotal: Number(inv.subtotal),
-    vatAmount: Number(inv.vat_amount),
-    total: Number(inv.total),
-    notes: inv.notes,
-    paymentIban: companyProfile?.iban,
-    paymentBic: companyProfile?.bic,
-  });
+  const [zeroVatInvoiceId, setZeroVatInvoiceId] = useState<string | null>(null);
 
   const handleExportUbl = async (invoiceId: string) => {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, clients(company_name, vat_number, address, postal_code, city, peppol_endpoint_id), invoice_lines!invoice_lines_invoice_id_fkey(*)")
+        .select("*, clients(company_name, company_number, vat_number, address, postal_code, city, country, peppol_participant_id, peppol_endpoint_id), invoice_lines!invoice_lines_invoice_id_fkey(*)")
         .eq("id", invoiceId)
         .single();
       if (error) throw error;
 
-      const ublData = buildUblData(data);
+      if (!data.zero_vat_reason && data.invoice_lines.some((l) => Number(l.vat_rate) === 0)) {
+        setZeroVatInvoiceId(invoiceId);
+        return;
+      }
+
+      const ublData = invoiceToUbl(data, data.clients ?? {}, companyProfile ?? {});
       const validation = validateUblData(ublData);
 
       if (!validation.valid) {
@@ -381,19 +352,19 @@ export default function Invoices() {
   // Uninvoiced services and rebillable expenses grouped by client
   const uninvoicedByClient = useMemo(() => {
     const uninvoiced = (entries as any[]).filter((e) => isInvoiceableTimeEntry(e));
-    const grouped: Record<string, { name: string; entries: any[]; expenseCount: number; total: number }> = {};
+    const grouped: Record<string, { name: string; entries: any[]; missingRates: number; expenseCount: number; total: number }> = {};
     for (const e of uninvoiced) {
       const cid = billingClientId(e.client_id, clients);
-      if (!grouped[cid]) grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Unknown", entries: [], expenseCount: 0, total: 0 };
+      if (!grouped[cid]) grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Unknown", entries: [], missingRates: 0, expenseCount: 0, total: 0 };
+      if (!hasHourlyRate(e)) { grouped[cid].missingRates += 1; continue; }
       grouped[cid].entries.push(e);
-      const amount = e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0;
-      grouped[cid].total += amount;
+      grouped[cid].total += timeAmounts(e.duration_minutes, Number(e.hourly_rate)).line_total;
     }
     for (const expense of expenses) {
       if (!expense.client_id || !expense.rebillable || expense.invoiced) continue;
       const cid = billingClientId(expense.client_id, clients);
       if (!grouped[cid]) {
-        grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Client", entries: [], expenseCount: 0, total: 0 };
+        grouped[cid] = { name: clients.find((c) => c.id === cid)?.company_name || "Client", entries: [], missingRates: 0, expenseCount: 0, total: 0 };
       }
       grouped[cid].expenseCount += 1;
       grouped[cid].total += Number(expense.amount) * (1 + Number(expense.markup_percent || 0) / 100);
@@ -402,6 +373,7 @@ export default function Invoices() {
   }, [entries, expenses, clients]);
 
   const selectedEntries = selectedClientId ? uninvoicedByClient[selectedClientId]?.entries || [] : [];
+  const missingRates = uninvoicedByClient[selectedClientId]?.missingRates ?? 0;
   const rebillableExpenses = selectedClientId
     ? (expenses as any[]).filter((x) => x.client_id && billingClientId(x.client_id, clients) === selectedClientId && x.rebillable && !x.invoiced)
     : [];
@@ -423,26 +395,6 @@ export default function Invoices() {
     };
   };
   const expenseLines = selectedExpenses.map(expenseLine);
-  const timeSubtotal = selectedEntries.reduce((s: number, e: any) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
-  const expSubtotal = expenseLines.reduce((s, l) => s + l.line_total, 0);
-  // Advance invoices of this client not yet deducted from a final invoice.
-  const { data: deductedAdvanceIds = [] } = useRQ({
-    queryKey: ["advance_deductions"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("invoice_lines").select("advance_origin_id").not("advance_origin_id", "is", null);
-      if (error) throw error;
-      return (data ?? []).map((r) => r.advance_origin_id as string);
-    },
-  });
-  const openAdvances = (invoices as any[]).filter((i) => i.client_id === selectedClientId && i.invoice_kind === "advance"
-    && i.status !== "cancelled" && i.status !== "draft" && !deductedAdvanceIds.includes(i.id));
-  const [excludedAdvanceIds, setExcludedAdvanceIds] = useState<Set<string>>(new Set());
-  const grossSubtotal = timeSubtotal + expSubtotal;
-  const deduction = advanceDeductions(grossSubtotal, openAdvances.filter((a) => !excludedAdvanceIds.has(a.id)));
-  const deductionVat = deduction.lines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0);
-  const subtotal = grossSubtotal + deduction.lines.reduce((s, l) => s + l.line_total, 0);
-  const vatAmount = parseFloat((timeSubtotal * 0.21 + expenseLines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0) + deductionVat).toFixed(2));
-  const total = subtotal + vatAmount;
 
   const mandateLabels: Record<string, string> = {
     vat_returns: "TVA — Déclarations",
@@ -458,37 +410,55 @@ export default function Invoices() {
   type MergedLine = { time_entry_id?: string; expense_id?: string; description: string; quantity: number; unit_price: number; vat_rate: number; line_total: number };
 
   const buildMergedLines = (entries: any[]): MergedLine[] => {
+    // One line per file, mandate and rate: an average rate would not multiply back to the line total.
     const groups = new Map<string, any[]>();
     for (const e of entries) {
-      const key = `${e.client_id}|${e.client_mandates?.mandate_type || "other"}`;
+      const key = `${e.client_id}|${e.client_mandates?.mandate_type || "other"}|${Number(e.hourly_rate)}`;
       const group = groups.get(key) ?? [];
       group.push(e);
       groups.set(key, group);
     }
-    const out: MergedLine[] = [];
-    for (const [, list] of groups) {
+    return [...groups.values()].map((list) => {
       const key = list[0].client_mandates?.mandate_type || "other";
-      const totalHours = list.reduce((s, e) => s + (e.duration_minutes || 0) / 60, 0);
-      const lineTotal = list.reduce((s, e) => s + (e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0), 0);
-      const unitPrice = totalHours > 0 ? lineTotal / totalHours : 0;
       const dates = list.map((e) => e.date).sort();
       const minD = dates[0];
       const maxD = dates[dates.length - 1];
       const range = minD === maxD
         ? format(new Date(minD), "dd/MM/yyyy")
         : `du ${format(new Date(minD), "dd/MM/yyyy")} au ${format(new Date(maxD), "dd/MM/yyyy")}`;
-      out.push({
+      return {
         description: sourceDescription(`${mandateLabels[key] || key} — prestations ${range}`, list[0].client_id, selectedClientId, clients),
-        quantity: parseFloat(totalHours.toFixed(2)),
-        unit_price: parseFloat(unitPrice.toFixed(2)),
         vat_rate: 21,
-        line_total: parseFloat(lineTotal.toFixed(2)),
-      });
-    }
-    return out;
+        ...timeAmounts(list.reduce((s, e) => s + (e.duration_minutes || 0), 0), Number(list[0].hourly_rate)),
+      };
+    });
   };
-
-  const groupedPreview = useMemo(() => buildMergedLines(selectedEntries), [selectedEntries, selectedClientId, clients]);
+  const timeLines: MergedLine[] = groupByCategory
+    ? buildMergedLines(selectedEntries)
+    : selectedEntries.map((e: any) => ({
+        time_entry_id: e.id,
+        description: sourceDescription(`${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`, e.client_id, selectedClientId, clients),
+        vat_rate: 21,
+        ...timeAmounts(e.duration_minutes, Number(e.hourly_rate)),
+      }));
+  // Issued advances of this client with something left to deduct.
+  const { data: advanceLines = [] } = useRQ({
+    queryKey: ["advance_deductions"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("invoice_lines").select(ADVANCE_USAGE_SELECT).eq("is_advance_deduction", true);
+      if (error) throw error;
+      return (data ?? []) as unknown as AdvanceUsageLine[];
+    },
+  });
+  const openAdvances = openAdvanceInvoices((invoices as any[]).filter((i) => i.client_id === selectedClientId), advanceUsage(advanceLines));
+  const [excludedAdvanceIds, setExcludedAdvanceIds] = useState<Set<string>>(new Set());
+  const sourceLines = [...timeLines, ...expenseLines];
+  const grossSubtotal = roundCents(sourceLines.reduce((s, l) => s + l.line_total, 0));
+  const deduction = advanceDeductions(grossSubtotal, openAdvances.filter((a) => !excludedAdvanceIds.has(a.id)));
+  const billedLines = [...sourceLines, ...deduction.lines];
+  const subtotal = roundCents(billedLines.reduce((s, l) => s + l.line_total, 0));
+  const vatAmount = roundCents(billedLines.reduce((s, l) => s + l.line_total * l.vat_rate / 100, 0));
+  const total = roundCents(subtotal + vatAmount);
 
   const toggleGroupBy = (v: boolean) => {
     setGroupByCategory(v);
@@ -500,16 +470,7 @@ export default function Invoices() {
   const handleCreateInvoice = async () => {
     if (!selectedClientId || !hasSelectedItems) return;
     try {
-      const lines: MergedLine[] = groupByCategory
-        ? buildMergedLines(selectedEntries)
-        : selectedEntries.map((e: any) => ({
-            time_entry_id: e.id,
-            description: sourceDescription(`${e.description || "Time entry"} (${format(new Date(e.date), "dd/MM/yyyy")})`, e.client_id, selectedClientId, clients),
-            quantity: parseFloat((e.duration_minutes / 60).toFixed(2)),
-            unit_price: e.hourly_rate || 0,
-            vat_rate: 21,
-            line_total: e.hourly_rate ? (e.duration_minutes / 60) * e.hourly_rate : 0,
-          }));
+      const lines: MergedLine[] = [...timeLines];
       if (groupByCategory && expenseLines.length > 1) {
         const groups = new Map<string, { source: string; rate: number; amount: number }>();
         for (const expense of selectedExpenses) {
@@ -537,7 +498,6 @@ export default function Invoices() {
 
       await createInvoice.mutateAsync({
         client_id: selectedClientId,
-        invoice_number: await getNextInvoiceNumber(),
         issue_date: format(issueDate, "yyyy-MM-dd"),
         due_date: format(dueDate, "yyyy-MM-dd"),
         subtotal,
@@ -559,8 +519,8 @@ export default function Invoices() {
     try {
       await updateInvoice.mutateAsync({ id, status });
       toast({ title: `Facture marquée ${status}` });
-    } catch {
-      toast({ title: "Erreur mise à jour", variant: "destructive" });
+    } catch (err: any) {
+      toast({ title: "Erreur mise à jour", description: err.message, variant: "destructive" });
     }
   };
 
@@ -591,18 +551,23 @@ export default function Invoices() {
       const { data, error } = await supabase.functions.invoke("invoice-reminders");
       if (error) throw error;
       const results = data?.results || [];
-      const sent = results.filter((r: any) => r.status === "sent" || r.status === "recorded_no_email_service").length;
+      const sent = results.filter((r: any) => r.status === "sent").length;
+      const failed = results.filter((r: any) => r.status === "failed").length;
       const skipped = results.filter((r: any) => r.status === "skipped_no_email").length;
       const alreadySent = results.filter((r: any) => r.status === "already_sent").length;
       
       if (sent > 0) {
-        toast({ title: `${sent} rappel(s) envoyé(s)`, description: skipped > 0 ? `${skipped} client(s) sans email` : undefined });
+        toast({ title: `${sent} rappel(s) envoyé(s)`, description: [failed && `${failed} non envoyé(s), motif sur la facture`, skipped && `${skipped} client(s) sans email`].filter(Boolean).join(" • ") || undefined });
+      } else if (failed > 0) {
+        toast({ title: `${failed} rappel(s) non envoyé(s)`, description: "Le motif est indiqué sur chaque facture ; ils seront réessayés.", variant: "destructive" });
       } else if (alreadySent > 0) {
         toast({ title: "Rappels déjà envoyés", description: "Tous les rappels ont déjà été traités." });
       } else if (results.length === 0) {
         toast({ title: "Aucune facture en retard", description: "Toutes les factures sont à jour." });
-      } else {
+      } else if (skipped > 0) {
         toast({ title: "Aucun rappel envoyé", description: `${skipped} client(s) sans adresse email`, variant: "destructive" });
+      } else {
+        toast({ title: "Aucun rappel à envoyer", description: "Les factures échues n'ont plus de solde à payer." });
       }
     } catch (err: any) {
       toast({ title: "Erreur rappels", description: err.message, variant: "destructive" });
@@ -798,6 +763,7 @@ export default function Invoices() {
                             </Button>
                           )}
                         </span>
+                        {inv.reminder_error && inv.status === "sent" && <span className="block font-sans text-xs text-destructive">Rappel non envoyé : {inv.reminder_error}</span>}
                       </TableCell>
                       <TableCell>{inv.clients?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
@@ -1070,7 +1036,7 @@ export default function Invoices() {
 
                 <div className="border rounded-md divide-y max-h-48 overflow-auto">
                   {groupByCategory
-                    ? groupedPreview.map((l, i) => (
+                    ? timeLines.map((l, i) => (
                         <div key={i} className="flex items-center justify-between p-2 text-sm">
                           <div className="flex-1 min-w-0">
                             <span className="truncate font-medium">{l.description}</span>
@@ -1087,11 +1053,16 @@ export default function Invoices() {
                             <span className="text-xs text-muted-foreground ml-2">{format(new Date(e.date), "dd/MM")}</span>
                           </div>
                           <span className="shrink-0 ml-2 font-mono text-xs">
-                            {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate || 0}
+                            {(e.duration_minutes / 60).toFixed(1)}h × €{e.hourly_rate}
                           </span>
                         </div>
                       ))}
                 </div>
+                {missingRates > 0 && (
+                  <p className="text-xs text-destructive">
+                    {missingRates} prestation(s) sans tarif horaire ne seront pas facturées. Complétez leur tarif dans Prestations.
+                  </p>
+                )}
                 {rebillableExpenses.length > 0 && (
                   <div className="border rounded-md p-2 space-y-1">
                     <p className="text-sm font-medium">Frais à refacturer</p>
@@ -1143,7 +1114,7 @@ export default function Invoices() {
                           }} />
                           Facture {a.invoice_number}
                         </span>
-                        <span className="font-mono text-xs">−{formatCurrency(Number(a.subtotal))} HTVA</span>
+                        <span className="font-mono text-xs">−{formatCurrency(a.remaining)} HTVA</span>
                       </label>
                     ))}
                     {deduction.excess > 0 && (
@@ -1197,6 +1168,9 @@ export default function Invoices() {
           await handleSaveInvoiceNumber(next);
         }}
       />
+      {zeroVatInvoiceId && (
+        <ZeroVatReasonDialog key={zeroVatInvoiceId} invoiceId={zeroVatInvoiceId} onClose={() => setZeroVatInvoiceId(null)} onSaved={() => void handleExportUbl(zeroVatInvoiceId)} />
+      )}
     </div>
   );
 }

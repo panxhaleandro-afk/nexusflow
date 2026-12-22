@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { functionErrorMessage } from "@/lib/functionError";
 
 export function useFirmMembers() {
   const { user } = useAuth();
@@ -40,13 +41,38 @@ export function useFirmAction() {
   return useMutation({
     mutationFn: async (body: Record<string, unknown>) => {
       const { data, error } = await supabase.functions.invoke("firm-invite", { body });
-      if (error) {
-        const ctx: any = (error as any).context;
-        const msg = ctx?.json ? (await ctx.json().catch(() => null))?.error : null;
-        throw new Error(typeof msg === "string" ? msg : error.message);
-      }
+      if (error) throw new Error(await functionErrorMessage(error));
       return data;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["firm_members"] }); qc.invalidateQueries({ queryKey: ["firm_people"] }); },
+  });
+}
+
+export interface FirmInvitation { id: string; firm_name: string | null; role: string; invited_by: string | null }
+
+/** Invitations waiting for the signed-in user's own answer. */
+export function useFirmInvitations() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["firm_invitations", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_firm_invitations" as never);
+      if (error) throw error;
+      return (data ?? []) as unknown as FirmInvitation[];
+    },
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useRespondFirmInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, accept }: { id: string; accept: boolean }) => {
+      const { error } = await supabase.rpc("respond_firm_invitation" as never, { _id: id, _accept: accept } as never);
+      if (error) throw new Error(error.message);
+    },
+    // Joining a firm changes what every screen may show.
+    onSuccess: () => qc.invalidateQueries(),
   });
 }

@@ -34,6 +34,7 @@ import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import EmailComposer from "@/components/EmailComposer";
 import { useTaskCounts } from "@/hooks/useTasks";
@@ -324,7 +325,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
       toast({ title: "Only PDF files are allowed", variant: "destructive" });
       return;
     }
-    const path = `${user.id}/${deadline.id}/${file.name}`;
+    const path = userStoragePath(user.id, deadline.id, file.name);
     const { error: uploadError } = await supabase.storage
       .from("deadline-documents")
       .upload(path, file, { upsert: true });
@@ -593,7 +594,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
         open={!!intervatDeadline}
         onOpenChange={(open) => !open && setIntervatDeadline(null)}
         deadline={intervatDeadline}
-        clientVatNumber={intervatDeadline?.clients?.company_name ? (intervatDeadline as any).clients?.vat_number : undefined}
+        clientVatNumber={intervatDeadline?.clients?.vat_number}
         clientName={intervatDeadline?.clients?.company_name}
       />
     </div>

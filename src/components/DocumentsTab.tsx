@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { userStoragePath } from "@/lib/storagePath";
 import { Upload, FileText, Trash2, Download, Filter } from "lucide-react";
 
 const docTypes = [
@@ -34,7 +35,7 @@ export default function DocumentsTab({ clientId }: { clientId: string }) {
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
-        const path = `${user.id}/${clientId}/${Date.now()}_${file.name}`;
+        const path = userStoragePath(user.id, clientId, `${Date.now()}_${file.name}`);
         const { error: uploadError } = await supabase.storage
           .from("client-documents")
           .upload(path, file, { upsert: true });

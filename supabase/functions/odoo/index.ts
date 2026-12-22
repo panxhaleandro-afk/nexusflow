@@ -61,12 +61,8 @@ async function pullUser(db: Admin, userId: string) {
     }).eq("id", inv.id);
     if (updateError) throw updateError;
     if (status === "cancelled" && inv.status !== "cancelled") {
-      // Free the services and expenses so they can be billed again
-      const { data: ls } = await db.from("invoice_lines").select("time_entry_id").eq("invoice_id", inv.id);
-      const te = (ls ?? []).map((l: any) => l.time_entry_id).filter(Boolean);
-      if (te.length) await db.from("time_entries").update({ invoiced: false, invoiced_at: null }).in("id", te);
-      await db.from("expenses").update({ invoiced: false, invoice_id: null }).eq("invoice_id", inv.id);
-      await log(db, userId, "cancel", true, `Annulée dans Odoo (${m.name}) — prestations et frais libérés`, inv.id);
+      // The release_invoice_sources trigger has freed the hours, expenses and flat fees.
+      await log(db, userId, "cancel", true, `Annulée dans Odoo (${m.name}) — prestations, frais et forfaits libérés`, inv.id);
     }
     if (status !== inv.status) updated++;
   }

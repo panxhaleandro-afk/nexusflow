@@ -94,4 +94,24 @@ describe('Expense-only manual invoicing', () => {
     await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
     expect(state.create.mock.calls[0][0]).toMatchObject({ subtotal: 120, vat_amount: 25.2, total: 145.2, time_entry_ids: ['time'], expense_ids: [] });
   });
+  it('leaves hours without a rate unbilled and says so', async () => {
+    state.expenses = [];
+    const entry = { client_id: 'client', billable: true, invoiced: false, approval_status: 'approved', date: '2026-11-15' };
+    state.entries = [{ ...entry, id: 'rated', duration_minutes: 20, hourly_rate: 100 }, { ...entry, id: 'unrated', duration_minutes: 120, hourly_rate: null }];
+    await open();
+    expect(screen.getByText(/1 prestation\(s\) sans tarif horaire/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Créer la facture' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0][0]).toMatchObject({ subtotal: 33.33, vat_amount: 7, total: 40.33, time_entry_ids: ['rated'], lines: [{ quantity: 0.3333, unit_price: 100, line_total: 33.33 }] });
+  });
+  it('groups hours per rate, so every line multiplies back to its total', async () => {
+    window.localStorage.setItem('invoice_group_by_category', '1');
+    state.expenses = [];
+    const entry = { client_id: 'client', billable: true, invoiced: false, approval_status: 'approved', date: '2026-11-15' };
+    state.entries = [{ ...entry, id: 'a', duration_minutes: 20, hourly_rate: 100 }, { ...entry, id: 'b', duration_minutes: 50, hourly_rate: 90 }, { ...entry, id: 'c', duration_minutes: 20, hourly_rate: 100 }];
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Créer la facture' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.create.mock.calls[0][0].lines).toMatchObject([{ quantity: 0.6667, unit_price: 100, line_total: 66.67 }, { quantity: 0.8333, unit_price: 90, line_total: 75 }]);
+  });
 });

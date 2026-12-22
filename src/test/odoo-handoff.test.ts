@@ -9,8 +9,8 @@ vi.mock("../../supabase/functions/_shared/odoo", () => ({
 }));
 
 const invoice = { id: "invoice", status: "draft", created_by: "owner", total: 191.58,
-  invoice_number: "2026-001", issue_date: "2026-12-01", clients: { id: "client", company_name: "Client", odoo_partner_id: 12 } };
-function database(options: { enabled?: boolean; claimed?: boolean; linked?: boolean; linesError?: boolean; writeError?: boolean } = {}) {
+  invoice_number: "2026-001", issue_date: "2026-12-01", clients: { id: "client", company_name: "Client", odoo_partner_id: 12, created_by: "owner" } };
+function database(options: { enabled?: boolean; claimed?: boolean; linked?: boolean; linesError?: boolean; writeError?: boolean; clientOwner?: string; expense?: { created_by: string; document_path: string } } = {}) {
   const writes: { table: string; values: any }[] = [];
   const filters: [string, string, unknown][] = [];
   const from = vi.fn((table: string) => {
@@ -23,8 +23,9 @@ function database(options: { enabled?: boolean; claimed?: boolean; linked?: bool
         return { data: columns ? options.claimed === false ? null : { id: "invoice" } : null, error: null };
       }
       if (table === "odoo_settings") return { data: { enabled: options.enabled ?? true, last_test_ok: true, url: "https://odoo.example.com", database: "db", username: "user", api_key: "test" }, error: null };
-      if (table === "invoice_lines") return options.linesError ? { data: null, error: new Error("lines failed") } : { data: [{ description: "Conseil modifié (30/11/2026)", quantity: 100 / 60, unit_price: 95, vat_rate: 21 }], error: null };
-      if (table === "invoices") return { data: columns === "id" ? [{ id: "invoice" }] : { ...invoice, odoo_move_id: options.linked ? 42 : null }, error: null };
+      if (table === "invoice_lines") return options.linesError ? { data: null, error: new Error("lines failed") } : { data: [{ expense_id: options.expense ? "expense" : null, description: "Conseil modifié (30/11/2026)", quantity: 100 / 60, unit_price: 95, vat_rate: 21 }], error: null };
+      if (table === "invoices") return { data: columns === "id" ? [{ id: "invoice" }] : { ...invoice, clients: { ...invoice.clients, created_by: options.clientOwner ?? "owner" }, odoo_move_id: options.linked ? 42 : null }, error: null };
+      if (table === "expenses" && options.expense) return { data: [options.expense], error: null };
       return { data: null, error: null };
     };
     const q: any = {
@@ -33,7 +34,7 @@ function database(options: { enabled?: boolean; claimed?: boolean; linked?: bool
       insert: (v: any) => { values = v; return q; },
       eq: (key: string, value: unknown) => { filters.push(["eq", key, value]); return q; },
       is: (key: string, value: unknown) => { filters.push(["is", key, value]); return q; },
-      or: () => q, order: () => q,
+      in: () => q, or: () => q, order: () => q,
       maybeSingle: async () => result(),
       then: (resolve: any, reject: any) => Promise.resolve(result()).then(resolve, reject),
     };
@@ -87,6 +88,15 @@ describe("Optional Odoo draft handoff", () => {
     mock.search.mockImplementation(async (model: string) => model === "account.move" ? [42] : model === "res.partner" ? [12] : [21]);
     await push(database() as any, "owner", "invoice");
     expect(mock.call.mock.calls.some(([, method]) => method === "create")).toBe(false);
+  });
+  it("never sends another firm's client or expense", async () => {
+    const foreign = [
+      { clientOwner: "stranger" },
+      { expense: { created_by: "stranger", document_path: "stranger/r.pdf" } },
+      { expense: { created_by: "owner", document_path: "stranger/r.pdf" } },
+    ];
+    for (const options of foreign) await expect(push(database(options) as any, "owner", "invoice")).rejects.toThrow("cabinet");
+    expect(mock.call).not.toHaveBeenCalled();
   });
   it("reports failed source reads", async () => {
     await expect(push(database({ linesError: true }) as any, "owner", "invoice")).rejects.toThrow("lines failed");

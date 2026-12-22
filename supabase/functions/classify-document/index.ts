@@ -3,6 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway";
 import { z } from "npm:zod@3";
 import { parseVatXml, UnsafeXmlError } from "../_shared/vatXml.ts";
+import { requireUser } from "../_shared/auth.ts";
+import { limitAiCall } from "../_shared/aiLimit.ts";
 
 const Body = z.object({ path: z.string().min(3).max(500), fileName: z.string().max(300) });
 const json = (b: unknown, status = 200) =>
@@ -15,12 +17,12 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("Authorization");
   if (!auth) return json({ error: "unauthorized" }, 401);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
-  const { data: u } = await sb.auth.getUser(auth.replace("Bearer ", ""));
-  if (!u?.user) return json({ error: "unauthorized" }, 401);
+  const userId = await requireUser(req);
+  if (userId instanceof Response) return json({ error: "unauthorized" }, 401);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
   const { path, fileName } = parsed.data;
-  if (!path.startsWith(`${u.user.id}/`)) return json({ error: "forbidden" }, 403);
+  if (!path.startsWith(`${userId}/`)) return json({ error: "forbidden" }, 403);
 
   const { data: file, error } = await sb.storage.from("client-documents").download(path);
   if (error || !file) return json({ error: "file not found" }, 404);
@@ -38,6 +40,8 @@ Deno.serve(async (req) => {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length > 15_000_000) return json({ document_type: "autre", vat_number: null, company_name: null, period: null, summary: "Fichier trop volumineux pour l'analyse" });
+  const refusal = await limitAiCall(userId);
+  if (refusal) return json({ error: refusal.error }, refusal.status);
   let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const mime = lower.endsWith(".pdf") ? "application/pdf" : (file.type || "image/jpeg");
 

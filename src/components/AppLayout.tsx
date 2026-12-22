@@ -5,6 +5,7 @@ import { NotificationCenter } from "@/components/NotificationCenter";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarning } from "@/components/InactivityWarning";
+import { FirmInvitationBanner } from "@/components/FirmInvitationBanner";
 
 export function AppLayout() {
   const { showWarning, dismissWarning } = useInactivityTimeout();
@@ -19,6 +20,7 @@ export function AppLayout() {
             <GlobalSearch />
             <NotificationCenter />
           </header>
+          <FirmInvitationBanner />
           <main className="flex-1 overflow-auto bg-muted/30 p-6" role="main" aria-label="Contenu principal">
             <Outlet />
           </main>

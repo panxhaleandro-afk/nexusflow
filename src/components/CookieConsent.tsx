@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -34,6 +34,7 @@ export function resetCookieConsent() {
 
 export default function CookieConsent() {
   const [visible, setVisible] = useState(false);
+  const { pathname } = useLocation();
   const [showPreferences, setShowPreferences] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -58,7 +59,8 @@ export default function CookieConsent() {
   const handleRejectAll = () => accept({ essential: true, analytics: false, marketing: false });
   const handleSavePreferences = () => accept({ essential: true, analytics, marketing });
 
-  if (!visible) return null;
+  // The upload page for clients uses no optional cookies, and on a phone the banner covers its buttons.
+  if (pathname === "/depot" || !visible) return null;
 
   return (
     <>

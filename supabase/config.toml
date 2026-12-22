@@ -41,3 +41,9 @@ verify_jwt = false
 
 [functions.resend-webhook]
 verify_jwt = false
+
+[functions.document-requests]
+verify_jwt = false
+
+[functions.client-upload]
+verify_jwt = false

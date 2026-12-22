@@ -40,10 +40,11 @@ export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, client_id, file_path }: { id: string; client_id: string; file_path: string }) => {
-      // Delete from storage first
-      await supabase.storage.from("client-documents").remove([file_path]);
-      const { error } = await supabase.from("documents").delete().eq("id", id);
+      // The row first: without the right to remove it, nothing is touched.
+      const { data, error } = await supabase.from("documents").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data.length) throw new Error("Seul l'auteur peut supprimer ce document");
+      await supabase.storage.from("client-documents").remove([file_path]);
     },
     onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ["documents", v.client_id] }),
   });

@@ -9,6 +9,7 @@ export interface ClientMail {
   /** One per e-mail: asking again with the same id never sends it twice. */
   requestId: string; clientId: string; subject: string; body: string;
   templateId?: string | null; deadlineId?: string | null; documentId?: string | null; vatSubmissionId?: string | null;
+  documentRequestId?: string | null; statusMonth?: string | null;
 }
 export interface SentMail { id: string; status: MailStatus; error: string | null }
 
@@ -30,8 +31,8 @@ export function useCanSendEmail(): boolean {
 
 function useMailRefresh() {
   const qc = useQueryClient();
-  // A VAT e-mail also completes its return and deadline.
-  return () => ["client_correspondence", "vat_submissions", "deadlines"].forEach((key) => qc.invalidateQueries({ queryKey: [key] }));
+  // An e-mail can also complete a VAT return, start a document request or finish a monthly update.
+  return () => ["client_correspondence", "vat_submissions", "deadlines", "document_requests", "client_updates"].forEach((key) => qc.invalidateQueries({ queryKey: [key] }));
 }
 
 export function useSendClientEmail() {

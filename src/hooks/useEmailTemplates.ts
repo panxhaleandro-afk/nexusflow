@@ -29,6 +29,8 @@ export interface ClientCorrespondence {
   status: string;
   error: string | null;
   request_id: string | null;
+  document_request_id: string | null;
+  status_month: string | null;
 }
 
 export function useEmailTemplates(category?: string) {
@@ -86,7 +88,7 @@ export function useLogCorrespondence() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useMutation({
-    mutationFn: async (entry: Pick<ClientCorrespondence, "client_id" | "template_id" | "subject" | "body" | "recipient_email" | "deadline_id">) => {
+    mutationFn: async (entry: Pick<ClientCorrespondence, "client_id" | "template_id" | "subject" | "body" | "recipient_email" | "deadline_id"> & Partial<Pick<ClientCorrespondence, "document_request_id" | "status_month">>) => {
       const { data, error } = await supabase
         .from("client_correspondence")
         .insert({ ...entry, created_by: user!.id })
@@ -97,6 +99,8 @@ export function useLogCorrespondence() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["client_correspondence", data.client_id] });
+      if (data.document_request_id) queryClient.invalidateQueries({ queryKey: ["document_requests"] });
+      if (data.status_month) queryClient.invalidateQueries({ queryKey: ["client_updates"] });
     },
   });
 }

@@ -38,6 +38,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { userStoragePath } from "@/lib/storagePath";
 import { useAuth } from "@/contexts/AuthContext";
 import EmailComposer from "@/components/EmailComposer";
+import DocumentRequests from "@/components/DocumentRequests";
 import { useTaskCounts } from "@/hooks/useTasks";
 import TaskList from "@/components/TaskList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -592,6 +593,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                         }}
                       />
                     </div>
+                    {d.client_id && d.clients && <div className="px-4 pt-3"><DocumentRequests client={{ id: d.client_id, ...d.clients }} deadline={d} /></div>}
                     <TaskList deadlineId={d.id} clientId={d.client_id || undefined} assignee={d.assigned_to ?? d.created_by} />
                   </div>
                 </CollapsibleContent>

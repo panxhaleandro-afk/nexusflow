@@ -14,6 +14,7 @@ const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
 export interface MailInput {
   requestId: string; clientId: string; subject: string; body: string;
   templateId?: string | null; deadlineId?: string | null; documentId?: string | null; vatSubmissionId?: string | null;
+  documentRequestId?: string | null; statusMonth?: string | null;
 }
 export interface MailReply { code: number; id?: string; status?: string; error?: string | null }
 interface Context { db: Db; http: Http; apiKey?: string; now?: Date }
@@ -40,6 +41,13 @@ export async function takeMail(db: Db, owner: string): Promise<string | null> {
   const { data, error } = await db.rpc("consume_email_quota", { _owner: owner, _limit: MAIL_DAILY_LIMIT });
   if (error) console.error("E-mail counter failed:", error.message);
   return data === true && !error ? null : error ? "Envoi momentanément indisponible. Réessayez plus tard." : "Limite quotidienne d'e-mails du cabinet atteinte. Réessayez demain.";
+}
+
+/** The firm that acts for a client, as shown to that client. */
+export async function firmFor(db: Db, scope: FirmScope, worker: string, clientOwner: string): Promise<string> {
+  const { data, error } = await db.from("company_profiles").select("company_name").eq("user_id", firmOwnerFor(scope.firms, worker, clientOwner)).maybeSingle();
+  if (error) throw error;
+  return data?.company_name?.trim() || "Votre comptable";
 }
 
 const refuse = (code: number, error: string): MailReply => ({ code, error });
@@ -85,7 +93,7 @@ export async function sendClientMail(ctx: Context, userId: string, input: MailIn
   if (!EMAIL.test(to)) return refuse(422, "Ce client n'a pas d'adresse e-mail valable");
 
   if (!row) {
-    const { deadlineId, vatSubmissionId } = input as MailInput;
+    const { deadlineId, vatSubmissionId, documentRequestId } = input as MailInput;
     if (deadlineId) {
       const { data } = await db.from("deadlines").select("id, client_id, created_by").eq("id", deadlineId).maybeSingle();
       if (!data || data.client_id !== clientId || !scope.peers.has(data.created_by)) return refuse(404, "Échéance introuvable pour ce client");
@@ -93,6 +101,10 @@ export async function sendClientMail(ctx: Context, userId: string, input: MailIn
     if (vatSubmissionId) {
       const { data } = await db.from("vat_submissions").select("id, client_id, created_by").eq("id", vatSubmissionId).maybeSingle();
       if (!data || data.client_id !== clientId || data.created_by !== userId) return refuse(404, "Déclaration introuvable pour ce client");
+    }
+    if (documentRequestId) {
+      const { data } = await db.from("document_requests").select("id, client_id, created_by").eq("id", documentRequestId).maybeSingle();
+      if (!data || data.client_id !== clientId || !scope.peers.has(data.created_by)) return refuse(404, "Demande introuvable pour ce client");
     }
   }
   const documentId = row ? row.document_id : (input as MailInput).documentId;
@@ -116,6 +128,7 @@ export async function sendClientMail(ctx: Context, userId: string, input: MailIn
     const { data, error } = await db.from("client_correspondence").insert({
       client_id: clientId, created_by: userId, subject: m.subject, body: m.body, recipient_email: to, status: "sending", request_id: m.requestId, sent_at: now.toISOString(),
       template_id: m.templateId ?? null, deadline_id: m.deadlineId ?? null, document_id: m.documentId ?? null, vat_submission_id: m.vatSubmissionId ?? null,
+      document_request_id: m.documentRequestId ?? null, status_month: m.statusMonth ?? null,
     }).select("*").single();
     if (error?.code === "23505") return refuse(409, "Cet e-mail est déjà en cours d'envoi");
     if (error) { console.error("Correspondence not saved:", error.message); return refuse(500, "Enregistrement impossible, rien n'a été envoyé"); }

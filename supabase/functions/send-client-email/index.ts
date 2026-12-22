@@ -13,6 +13,7 @@ const Body = z.union([
     subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/),
     body: z.string().trim().min(1).max(20_000),
     templateId: id.nullish(), deadlineId: id.nullish(), documentId: id.nullish(), vatSubmissionId: id.nullish(),
+    documentRequestId: id.nullish(), statusMonth: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/).nullish(),
   }).strict(),
 ]);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });

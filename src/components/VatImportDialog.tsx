@@ -16,6 +16,7 @@ import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { useToast } from "@/hooks/use-toast";
 import { buildVatEmail, buildVaEmail, vaDueDate, vatPaymentDueDate, vatPeriodLabel, type VatLang } from "@/lib/vat/vatEmail";
 import { buildEpcPayload, epcQrDataUrl } from "@/lib/vat/epcQr";
+import { SPF_BIC, isValidIban, resolveSpfIban } from "@/lib/vat/spfAccounts";
 import { isValidOgm, formatOgm, ogmDigits, resolveFiscalOgm } from "@/lib/vat/ogm";
 
 interface Props {
@@ -85,8 +86,8 @@ export default function VatImportDialog({ open, onOpenChange, deadline }: Props)
 
   const period = { year, month: periodKind === "month" ? periodNo : null, quarter: periodKind === "quarter" ? periodNo : null };
   const dueDate = docDue || (kind === "va" ? vaDueDate(year, periodNo) : vatPaymentDueDate(period));
-  const spfIban = docIban || (kind === "va" ? (profile as any)?.spf_va_iban || "BE61679200400617" : (profile as any)?.spf_vat_iban || "BE39679200229319");
-  const spfBic = docBic || (kind === "va" ? (profile as any)?.spf_va_bic : (profile as any)?.spf_vat_bic) || "PCHQBEBB";
+  const spfIban = resolveSpfIban(kind, docIban, kind === "va" ? profile?.spf_va_iban : profile?.spf_vat_iban);
+  const spfBic = (isValidIban(docIban) && docBic) || (kind === "va" ? profile?.spf_va_bic : profile?.spf_vat_bic) || SPF_BIC;
   const amountToPay = kind === "va" ? vaAmount : case71;
   const epc = buildEpcPayload({ name: "SPF Finances", iban: spfIban, bic: spfBic, amount: amountToPay, ogm: ogm && isValidOgm(ogm) ? ogm : null });
   const periodLabel = vatPeriodLabel(period, lang);

@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useEmailTemplates, renderTemplate, getTemplateVariables, useLogCorrespondence } from "@/hooks/useEmailTemplates";
 import type { EmailTemplate } from "@/hooks/useEmailTemplates";
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorMessage } from "@/lib/functionError";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -116,7 +117,7 @@ export default function EmailComposer({
       const { data, error } = await supabase.functions.invoke("translate-email", {
         body: { subject, body, targetLanguage: targetLang },
       });
-      if (error) throw error;
+      if (error) throw new Error(await functionErrorMessage(error));
       if (data.subject) setSubject(data.subject);
       if (data.body) setBody(data.body);
       setCurrentLang(targetLang);

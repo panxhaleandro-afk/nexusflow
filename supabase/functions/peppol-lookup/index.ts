@@ -7,6 +7,7 @@
 //   3. DNS NAPTR lookup on b-<md5>.iso6523-actorid-upis.edelivery.tech.ec.europa.eu
 //   4. Fetch SMP XML, parse ServiceMetadataReference hrefs -> doc type IDs
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireUser } from "../_shared/auth.ts";
 import { crypto as stdCrypto } from "https://deno.land/std@0.224.0/crypto/mod.ts";
 
 const corsHeaders = {
@@ -109,10 +110,10 @@ Deno.serve(async (req: Request) => {
       Deno.env.get("SUPABASE_ANON_KEY")!,
       { global: { headers: { Authorization: authHeader } } },
     );
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
-    if (claimsErr || !claimsData?.claims) return json({ error: "Unauthorized" }, 401);
-    const userId = claimsData.claims.sub as string;
+    const userId = await requireUser(req);
+    if (userId instanceof Response) {
+      return new Response(userId.body, { status: userId.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const body = await req.json().catch(() => ({}));
     const clientId = typeof body.client_id === "string" ? body.client_id : null;

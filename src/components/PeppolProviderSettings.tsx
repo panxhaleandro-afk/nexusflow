@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Send, Loader2, Eye, EyeOff, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { saveOwnRow } from "@/lib/saveOwnRow";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -70,9 +71,7 @@ export function PeppolProviderSettings() {
     if (apiKey.trim().length > 0) {
       payload.peppol_api_key = apiKey.trim();
     }
-    const { error } = await supabase
-      .from("company_profiles")
-      .upsert(payload as any, { onConflict: "user_id" });
+    const { error } = await saveOwnRow("company_profiles", user.id, payload);
     setSaving(false);
     if (error) {
       toast({ title: "Échec de l'enregistrement", description: error.message, variant: "destructive" });

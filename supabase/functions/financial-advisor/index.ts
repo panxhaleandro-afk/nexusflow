@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireUser } from "../_shared/auth.ts";
+import { AI_MAX_TEXT } from "../_shared/aiQuota.ts";
+import { limitAiCall } from "../_shared/aiLimit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +19,9 @@ serve(async (req) => {
 
   try {
     const { financialData } = await req.json();
+    if (JSON.stringify(financialData ?? {}).length > AI_MAX_TEXT) {
+      return new Response(JSON.stringify({ error: "Texte trop long pour l'analyse" }), { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
@@ -55,6 +60,9 @@ Analyse ces données et donne-moi:
 3. 🏦 Conseils trésorerie et BFR
 4. 📋 Points de vigilance fiscale belge
 5. 🎯 Plan d'action immédiat (ce mois-ci)`;
+
+    const refusal = await limitAiCall(auth);
+    if (refusal) return new Response(JSON.stringify({ error: refusal.error }), { status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron } from "../_shared/auth.ts";
+import { firmScope, type FirmScope } from "../_shared/firmAccess.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
       .from("invoices")
       .select(`
         id, invoice_number, due_date, total, client_id, created_by,
-        clients(company_name, email)
+        clients(company_name, email, created_by)
       `)
       .eq("status", "sent")
       .lte("due_date", todayStr);
@@ -46,7 +47,15 @@ Deno.serve(async (req) => {
 
     const results: { invoice: string; status: string; email?: string; level?: string }[] = [];
 
+    const scopes = new Map<string, FirmScope>();
     for (const inv of overdueInvoices || []) {
+      // Service role: never read or e-mail a client outside the invoice owner's firm.
+      const scope = scopes.get(inv.created_by) ?? await firmScope(supabase, inv.created_by);
+      scopes.set(inv.created_by, scope);
+      if (!scope.peers.has((inv as any).clients?.created_by)) {
+        results.push({ invoice: inv.invoice_number, status: "skipped_foreign_client" });
+        continue;
+      }
       const clientEmail = (inv as any).clients?.email;
       if (!clientEmail) {
         results.push({ invoice: inv.invoice_number, status: "skipped_no_email" });

@@ -1,5 +1,6 @@
 // Shared auth helpers for edge functions.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { needsSecondFactor } from "./mfa.ts";
 
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -8,7 +9,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   return r === 0;
 }
 
-/** Require a valid Supabase user JWT in the Authorization header. Returns the user id or a 401 Response. */
+/** Require a valid Supabase user JWT, opened with the second factor when the user has one. Returns the user id or a 401 Response. */
 export async function requireUser(req: Request): Promise<string | Response> {
   const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
   if (!authHeader?.toLowerCase().startsWith("bearer ")) {
@@ -27,6 +28,12 @@ export async function requireUser(req: Request): Promise<string | Response> {
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (needsSecondFactor(data.user.factors, token)) {
+      return new Response(JSON.stringify({ error: "Vérification en deux étapes requise" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });

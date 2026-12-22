@@ -134,6 +134,13 @@
       "when": 1797860278195,
       "tag": "0018_client_payment_overview",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797946678195,
+      "tag": "0019_security_hardening",
+      "breakpoints": true
     }
   ]
 }

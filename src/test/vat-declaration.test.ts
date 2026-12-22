@@ -79,7 +79,7 @@ describe("Advance payments (VA)", () => {
     expect([1, 2, 3, 4].map((q) => vaDueDate(2026, q))).toEqual(["2026-04-10", "2026-07-10", "2026-10-10", "2026-12-20"]);
   });
   it("VA mail includes amount, OGM and QR link", () => {
-    const e = buildVaEmail({ lang: "fr", clientName: "ACME", year: 2026, quarter: 2, amount: 500, dueDate: "2026-07-10", spfIban: "BE61679200400617", spfBic: "PCHQBEBB", ogm: "123456789002", qrUrl: "https://x/qr" });
+    const e = buildVaEmail({ lang: "fr", clientName: "ACME", year: 2026, quarter: 2, amount: 500, dueDate: "2026-07-10", spfIban: "BE61679200229117", spfBic: "PCHQBEBB", ogm: "123456789002", qrUrl: "https://x/qr" });
     expect(e.body).toContain("+++123/4567/89002+++");
     expect(e.body).toContain("https://x/qr");
     expect(e.body).toContain("10 juillet 2026");

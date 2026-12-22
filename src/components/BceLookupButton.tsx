@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Search, ChevronDown, Loader2, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorMessage } from "@/lib/functionError";
 
 interface BceLookupButtonProps {
   onExtracted: (data: Record<string, string>) => void;
@@ -53,7 +54,7 @@ export default function BceLookupButton({ onExtracted, initialNumber = "" }: Bce
         body: { enterprise_number: number.trim() },
       });
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(await functionErrorMessage(error));
       if (data?.error) throw new Error(data.error);
 
       const fields = data.extracted as Record<string, string>;

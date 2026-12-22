@@ -5,6 +5,7 @@ import { ProBadge } from "@/components/ProBadge";
 import { Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorMessage } from "@/lib/functionError";
 
 interface FinancialAdvisorProps {
   financialData: {
@@ -35,7 +36,7 @@ export default function FinancialAdvisor({ financialData }: FinancialAdvisorProp
         body: { financialData },
       });
 
-      if (response.error) throw response.error;
+      if (response.error) throw new Error(await functionErrorMessage(response.error));
 
       const text = typeof response.data === "string" ? response.data : response.data?.advice || JSON.stringify(response.data);
       setAdvice(text);

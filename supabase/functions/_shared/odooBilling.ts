@@ -1,4 +1,5 @@
 import { Odoo, normalizeVat } from "./odoo.ts";
+import { canReadReceipt, firmScope } from "./firmAccess.ts";
 // Structural client contract keeps this module testable outside Deno.
 type Admin = { from: (table: string) => any; storage: { from: (bucket: string) => any } };
 
@@ -61,6 +62,18 @@ export async function push(db: Admin, userId: string, invoiceId: string) {
   if (lineError) throw lineError;
   if (!lines?.length) throw new Error("La facture n'a aucune ligne");
 
+  // This runs with the service role: check that everything sent belongs to the caller's firm.
+  const scope = await firmScope(db, userId);
+  if (!inv.clients || !scope.peers.has(inv.clients.created_by)) throw new Error("Le client de cette facture ne fait pas partie de votre cabinet");
+  const expenseIds = lines.map((l: any) => l.expense_id).filter(Boolean);
+  let expenses: any[] = [];
+  if (expenseIds.length) {
+    const { data, error } = await db.from("expenses").select("created_by, document_path, document_name").in("id", expenseIds);
+    if (error) throw error;
+    expenses = data ?? [];
+    if (expenses.some((x) => !canReadReceipt(scope, x))) throw new Error("Un frais de cette facture ne fait pas partie de votre cabinet");
+  }
+
   const { s, odoo } = await loadOdoo(db, userId);
   if (!s.enabled) throw new Error("Activez la délégation à Odoo dans Réglages");
   if (!s.last_test_ok) throw new Error("Testez la connexion Odoo avant le transfert");
@@ -121,11 +134,9 @@ export async function push(db: Admin, userId: string, invoiceId: string) {
   if (mismatch) throw new Error("Brouillon transféré, mais son total diffère dans Odoo. Vérifiez-le avant validation.");
 
   // Attach rebilled-expense receipts
-  const expenseIds = lines.map((l: any) => l.expense_id).filter(Boolean);
   let attached = 0;
-  if (expenseIds.length && !existing.length) {
-    const { data: exps } = await db.from("expenses").select("document_path, document_name").in("id", expenseIds);
-    for (const x of exps ?? []) {
+  if (!existing.length) {
+    for (const x of expenses) {
       if (!x.document_path) continue;
       const { data: file } = await db.storage.from("expense-documents").download(x.document_path);
       if (!file) continue;

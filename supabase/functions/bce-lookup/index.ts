@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { requireUser } from "../_shared/auth.ts";
+import { limitAiCall } from "../_shared/aiLimit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -34,7 +35,12 @@ Deno.serve(async (req) => {
     }
 
     // Clean the number: remove dots and spaces
-    const cleanNumber = enterprise_number.replace(/[\.\s-]/g, "");
+    const cleanNumber = enterprise_number.replace(/^\s*BE/i, "").replace(/[\.\s-]/g, "");
+    if (!/^\d{9,10}$/.test(cleanNumber)) {
+      return new Response(JSON.stringify({ error: "Numéro d'entreprise invalide" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const refusal = await limitAiCall(auth);
+    if (refusal) return new Response(JSON.stringify({ error: refusal.error }), { status: refusal.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const bceUrl = `https://kbopub.economie.fgov.be/kbopub/zoeknummerform.html?lang=fr&nummer=${cleanNumber}&actionLu=Rechercher`;
     console.log("Scraping BCE URL:", bceUrl);

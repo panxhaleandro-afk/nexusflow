@@ -43,7 +43,7 @@ export default function FirmTeamCard() {
                 <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <Button className="gap-2" disabled={!email || action.isPending} onClick={() => run({ action: "invite", email, role: newRole, redirectTo: `${window.location.origin}/login` }, "Invitation envoyée")}>
+            <Button className="gap-2" disabled={!email || action.isPending} onClick={() => run({ action: "invite", email, role: newRole, redirectTo: `${window.location.origin}/login` }, "Invitation créée. La personne doit l'accepter dans NexusFlow.")}>
               <UserPlus className="h-4 w-4" /> Inviter
             </Button>
           </div>
@@ -53,6 +53,7 @@ export default function FirmTeamCard() {
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="flex-1">{m.email}</span>
+                {m.status === "invited" && <Badge variant="outline">En attente</Badge>}
                 {canManage ? (
                   <Select value={m.role} onValueChange={(v) => run({ action: "role", memberId: m.id, role: v }, "Rôle modifié")}>
                     <SelectTrigger className="w-40 h-8" aria-label={`Rôle de ${m.email}`}><SelectValue /></SelectTrigger>

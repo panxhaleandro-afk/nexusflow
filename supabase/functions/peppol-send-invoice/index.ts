@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireUser } from "../_shared/auth.ts";
 import { odooManagesInvoice } from "../_shared/odooHandoff.ts";
 
 const corsHeaders = {
@@ -203,15 +204,10 @@ Deno.serve(async (req) => {
       { global: { headers: { Authorization: authHeader } } },
     );
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: claimsErr } = await supabase.auth.getUser(token);
-    if (claimsErr || !userData?.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const userId = await requireUser(req);
+    if (userId instanceof Response) {
+      return new Response(userId.body, { status: userId.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const userId = userData.user.id;
 
     const body = await req.json().catch(() => ({}));
     const invoiceId = typeof body?.invoice_id === "string" ? body.invoice_id : null;
@@ -244,7 +240,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: profile, error: profErr } = await supabase
+    // The API key is not readable with the user's own rights.
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: profile, error: profErr } = await admin
       .from("company_profiles")
       .select("*")
       .eq("user_id", userId)

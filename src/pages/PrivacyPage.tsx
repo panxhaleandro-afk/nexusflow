@@ -17,7 +17,7 @@ export default function PrivacyPage() {
             NexusFlow SRL<br />
             Avenue Louise 65, 1050 Bruxelles, Belgique<br />
             Numéro d'entreprise : BCE 0XXX.XXX.XXX<br />
-            Email : <a href="mailto:info@nexusflow.be" className="text-primary hover:underline">info@nexusflow.be</a>
+            Email : <a href="mailto:info@b-entelechy.eu" className="text-primary hover:underline">info@b-entelechy.eu</a>
           </p>
 
           <h2>2. Données collectées</h2>
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
           </ul>
           <p>
             Pour exercer ces droits, contactez-nous à{" "}
-            <a href="mailto:privacy@nexusflow.be" className="text-primary hover:underline">privacy@nexusflow.be</a>.
+            <a href="mailto:info@b-entelechy.eu" className="text-primary hover:underline">info@b-entelechy.eu</a>.
             Nous répondrons dans un délai de 30 jours.
           </p>
 

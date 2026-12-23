@@ -113,7 +113,7 @@ export default function TermsPage() {
           <h2>13. Contact</h2>
           <p>
             Pour toute question relative aux présentes CGU :<br />
-            NexusFlow SRL — <a href="mailto:info@nexusflow.be" className="text-primary hover:underline">info@nexusflow.be</a><br />
+            NexusFlow SRL — <a href="mailto:info@b-entelechy.eu" className="text-primary hover:underline">info@b-entelechy.eu</a><br />
             Avenue Louise 65, 1050 Bruxelles, Belgique
           </p>
         </section>

@@ -24,4 +24,4 @@ Disallow: /onboarding
 Disallow: /select-plan
 Disallow: /reset-password
 
-Sitemap: https://nexusflow.be/sitemap.xml
+Sitemap: https://nexusflow.b-entelechy.eu/sitemap.xml

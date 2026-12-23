@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.23.8";
 import { requireUser } from "../_shared/auth.ts";
-import { brusselsDay } from "../_shared/documentRequests.ts";
+import { brusselsDay, DEFAULT_SITE } from "../_shared/documentRequests.ts";
 import { requestAction } from "../_shared/requestActions.ts";
 
 const id = z.string().uuid();
@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   if (!parsed.success) return json({ error: "Demande incomplète" }, 400);
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { code, ...reply } = await requestAction(db, uid, parsed.data, Deno.env.get("SITE_URL") ?? "https://nexusflow.be", brusselsDay(new Date()));
+    const { code, ...reply } = await requestAction(db, uid, parsed.data, Deno.env.get("SITE_URL") ?? DEFAULT_SITE, brusselsDay(new Date()));
     return json(reply, code);
   } catch (e) {
     console.error("document-requests:", (e as Error).message);

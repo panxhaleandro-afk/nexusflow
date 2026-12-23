@@ -47,6 +47,8 @@ export const formatDay = (day: string, lang: Lang) =>
 export const brusselsDay = (now: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Brussels" }).format(now);
 
 /** The key stays behind the "#", which a browser never sends to a server, so it does not end up in access logs. */
+/** The live site, for links in e-mails when SITE_URL is not set. */
+export const DEFAULT_SITE = "https://nexusflow.b-entelechy.eu";
 export const uploadLink = (site: string, token: string) => `${site.replace(/\/$/, "")}/depot#${token}`;
 export function newToken(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

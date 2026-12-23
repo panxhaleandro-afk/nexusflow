@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DOCUMENT_LISTS, followUp, formatDay, reminderMail, requestMail, uploadLink, type Lang } from "../../supabase/functions/_shared/documentRequests";
+import { DEFAULT_SITE, DOCUMENT_LISTS, followUp, formatDay, reminderMail, requestMail, uploadLink, type Lang } from "../../supabase/functions/_shared/documentRequests";
 import { sendDocumentReminders } from "../../supabase/functions/_shared/documentReminders";
 import { canHandleRequest, receiveFile, viewRequest } from "../../supabase/functions/_shared/clientUpload";
 import { checkUpload } from "../../supabase/functions/_shared/uploadType";
@@ -84,7 +84,7 @@ describe("texts", () => {
   it("offers every standard list in three languages", () => {
     for (const list of Object.values(DOCUMENT_LISTS)) for (const item of list.items) expect([item.fr, item.nl, item.en].every(Boolean)).toBe(true);
   });
-  it("keeps the key behind the #, which browsers do not send", () => expect(uploadLink("https://nexusflow.be", "abc")).toBe("https://nexusflow.be/depot#abc"));
+  it("keeps the key behind the #, which browsers do not send", () => expect(uploadLink(DEFAULT_SITE, "abc")).toBe("https://nexusflow.b-entelechy.eu/depot#abc"));
 });
 
 const NOW = new Date("2027-01-12T07:00:00Z");
@@ -100,7 +100,7 @@ const tables = (req: Row = request()): Record<string, Row[]> => ({
 });
 let http: ReturnType<typeof vi.fn>;
 beforeEach(() => { http = vi.fn(async () => new Response(JSON.stringify({ id: "m1" }), { status: 200 })); });
-const run = (db: unknown, now = NOW) => sendDocumentReminders({ db, http: http as never, apiKey: "k", now }, "https://nexusflow.be");
+const run = (db: unknown, now = NOW) => sendDocumentReminders({ db, http: http as never, apiKey: "k", now }, "https://nexusflow.b-entelechy.eu");
 
 describe("automatic reminders", () => {
   it("asks only for what is missing and links the mail to the request", async () => {
@@ -108,7 +108,7 @@ describe("automatic reminders", () => {
     expect(await run(db)).toEqual({ sent: 1, failed: 0 });
     const mail = db.tables.client_correspondence[0];
     expect(mail).toMatchObject({ status: "sent", document_request_id: "q1", client_id: "c1", recipient_email: "client@one.be" });
-    expect(mail.body).toContain("Relevés"); expect(mail.body).not.toContain("Ventes"); expect(mail.body).toContain("https://nexusflow.be/depot#tok");
+    expect(mail.body).toContain("Relevés"); expect(mail.body).not.toContain("Ventes"); expect(mail.body).toContain("https://nexusflow.b-entelechy.eu/depot#tok");
   });
   it("never sends the same reminder twice", async () => {
     const db = fakeDb(tables());

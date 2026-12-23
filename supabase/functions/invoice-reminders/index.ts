@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireCron } from "../_shared/auth.ts";
 import { firmOwnerFor, firmScope, type FirmScope } from "../_shared/firmAccess.ts";
 import { sendDocumentReminders } from "../_shared/documentReminders.ts";
+import { DEFAULT_SITE } from "../_shared/documentRequests.ts";
 import { sendMail } from "../_shared/mailer.ts";
 import { takeMail, verifiedSender } from "../_shared/clientMail.ts";
 import { fetchAll } from "../_shared/fetchAll.ts";
@@ -29,7 +30,7 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   // The same daily run reminds clients of missing documents. Neither part may stop the other.
-  const documentReminders = () => sendDocumentReminders({ db: supabase, http: fetch, apiKey: Deno.env.get("RESEND_API_KEY") }, Deno.env.get("SITE_URL") ?? "https://nexusflow.be")
+  const documentReminders = () => sendDocumentReminders({ db: supabase, http: fetch, apiKey: Deno.env.get("RESEND_API_KEY") }, Deno.env.get("SITE_URL") ?? DEFAULT_SITE)
     .catch((e) => { console.error("document reminders:", (e as Error).message); return { error: "failed" }; });
 
   try {

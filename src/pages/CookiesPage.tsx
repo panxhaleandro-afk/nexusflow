@@ -108,7 +108,7 @@ export default function CookiesPage() {
           <h2>5. Contact</h2>
           <p>
             Pour toute question relative à notre utilisation des cookies :<br />
-            <a href="mailto:privacy@nexusflow.be" className="text-primary hover:underline">privacy@nexusflow.be</a>
+            <a href="mailto:info@b-entelechy.eu" className="text-primary hover:underline">info@b-entelechy.eu</a>
           </p>
         </section>
       </main>

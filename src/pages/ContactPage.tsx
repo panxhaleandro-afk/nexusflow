@@ -116,7 +116,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <p className="font-semibold text-foreground">Email</p>
-                  <p className="text-sm text-muted-foreground">info@nexusflow.be</p>
+                  <p className="text-sm text-muted-foreground">info@b-entelechy.eu</p>
                 </div>
               </div>
               <div className="flex items-start gap-4">

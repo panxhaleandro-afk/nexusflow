@@ -1467,7 +1467,6 @@ export type Database = {
       invoice_lines: {
         Row: {
           advance_origin_id: string | null
-          billing_period: string | null
           created_at: string
           description: string
           expense_id: string | null
@@ -1485,7 +1484,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           advance_origin_id?: string | null
-          billing_period?: string | null
           created_at?: string
           description: string
           expense_id?: string | null
@@ -1502,7 +1500,6 @@ export type Database = {
         }
         Update: {
           advance_origin_id?: string | null
-          billing_period?: string | null
           created_at?: string
           description?: string
           expense_id?: string | null
@@ -1614,13 +1611,11 @@ export type Database = {
           peppol_id: string | null
           peppol_message_id: string | null
           peppol_sent_at: string | null
-          reminder_error: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
           updated_at: string
           vat_amount: number
-          zero_vat_reason: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1650,13 +1645,11 @@ export type Database = {
           peppol_id?: string | null
           peppol_message_id?: string | null
           peppol_sent_at?: string | null
-          reminder_error?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
           updated_at?: string
           vat_amount?: number
-          zero_vat_reason?: string | null
         }
         Update: {
           client_id?: string
@@ -1685,13 +1678,11 @@ export type Database = {
           peppol_id?: string | null
           peppol_message_id?: string | null
           peppol_sent_at?: string | null
-          reminder_error?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
           updated_at?: string
           vat_amount?: number
-          zero_vat_reason?: string | null
         }
         Relationships: [
           {
@@ -2413,7 +2404,6 @@ export type Database = {
           end_time: string | null
           hourly_rate: number | null
           id: string
-          invoice_id: string | null
           invoiced: boolean
           invoiced_at: string | null
           is_test_data: boolean
@@ -2436,7 +2426,6 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
-          invoice_id?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           is_test_data?: boolean
@@ -2458,7 +2447,6 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
-          invoice_id?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           is_test_data?: boolean
@@ -2467,13 +2455,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "time_entries_invoice_id_fkey"
-            columns: ["invoice_id"]
-            isOneToOne: false
-            referencedRelation: "invoices"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "time_entries_client_id_fkey"
             columns: ["client_id"]
@@ -2694,15 +2675,6 @@ export type Database = {
       }
       client_payment_overview: { Args: { _client_id?: string }; Returns: Json }
       count_test_data: { Args: Record<PropertyKey, never>; Returns: Json }
-      create_invoice: {
-        Args: {
-          _expense_ids?: string[]
-          _invoice: Json
-          _lines: Json
-          _time_ids?: string[]
-        }
-        Returns: Json
-      }
       firm_managed_user_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]

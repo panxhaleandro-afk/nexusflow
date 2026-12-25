@@ -87,6 +87,25 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage: {
+        Row: {
+          calls: number
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls?: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aml_assessments: {
         Row: {
           answers: NonNullable<Json>
@@ -1467,6 +1486,7 @@ export type Database = {
       invoice_lines: {
         Row: {
           advance_origin_id: string | null
+          billing_period: string | null
           created_at: string
           description: string
           expense_id: string | null
@@ -1484,6 +1504,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           advance_origin_id?: string | null
+          billing_period?: string | null
           created_at?: string
           description: string
           expense_id?: string | null
@@ -1500,6 +1521,7 @@ export type Database = {
         }
         Update: {
           advance_origin_id?: string | null
+          billing_period?: string | null
           created_at?: string
           description?: string
           expense_id?: string | null
@@ -1611,11 +1633,13 @@ export type Database = {
           peppol_id: string | null
           peppol_message_id: string | null
           peppol_sent_at: string | null
+          reminder_error: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
           updated_at: string
           vat_amount: number
+          zero_vat_reason: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1645,11 +1669,13 @@ export type Database = {
           peppol_id?: string | null
           peppol_message_id?: string | null
           peppol_sent_at?: string | null
+          reminder_error?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
           updated_at?: string
           vat_amount?: number
+          zero_vat_reason?: string | null
         }
         Update: {
           client_id?: string
@@ -1678,11 +1704,13 @@ export type Database = {
           peppol_id?: string | null
           peppol_message_id?: string | null
           peppol_sent_at?: string | null
+          reminder_error?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
           updated_at?: string
           vat_amount?: number
+          zero_vat_reason?: string | null
         }
         Relationships: [
           {
@@ -2404,6 +2432,7 @@ export type Database = {
           end_time: string | null
           hourly_rate: number | null
           id: string
+          invoice_id: string | null
           invoiced: boolean
           invoiced_at: string | null
           is_test_data: boolean
@@ -2426,6 +2455,7 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
+          invoice_id?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           is_test_data?: boolean
@@ -2447,6 +2477,7 @@ export type Database = {
           end_time?: string | null
           hourly_rate?: number | null
           id?: string
+          invoice_id?: string | null
           invoiced?: boolean
           invoiced_at?: string | null
           is_test_data?: boolean
@@ -2460,6 +2491,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
@@ -2674,7 +2712,20 @@ export type Database = {
         Returns: undefined
       }
       client_payment_overview: { Args: { _client_id?: string }; Returns: Json }
+      consume_ai_quota: {
+        Args: { _limit: number; _user: string }
+        Returns: boolean
+      }
       count_test_data: { Args: Record<PropertyKey, never>; Returns: Json }
+      create_invoice: {
+        Args: {
+          _expense_ids?: string[]
+          _invoice: Json
+          _lines: Json
+          _time_ids?: string[]
+        }
+        Returns: Json
+      }
       firm_managed_user_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -2709,6 +2760,16 @@ export type Database = {
           id: string
         }[]
       }
+      mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean }
+      my_firm_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          firm_name: string
+          id: string
+          invited_by: string
+          role: string
+        }[]
+      }
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
       next_po_number: { Args: { _user_id: string }; Returns: string }
@@ -2736,6 +2797,10 @@ export type Database = {
         Returns: {
           deleted_user_ids: string[]
         }[]
+      }
+      respond_firm_invitation: {
+        Args: { _accept: boolean; _id: string }
+        Returns: undefined
       }
       user_firm_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
     }

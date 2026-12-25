@@ -110,7 +110,7 @@ END; $$;
 CREATE TRIGGER trg_guard_request_document BEFORE INSERT OR UPDATE ON public.documents
   FOR EACH ROW EXECUTE FUNCTION public.guard_request_document();
 
--- 5. The same rules for logged e-mails as in 0023, now also for the link to a request.
+-- 5. The same rules for logged e-mails as in 0024, now also for the link to a request.
 CREATE OR REPLACE FUNCTION public.guard_correspondence()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE

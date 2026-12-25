@@ -2,6 +2,12 @@ export function odooManagesInvoice(enabled: boolean, invoice: { odoo_move_id?: n
   return enabled || !!invoice.odoo_move_id;
 }
 
+// Odoo owns the status of invoices it holds, and issues the drafts of a delegating firm.
+// Invoices already issued in NexusFlow and never linked stay editable, so they can be marked paid.
+export function odooLocksInvoiceStatus(enabled: boolean, invoice: { odoo_move_id?: number | null; status?: string | null }) {
+  return !!invoice.odoo_move_id || (enabled && invoice.status === "draft");
+}
+
 export function monthlyOdooTransferEnabled(settings: { enabled?: boolean; monthly_auto_transfer?: boolean; last_test_ok?: boolean } | null) {
   return settings?.enabled === true && settings.monthly_auto_transfer === true && settings.last_test_ok === true;
 }

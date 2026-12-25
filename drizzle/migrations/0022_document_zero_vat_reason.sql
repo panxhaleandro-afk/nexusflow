@@ -1,0 +1,1 @@
+COMMENT ON COLUMN public.invoices.zero_vat_reason IS 'Motif de TVA à 0 % requis pour la facturation électronique.';

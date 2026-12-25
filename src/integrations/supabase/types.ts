@@ -87,6 +87,25 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage: {
+        Row: {
+          calls: number
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls?: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aml_assessments: {
         Row: {
           answers: NonNullable<Json>
@@ -2549,17 +2568,17 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "time_entries_invoice_id_fkey"
-            columns: ["invoice_id"]
-            isOneToOne: false
-            referencedRelation: "invoices"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "time_entries_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
           {
@@ -2774,6 +2793,10 @@ export type Database = {
         Returns: undefined
       }
       client_payment_overview: { Args: { _client_id?: string }; Returns: Json }
+      consume_ai_quota: {
+        Args: { _limit: number; _user: string }
+        Returns: boolean
+      }
       count_test_data: { Args: Record<PropertyKey, never>; Returns: Json }
       create_invoice: {
         Args: {
@@ -2822,6 +2845,16 @@ export type Database = {
           id: string
         }[]
       }
+      mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean }
+      my_firm_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          firm_name: string
+          id: string
+          invited_by: string
+          role: string
+        }[]
+      }
       next_credit_note_number: { Args: { _user_id: string }; Returns: string }
       next_invoice_number: { Args: { _user_id: string }; Returns: string }
       next_po_number: { Args: { _user_id: string }; Returns: string }
@@ -2849,6 +2882,10 @@ export type Database = {
         Returns: {
           deleted_user_ids: string[]
         }[]
+      }
+      respond_firm_invitation: {
+        Args: { _accept: boolean; _id: string }
+        Returns: undefined
       }
       user_firm_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
     }

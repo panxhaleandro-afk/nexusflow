@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { monthlyOdooTransferEnabled, odooManagesInvoice } from "../../supabase/functions/_shared/odooHandoff";
+import { monthlyOdooTransferEnabled, odooLocksInvoiceStatus, odooManagesInvoice } from "../../supabase/functions/_shared/odooHandoff";
 import { push, transferPendingDrafts } from "../../supabase/functions/_shared/odooBilling";
 
 const mock = vi.hoisted(() => ({ call: vi.fn(), search: vi.fn() }));
@@ -56,6 +56,14 @@ describe("Optional Odoo draft handoff", () => {
     expect(monthlyOdooTransferEnabled({ enabled: false, monthly_auto_transfer: true, last_test_ok: true })).toBe(false);
     expect(monthlyOdooTransferEnabled({ enabled: true, monthly_auto_transfer: true, last_test_ok: false })).toBe(false);
     expect(monthlyOdooTransferEnabled({ enabled: true, monthly_auto_transfer: true, last_test_ok: true })).toBe(true);
+  });
+  it("keeps unlinked issued invoices payable locally when Odoo is delegated", () => {
+    expect(odooLocksInvoiceStatus(true, { status: "sent" })).toBe(false);
+    expect(odooLocksInvoiceStatus(true, { status: "paid", odoo_move_id: null })).toBe(false);
+    expect(odooLocksInvoiceStatus(true, { status: "draft" })).toBe(true);
+    expect(odooLocksInvoiceStatus(true, { status: "sent", odoo_move_id: 42 })).toBe(true);
+    expect(odooLocksInvoiceStatus(false, { status: "sent", odoo_move_id: 42 })).toBe(true);
+    expect(odooLocksInvoiceStatus(false, { status: "draft" })).toBe(false);
   });
   it("leaves local billing optional but keeps linked invoices under Odoo", () => {
     expect(odooManagesInvoice(false, {})).toBe(false);

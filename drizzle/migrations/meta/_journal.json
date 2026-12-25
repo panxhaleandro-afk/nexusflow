@@ -159,15 +159,22 @@
     {
       "idx": 22,
       "version": "7",
-      "when": 1797941182000,
-      "tag": "0022_work_follow_up",
+      "when": 1798202605608,
+      "tag": "0022_document_zero_vat_reason",
       "breakpoints": true
     },
     {
       "idx": 23,
       "version": "7",
-      "when": 1797944014000,
-      "tag": "0023_client_email",
+      "when": 1798202700000,
+      "tag": "0023_work_follow_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798202760000,
+      "tag": "0024_client_email",
       "breakpoints": true
     }
   ]

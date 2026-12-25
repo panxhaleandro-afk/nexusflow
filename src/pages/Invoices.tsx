@@ -60,7 +60,7 @@ import MonthlyBillingCalendar from "@/components/MonthlyBillingCalendar";
 import { OdooInvoiceButton } from "@/components/OdooInvoiceButton";
 import { pendingDraftInvoices } from "@/lib/draftInvoiceReminders";
 import { useOdooDelegation } from "@/hooks/useOdooDelegation";
-import { odooManagesInvoice } from "../../supabase/functions/_shared/odooHandoff";
+import { odooManagesInvoice, odooLocksInvoiceStatus } from "../../supabase/functions/_shared/odooHandoff";
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-600 border-slate-200",
@@ -131,6 +131,9 @@ function formatCurrency(amount: number) {
 export default function Invoices() {
   const { data: odooDelegated = false, isLoading: odooLoading, isError: odooError } = useOdooDelegation();
   const managedByOdoo = (invoice: { odoo_move_id?: number | null }) => odooLoading || odooError || odooManagesInvoice(odooDelegated, invoice);
+  // While the setting is unknown, assume delegation so a draft is never issued locally by mistake.
+  const odooAssumed = odooLoading || odooError || odooDelegated;
+  const statusLockedByOdoo = (invoice: { odoo_move_id?: number | null; status?: string | null }) => odooLocksInvoiceStatus(odooAssumed, invoice);
   const { isFreemium } = useSubscription();
   const { data: invoices = [], isLoading } = useInvoices();
   const { data: entries = [] } = useTimeEntries();
@@ -768,7 +771,7 @@ export default function Invoices() {
                       <TableCell>{inv.clients?.company_name || "—"}</TableCell>
                       <TableCell>{format(new Date(inv.issue_date), "dd/MM/yyyy")}</TableCell>
                       <TableCell>
-                        <Select disabled={managedByOdoo(inv)} value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
+                        <Select disabled={statusLockedByOdoo(inv)} value={inv.status} onValueChange={(v) => handleStatusChange(inv.id, v)}>
                           <SelectTrigger className="w-32 h-8 text-xs rounded-full border shadow-sm hover:shadow transition-shadow">
                             <span className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full ${statusDots[inv.status]}`} />
@@ -777,7 +780,7 @@ export default function Invoices() {
                           </SelectTrigger>
                           <SelectContent>
                             {["draft", "sent", "paid", "cancelled"].map((s) => (
-                              <SelectItem key={s} value={s}>
+                              <SelectItem key={s} value={s} disabled={s === "draft" && odooAssumed && inv.status !== "draft"}>
                                 <span className="flex items-center gap-1.5">
                                   <span className={`h-2 w-2 rounded-full ${statusDots[s]}`} />
                                   {s.charAt(0).toUpperCase() + s.slice(1)}

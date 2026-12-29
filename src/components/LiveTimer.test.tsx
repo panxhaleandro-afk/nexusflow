@@ -17,7 +17,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 it("bills the full hour when the browser held back every tick", () => {
   show();
   vi.setSystemTime(START + 3600_000); // the clock moved, no interval fired
-  fireEvent.click(screen.getByRole("button", { name: "Stop timer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Arrêter le chronomètre" }));
   expect(onStop).toHaveBeenCalledWith({ seconds: 3600, clientId: "c", description: "Conseil", hourlyRate: null });
 });
 
@@ -32,12 +32,12 @@ it("shows the time since the start, also after a reload", () => {
 it("uses the client's last rate, unless the user types another one", () => {
   suggestion.rate = 95;
   const view = show();
-  expect(screen.getByLabelText("Hourly rate (€)")).toHaveValue(95);
-  fireEvent.click(screen.getByRole("button", { name: "Stop timer" }));
+  expect(screen.getByLabelText("Taux horaire (€)")).toHaveValue(95);
+  fireEvent.click(screen.getByRole("button", { name: "Arrêter le chronomètre" }));
   expect(onStop.mock.calls[0][0].hourlyRate).toBe(95);
   view.unmount();
   show({ ...timer, hourlyRate: "120" });
-  fireEvent.click(screen.getByRole("button", { name: "Stop timer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Arrêter le chronomètre" }));
   expect(onStop.mock.calls[1][0].hourlyRate).toBe(120);
 });
 

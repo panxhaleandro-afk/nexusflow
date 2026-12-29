@@ -1,3 +1,5 @@
+import type { Database } from "@/integrations/supabase/types";
+
 /** Simplified deadline workflow: 5 steps. DB enum values are reused. */
 export const WORKFLOW = ["pending", "in_progress", "documents_received", "completed", "filed"] as const;
 export type WorkflowStatus = (typeof WORKFLOW)[number];
@@ -52,3 +54,39 @@ export function statusAfterDocument(s: string): WorkflowStatus | null {
   const n = normalizeStatus(s);
   return n === "pending" || n === "in_progress" ? "documents_received" : null;
 }
+
+/** The columns to save for a new status. */
+export const statusChange = (completedAt: string | null, status: WorkflowStatus) =>
+  ({ status, completed_at: isDone(status) ? completedAt ?? new Date().toISOString() : null });
+
+export const CATEGORY_LABELS: Record<Database["public"]["Enums"]["deadline_category"], string> = {
+  vat_return: "Déclaration TVA",
+  income_tax: "Impôt des personnes physiques",
+  corporate_tax: "Impôt des sociétés",
+  annual_accounts: "Comptes annuels",
+  payroll: "Paie",
+  social_contributions: "Cotisations sociales",
+  advance_payment: "Versement anticipé",
+  other: "Autre",
+};
+
+export const PRIORITY_LABELS: Record<Database["public"]["Enums"]["deadline_priority"], string> = {
+  low: "Basse", medium: "Moyenne", high: "Haute", urgent: "Urgente",
+};
+
+export const INTERVAL_LABELS: Record<string, string> = { monthly: "Chaque mois", quarterly: "Chaque trimestre", yearly: "Chaque année" };
+
+export const TASK_STATUS_LABELS: Record<Database["public"]["Enums"]["task_status"], string> = {
+  todo: "À faire", in_progress: "En cours", blocked: "Bloqué", done: "Terminé",
+};
+
+export const MANDATE_LABELS: Record<Database["public"]["Enums"]["mandate_type"], string> = {
+  vat_returns: "Déclarations TVA",
+  income_tax: "Impôt des personnes physiques",
+  corporate_tax: "Impôt des sociétés",
+  annual_accounts: "Comptes annuels",
+  payroll: "Paie",
+  bookkeeping: "Comptabilité",
+  advisory: "Conseil",
+  other: "Autre",
+};

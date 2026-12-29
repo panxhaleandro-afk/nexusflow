@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://nexusflow.be/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://nexusflow.be/about</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nexusflow.be/pricing</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://nexusflow.be/contact</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://nexusflow.be/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://nexusflow.be/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://nexusflow.be/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://nexusflow.be/login</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://nexusflow.be/signup</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://nexusflow.be/status</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/about</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/pricing</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/contact</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/cookies</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/login</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/signup</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://nexusflow.b-entelechy.eu/status</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
 </urlset>

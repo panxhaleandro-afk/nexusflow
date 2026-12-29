@@ -1,9 +1,6 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-
+import { useState, useMemo } from "react";
 import {
   useTimeEntries,
-  useCreateTimeEntry,
-  useUpdateTimeEntry,
   useDeleteTimeEntry,
   useMarkAsInvoiced,
   useToggleInvoiced,
@@ -13,17 +10,13 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { canApproveTime } from "@/lib/roles";
 import { APPROVAL_LABELS, isInvoiceableTimeEntry, type ApprovalStatus } from "@/lib/timeApproval";
 import { useClients } from "@/hooks/useClients";
-import { useClientMandates } from "@/hooks/useClients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -52,11 +45,14 @@ import {
   endOfMonth,
   parseISO,
 } from "date-fns";
+import { fr } from "date-fns/locale";
 import {
   Plus,
   Play,
+  CalendarDays,
   CalendarIcon,
   Clock,
+  List,
   Trash2,
   Pencil,
   CheckCircle2,
@@ -67,248 +63,21 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
-import LiveTimer, { type TimerResult } from "@/components/LiveTimer";
-import { useAuth } from "@/contexts/AuthContext";
-import { loadTimer, saveTimer, timerKey, type RunningTimer } from "@/lib/timer";
+import TimeEntryDialog from "@/components/TimeEntryDialog";
+import WeekTimesheet from "@/components/WeekTimesheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTimer } from "@/contexts/TimerContext";
+import { MANDATE_LABELS } from "@/lib/deadlineStatus";
+import { formatMinutes } from "@/lib/myWork";
 import { useUserPreference } from "@/hooks/useUserPreference";
 import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 import { generateTimesheetPdf } from "@/lib/generateTimesheetPdf";
 
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 
-const mandateTypeLabels: Record<MandateType, string> = {
-  vat_returns: "VAT Returns",
-  income_tax: "Income Tax",
-  corporate_tax: "Corporate Tax",
-  annual_accounts: "Annual Accounts",
-  payroll: "Payroll",
-  bookkeeping: "Bookkeeping",
-  advisory: "Advisory",
-  other: "Other",
-};
-
-function formatDuration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${h}h ${m.toString().padStart(2, "0")}m`;
-}
-
 function calcAmount(durationMinutes: number, hourlyRate: number | null) {
   if (!hourlyRate) return null;
   return (durationMinutes / 60) * hourlyRate;
-}
-
-// Manual entry dialog
-function ManualEntryDialog({
-  open,
-  onOpenChange,
-  entry,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  entry?: any;
-}) {
-  const createEntry = useCreateTimeEntry();
-  const updateEntry = useUpdateTimeEntry();
-  const { data: clients = [] } = useClients();
-  const { toast } = useToast();
-  const isEdit = !!entry;
-  const [date, setDate] = useState<Date>(new Date());
-  const [selectedClient, setSelectedClient] = useState("");
-  const [hours, setHours] = useState("0");
-  const [minutes, setMinutes] = useState("30");
-  const [description, setDescription] = useState("");
-  const [billable, setBillable] = useState(true);
-  const [hourlyRate, setHourlyRate] = useState("");
-
-  const { data: mandates = [] } = useClientMandates(selectedClient || undefined);
-  const [selectedMandate, setSelectedMandate] = useState("");
-
-  // Initialize / reset state when dialog opens or entry changes
-  useEffect(() => {
-    if (!open) return;
-    if (entry) {
-      setDate(parseISO(entry.date));
-      setSelectedClient(entry.client_id || "");
-      setSelectedMandate(entry.mandate_id || "");
-      const total = entry.duration_minutes || 0;
-      setHours(String(Math.floor(total / 60)));
-      setMinutes(String(total % 60));
-      setDescription(entry.description || "");
-      setBillable(!!entry.billable);
-      setHourlyRate(entry.hourly_rate != null ? String(entry.hourly_rate) : "");
-    } else {
-      setDate(new Date());
-      setSelectedClient("");
-      setSelectedMandate("");
-      setHours("0");
-      setMinutes("30");
-      setDescription("");
-      setBillable(true);
-      setHourlyRate("");
-    }
-  }, [open, entry]);
-
-  // Reset mandate when client changes manually (not on initial load with entry)
-  const initialClientRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (initialClientRef.current === null) {
-      initialClientRef.current = selectedClient;
-      return;
-    }
-    if (initialClientRef.current !== selectedClient) {
-      setSelectedMandate("");
-      initialClientRef.current = selectedClient;
-    }
-  }, [selectedClient]);
-
-  const liveAmount = useMemo(() => {
-    if (!billable || !hourlyRate) return null;
-    const totalMin = (parseInt(hours) || 0) * 60 + (parseInt(minutes) || 0);
-    if (totalMin <= 0) return null;
-    return (totalMin / 60) * parseFloat(hourlyRate);
-  }, [hours, minutes, hourlyRate, billable]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const totalMinutes = parseInt(hours) * 60 + parseInt(minutes);
-    if (totalMinutes <= 0) {
-      toast({ title: "Duration must be greater than 0", variant: "destructive" });
-      return;
-    }
-    const payload = {
-      date: format(date, "yyyy-MM-dd"),
-      duration_minutes: totalMinutes,
-      description: description || null,
-      client_id: selectedClient || null,
-      mandate_id: selectedMandate || null,
-      billable,
-      hourly_rate: hourlyRate ? parseFloat(hourlyRate) : null,
-    };
-    try {
-      if (isEdit) {
-        await updateEntry.mutateAsync({ id: entry.id, ...payload });
-        toast({ title: "Saisie mise à jour" });
-      } else {
-        await createEntry.mutateAsync(payload);
-        toast({ title: "Time entry added" });
-      }
-      onOpenChange(false);
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
-    }
-  };
-
-  const isPending = createEntry.isPending || updateEntry.isPending;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Modifier la saisie" : "Log Time"}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label>Date</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className={cn("w-full justify-start text-left font-normal")}>
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {format(date, "PPP")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(d) => d && setDate(d)}
-                  initialFocus
-                  className={cn("p-3 pointer-events-auto")}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          <div className="grid gap-4 grid-cols-2">
-            <div className="space-y-2">
-              <Label>Hours</Label>
-              <Input type="number" min="0" max="24" value={hours} onChange={(e) => setHours(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label>Minutes</Label>
-              <Input type="number" min="0" max="59" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Client</Label>
-            <Select value={selectedClient || "none"} onValueChange={(v) => setSelectedClient(v === "none" ? "" : v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select client" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">No client</SelectItem>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {selectedClient && mandates.length > 0 && (
-            <div className="space-y-2">
-              <Label>Mandate</Label>
-              <Select value={selectedMandate || "none"} onValueChange={(v) => setSelectedMandate(v === "none" ? "" : v)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select mandate" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No mandate</SelectItem>
-                  {mandates.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {mandateTypeLabels[m.mandate_type as MandateType]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label>Description</Label>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What did you work on?" />
-          </div>
-
-          <div className="grid gap-4 grid-cols-2">
-            <div className="flex items-center gap-2">
-              <Checkbox checked={billable} onCheckedChange={(v) => setBillable(!!v)} />
-              <Label className="cursor-pointer">Billable</Label>
-            </div>
-            <div className="space-y-2">
-              <Label>Hourly rate (€)</Label>
-              <Input type="number" step="0.01" min="0" value={hourlyRate} onChange={(e) => setHourlyRate(e.target.value)} placeholder="0.00" />
-            </div>
-          </div>
-
-          {liveAmount !== null && (
-            <div className="rounded-md border border-primary/20 bg-primary/5 p-3 flex items-center justify-between">
-              <span className="text-sm font-medium text-muted-foreground">Amount to invoice</span>
-              <span className="text-lg font-bold text-primary">€{liveAmount.toFixed(2)}</span>
-            </div>
-          )}
-
-          <div className="flex gap-2 pt-2">
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "Saving…" : isEdit ? "Enregistrer" : "Save entry"}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 // Per-client invoice recap
@@ -317,7 +86,7 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
 
   const byClient = uninvoiced.reduce((acc: Record<string, { name: string; totalMin: number; totalAmount: number; ids: string[] }>, e: any) => {
     const cid = e.client_id;
-    if (!acc[cid]) acc[cid] = { name: e.clients?.company_name || "Unknown", totalMin: 0, totalAmount: 0, ids: [] };
+    if (!acc[cid]) acc[cid] = { name: e.clients?.company_name || "Inconnu", totalMin: 0, totalAmount: 0, ids: [] };
     acc[cid].totalMin += e.duration_minutes || 0;
     acc[cid].totalAmount += calcAmount(e.duration_minutes || 0, e.hourly_rate) || 0;
     acc[cid].ids.push(e.id);
@@ -335,7 +104,7 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-          <Receipt className="h-4 w-4" /> To Invoice
+          <Receipt className="h-4 w-4" /> À facturer
         </CardTitle>
         <span className="text-sm font-bold">€{grandTotal.toFixed(2)}</span>
       </CardHeader>
@@ -345,13 +114,13 @@ function InvoiceRecap({ entries, onMarkInvoiced }: { entries: any[]; onMarkInvoi
             <div className="space-y-0.5">
               <p className="text-sm font-medium">{c.name}</p>
               <p className="text-xs text-muted-foreground">
-                {formatDuration(c.totalMin)} · {c.ids.length} {c.ids.length === 1 ? "entry" : "entries"}
+                {formatMinutes(c.totalMin)} · {c.ids.length} {c.ids.length === 1 ? "saisie" : "saisies"}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold">€{c.totalAmount.toFixed(2)}</span>
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onMarkInvoiced(c.ids)}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Mark invoiced
+                <CheckCircle2 className="h-3.5 w-3.5" /> Marquer facturé
               </Button>
             </div>
           </div>
@@ -365,7 +134,6 @@ export default function TimeTracking() {
   const { toast } = useToast();
   const { data: clients = [] } = useClients();
   const { data: companyProfile } = useCompanyProfile();
-  const createEntry = useCreateTimeEntry();
   const deleteEntry = useDeleteTimeEntry();
   const markInvoiced = useMarkAsInvoiced();
   const toggleInvoiced = useToggleInvoiced();
@@ -382,22 +150,10 @@ export default function TimeTracking() {
   };
   const [exportingPdf, setExportingPdf] = useState(false);
 
-  const { user } = useAuth();
-  const userId = user?.id;
-  const [timer, setTimer] = useState<RunningTimer | null>(null);
-  useEffect(() => {
-    if (!userId) return;
-    setTimer(loadTimer(userId));
-    // Follow a timer started, changed or stopped in another tab.
-    const sync = (e: StorageEvent) => { if (e.key === timerKey(userId)) setTimer(loadTimer(userId)); };
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, [userId]);
-  const updateTimer = (next: RunningTimer | null) => {
-    setTimer(next);
-    if (userId) saveTimer(userId, next);
-  };
+  const { timer, start: startTimer } = useTimer();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [defaults, setDefaults] = useState<{ date: string; clientId: string } | null>(null);
+  const [view, setView] = useUserPreference<"list" | "week">("tt:view", "list");
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
   const [viewRange, setViewRange] = useUserPreference<"week" | "month" | "all" | "custom">("tt:viewRange", "all");
   const [customFrom, setCustomFrom] = useState<Date | undefined>(startOfMonth(new Date()));
@@ -474,42 +230,21 @@ export default function TimeTracking() {
     .filter((e: any) => e.billable && e.hourly_rate)
     .reduce((sum: number, e: any) => sum + ((e.duration_minutes || 0) / 60) * (e.hourly_rate || 0), 0);
 
-  const handleTimerStop = async ({ seconds, clientId, description, hourlyRate }: TimerResult) => {
-    const durationMinutes = Math.max(1, Math.round(seconds / 60));
-    try {
-      await createEntry.mutateAsync({
-        date: format(new Date(), "yyyy-MM-dd"),
-        duration_minutes: durationMinutes,
-        description: description || null,
-        client_id: clientId && clientId !== "none" ? clientId : null,
-        billable: true,
-        hourly_rate: hourlyRate,
-      });
-      updateTimer(null);
-      toast({
-        title: `Logged ${formatDuration(durationMinutes)}`,
-        description: hourlyRate === null ? "No hourly rate: add one, or this entry will not be invoiced." : undefined,
-      });
-    } catch {
-      toast({ title: "Error saving time entry", description: "The timer is still running.", variant: "destructive" });
-    }
-  };
-
   const handleDelete = async (id: string) => {
     try {
       await deleteEntry.mutateAsync(id);
-      toast({ title: "Entry deleted" });
+      toast({ title: "Saisie supprimée" });
     } catch {
-      toast({ title: "Error deleting entry", variant: "destructive" });
+      toast({ title: "Suppression impossible", variant: "destructive" });
     }
   };
 
   const handleMarkInvoiced = async (ids: string[]) => {
     try {
       await markInvoiced.mutateAsync(ids);
-      toast({ title: `${ids.length} entries marked as invoiced` });
+      toast({ title: `${ids.length} saisie(s) marquée(s) comme facturée(s)` });
     } catch {
-      toast({ title: "Error marking entries", variant: "destructive" });
+      toast({ title: "Modification impossible", variant: "destructive" });
     }
   };
 
@@ -534,7 +269,7 @@ export default function TimeTracking() {
         viewRange === "week"
           ? `Semaine du ${format(startOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")} au ${format(endOfWeek(now, { weekStartsOn: 1 }), "dd/MM/yyyy")}`
           : viewRange === "month"
-          ? format(now, "MMMM yyyy")
+          ? format(now, "MMMM yyyy", { locale: fr })
           : viewRange === "custom"
           ? `${customFrom ? format(customFrom, "dd/MM/yyyy") : "—"} → ${customTo ? format(customTo, "dd/MM/yyyy") : "—"}`
           : "Tout l'historique";
@@ -547,7 +282,7 @@ export default function TimeTracking() {
       const filterBits: string[] = [];
       if (filterMandateType !== "all") {
         filterBits.push(
-          `Mandat : ${filterMandateType === "none" ? "Sans mandat" : mandateTypeLabels[filterMandateType as MandateType]}`
+          `Mandat : ${filterMandateType === "none" ? "Sans mandat" : MANDATE_LABELS[filterMandateType as MandateType]}`
         );
       }
       if (filterStatus !== "all") {
@@ -582,9 +317,9 @@ export default function TimeTracking() {
   const handleToggleInvoiced = async (id: string, currentValue: boolean) => {
     try {
       await toggleInvoiced.mutateAsync({ id, invoiced: !currentValue });
-      toast({ title: !currentValue ? "Marked as invoiced" : "Marked as not invoiced" });
+      toast({ title: !currentValue ? "Marqué comme facturé" : "Marqué comme non facturé" });
     } catch {
-      toast({ title: "Error updating entry", variant: "destructive" });
+      toast({ title: "Modification impossible", variant: "destructive" });
     }
   };
 
@@ -599,12 +334,12 @@ export default function TimeTracking() {
   return (
     <>
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Time Tracking</h1>
-          <p className="text-sm text-muted-foreground">Track time spent on client work</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Prestations</h1>
+          <p className="text-sm text-muted-foreground">Le temps consacré à vos clients</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={handleExportPdf}
@@ -615,42 +350,45 @@ export default function TimeTracking() {
             <FileDown className="h-4 w-4" /> {exportingPdf ? "Export…" : "Exporter PDF"}
           </Button>
           {!timer && (
-            <Button variant="outline" onClick={() => updateTimer({ startedAt: Date.now(), clientId: "", description: "", hourlyRate: null })} className="gap-2">
-              <Play className="h-4 w-4" /> Start timer
+            <Button variant="outline" onClick={() => startTimer()} className="gap-2">
+              <Play className="h-4 w-4" /> Démarrer le chronomètre
             </Button>
           )}
-          <Button onClick={() => setDialogOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Log time
+          <Button onClick={() => { setDefaults(null); setDialogOpen(true); }} className="gap-2">
+            <Plus className="h-4 w-4" /> Ajouter du temps
           </Button>
         </div>
       </div>
 
-      {timer && (
-        <LiveTimer timer={timer} clients={clients} saving={createEntry.isPending} onChange={updateTimer} onStop={handleTimerStop} onDiscard={() => updateTimer(null)} />
-      )}
-
+      <Tabs value={view} onValueChange={(v) => setView(v as "list" | "week")}>
+        <TabsList>
+          <TabsTrigger value="list" className="gap-2"><List className="h-4 w-4" /> Liste</TabsTrigger>
+          <TabsTrigger value="week" className="gap-2"><CalendarDays className="h-4 w-4" /> Semaine</TabsTrigger>
+        </TabsList>
+        <TabsContent value="week" className="mt-4"><WeekTimesheet onAdd={(date, clientId) => { setDefaults({ date, clientId }); setDialogOpen(true); }} /></TabsContent>
+        <TabsContent value="list" className="mt-4 space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Time</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Temps total</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{formatDuration(totalMinutes)}</p>
+            <p className="text-3xl font-bold">{formatMinutes(totalMinutes)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Billable Time</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Temps facturable</CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">{formatDuration(billableMinutes)}</p>
+            <p className="text-3xl font-bold">{formatMinutes(billableMinutes)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Montant</CardTitle>
             <span className="text-sm text-muted-foreground">€</span>
           </CardHeader>
           <CardContent>
@@ -747,8 +485,8 @@ export default function TimeTracking() {
               <SelectContent>
                 <SelectItem value="all">Tous les mandats</SelectItem>
                 <SelectItem value="none">Sans mandat</SelectItem>
-                {(Object.keys(mandateTypeLabels) as MandateType[]).map((mt) => (
-                  <SelectItem key={mt} value={mt}>{mandateTypeLabels[mt]}</SelectItem>
+                {(Object.keys(MANDATE_LABELS) as MandateType[]).map((mt) => (
+                  <SelectItem key={mt} value={mt}>{MANDATE_LABELS[mt]}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -784,7 +522,7 @@ export default function TimeTracking() {
         </div>
       ) : Object.keys(grouped).length === 0 ? (
         <p className="text-center py-12 text-muted-foreground">
-          No time entries yet. Start the timer or log time manually.
+          Aucune saisie. Démarrez le chronomètre ou ajoutez du temps.
         </p>
       ) : (
         <div className="space-y-6">
@@ -795,8 +533,8 @@ export default function TimeTracking() {
               return (
                 <div key={date}>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-sm font-medium">{format(parseISO(date), "EEEE, dd MMM yyyy")}</h3>
-                    <span className="text-sm text-muted-foreground">{formatDuration(dayTotal)}</span>
+                    <h3 className="text-sm font-medium">{format(parseISO(date), "EEEE d MMMM yyyy", { locale: fr })}</h3>
+                    <span className="text-sm text-muted-foreground">{formatMinutes(dayTotal)}</span>
                   </div>
                   <div className="rounded-lg border bg-card">
                     <Table>
@@ -804,10 +542,10 @@ export default function TimeTracking() {
                         <TableRow>
                           <TableHead>Description</TableHead>
                           <TableHead>Client</TableHead>
-                          <TableHead>Mandate</TableHead>
-                          <TableHead className="text-right">Duration</TableHead>
-                          <TableHead className="text-right">Amount</TableHead>
-                          <TableHead className="text-right">Status</TableHead>
+                          <TableHead>Mandat</TableHead>
+                          <TableHead className="text-right">Durée</TableHead>
+                          <TableHead className="text-right">Montant</TableHead>
+                          <TableHead className="text-right">Statut</TableHead>
                           <TableHead className="w-24" />
                         </TableRow>
                       </TableHeader>
@@ -819,17 +557,17 @@ export default function TimeTracking() {
                             <TableRow key={entry.id} className={cn(isInvoiced && "opacity-60")}>
                               <TableCell>
                                 {entry.description || (
-                                  <span className="text-muted-foreground italic">No description</span>
+                                  <span className="text-muted-foreground italic">Sans description</span>
                                 )}
                               </TableCell>
                               <TableCell>{entry.clients?.company_name || "—"}</TableCell>
                               <TableCell>
                                 {entry.client_mandates
-                                  ? mandateTypeLabels[entry.client_mandates.mandate_type as MandateType]
+                                  ? MANDATE_LABELS[entry.client_mandates.mandate_type as MandateType]
                                   : "—"}
                               </TableCell>
                               <TableCell className="text-right font-mono">
-                                {formatDuration(entry.duration_minutes)}
+                                {formatMinutes(entry.duration_minutes)}
                               </TableCell>
                               <TableCell className="text-right font-mono">
                                 {amount !== null ? `€${amount.toFixed(2)}` : "—"}
@@ -861,13 +599,13 @@ export default function TimeTracking() {
                                     onClick={() => handleToggleInvoiced(entry.id, isInvoiced)}
                                   >
                                     {isInvoiced ? (
-                                      <><CheckCircle2 className="h-3 w-3 mr-1" /> Invoiced</>
+                                      <><CheckCircle2 className="h-3 w-3 mr-1" /> Facturé</>
                                     ) : (
-                                      "Billable"
+                                      "Facturable"
                                     )}
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="text-xs">Non-billable</Badge>
+                                  <Badge variant="outline" className="text-xs">Non facturable</Badge>
                                 )}
                                 </div>
                               </TableCell>
@@ -922,14 +660,14 @@ export default function TimeTracking() {
                                     </AlertDialogTrigger>
                                     <AlertDialogContent>
                                       <AlertDialogHeader>
-                                        <AlertDialogTitle>Delete time entry?</AlertDialogTitle>
+                                        <AlertDialogTitle>Supprimer cette saisie ?</AlertDialogTitle>
                                         <AlertDialogDescription>
-                                          This will permanently delete this time entry.
+                                          Le temps saisi sera définitivement supprimé.
                                         </AlertDialogDescription>
                                       </AlertDialogHeader>
                                       <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleDelete(entry.id)}>Delete</AlertDialogAction>
+                                        <AlertDialogCancel>Annuler</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => handleDelete(entry.id)}>Supprimer</AlertDialogAction>
                                       </AlertDialogFooter>
                                     </AlertDialogContent>
                                   </AlertDialog>
@@ -947,8 +685,11 @@ export default function TimeTracking() {
         </div>
       )}
 
-      <ManualEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
-      <ManualEntryDialog
+        </TabsContent>
+      </Tabs>
+
+      <TimeEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} defaults={defaults} />
+      <TimeEntryDialog
         open={!!editingEntry}
         onOpenChange={(o) => { if (!o) setEditingEntry(null); }}
         entry={editingEntry ?? undefined}

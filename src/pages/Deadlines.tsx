@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { FeatureGate } from "@/components/FeatureGate";
-import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline } from "@/hooks/useDeadlines";
+import { useDeadlines, useCreateDeadline, useUpdateDeadline, useDeleteDeadline, useDeadlineMinutes } from "@/hooks/useDeadlines";
 import { useClients } from "@/hooks/useClients";
 import { useObligationTypes } from "@/hooks/useObligationTypes";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -29,7 +29,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { format, isSameDay, isBefore, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday } from "date-fns";
-import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2, ChevronDown, ChevronRight, ListTodo, Download } from "lucide-react";
+import { fr } from "date-fns/locale";
+import { Plus, CalendarIcon, List, Trash2, CheckCircle2, Clock, AlertTriangle, Circle, Paperclip, FileText, Upload, Mail, Copy, Loader2, ChevronDown, ChevronRight, ListTodo, Download, Repeat, Users } from "lucide-react";
 import { cn, parseLocalDate } from "@/lib/utils";
 import { Constants } from "@/integrations/supabase/types";
 import type { Database } from "@/integrations/supabase/types";
@@ -44,7 +45,14 @@ import IntervatExportDialog from "@/components/IntervatExportDialog";
 import VatImportDialog from "@/components/VatImportDialog";
 import DeadlineStatusStepper from "@/components/DeadlineStatusStepper";
 import DeadlineDocuments from "@/components/DeadlineDocuments";
-import { WORKFLOW, STATUS_META, normalizeStatus, isDone, isLocked, canTransition, statusAfterDocument } from "@/lib/deadlineStatus";
+import { WORKFLOW, STATUS_META, normalizeStatus, isDone, isLocked, canTransition, statusAfterDocument, statusChange, CATEGORY_LABELS, INTERVAL_LABELS, PRIORITY_LABELS } from "@/lib/deadlineStatus";
+import { formatMinutes } from "@/lib/myWork";
+import AssigneeSelect from "@/components/AssigneeSelect";
+import BulkDeadlinesDialog from "@/components/BulkDeadlinesDialog";
+import ClientPicker from "@/components/ClientPicker";
+import { TimerButton } from "@/components/TimerControls";
+import { useFirmScope } from "@/hooks/useFirm";
+import { isBelgian } from "../../supabase/functions/_shared/recurrence";
 
 interface VatEmailSuggestion {
   case71: number;
@@ -60,17 +68,6 @@ interface VatEmailSuggestion {
 type DeadlineCategory = Database["public"]["Enums"]["deadline_category"];
 type DeadlinePriority = Database["public"]["Enums"]["deadline_priority"];
 type DeadlineStatus = Database["public"]["Enums"]["deadline_status"];
-
-const categoryLabels: Record<DeadlineCategory, string> = {
-  vat_return: "VAT Return",
-  income_tax: "Income Tax",
-  corporate_tax: "Corporate Tax",
-  annual_accounts: "Annual Accounts",
-  payroll: "Payroll",
-  social_contributions: "Social Contributions",
-  advance_payment: "Advance Payment",
-  other: "Other",
-};
 
 const priorityColors: Record<DeadlinePriority, string> = {
   low: "bg-muted text-muted-foreground",
@@ -91,23 +88,13 @@ const statusIcons: Record<DeadlineStatus, typeof Circle> = {
   overdue: AlertTriangle,
 };
 
-const statusLabels: Record<DeadlineStatus, string> = {
-  pending: "Pending",
-  in_progress: "In Progress",
-  documents_requested: "Docs Requested",
-  documents_received: "Docs Received",
-  prepared: "Prepared",
-  under_review: "Under Review",
-  filed: "Filed",
-  completed: "Completed",
-  overdue: "Overdue",
-};
-
 function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const createDeadline = useCreateDeadline();
   const { data: clients = [] } = useClients();
   const { data: obligationTypes = [] } = useObligationTypes();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const [assignee, setAssignee] = useState("");
   const [date, setDate] = useState<Date>();
   const [selectedObligation, setSelectedObligation] = useState<string>("custom");
   const [form, setForm] = useState({
@@ -146,7 +133,11 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!date) {
-      toast({ title: "Please select a due date", variant: "destructive" });
+      toast({ title: "Choisissez une date", variant: "destructive" });
+      return;
+    }
+    if (form.recurring && !INTERVAL_LABELS[form.recurrence_interval]) {
+      toast({ title: "Choisissez la fréquence de répétition", variant: "destructive" });
       return;
     }
     try {
@@ -155,20 +146,23 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         client_id: form.client_id || null,
         due_date: format(date, "yyyy-MM-dd"),
         recurrence_interval: form.recurring ? form.recurrence_interval : null,
+        // Kept apart from the due date, which moves with weekends and short months.
+        recurrence_day: form.recurring ? date.getDate() : null,
+        assigned_to: assignee || null,
       });
-      toast({ title: "Deadline created" });
+      toast({ title: "Échéance créée" });
       onOpenChange(false);
       setForm({ title: "", description: "", category: "other", priority: "medium", client_id: "", recurring: false, recurrence_interval: "", obligation_type_id: null });
       setSelectedObligation("custom");
       setDate(undefined);
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: "Erreur", description: err.message, variant: "destructive" });
     }
   };
 
   // Group obligation types by category for nicer display
   const groupedObligations = obligationTypes.reduce((acc: Record<string, any[]>, ob: any) => {
-    const cat = categoryLabels[ob.category as DeadlineCategory] || ob.category;
+    const cat = CATEGORY_LABELS[ob.category as DeadlineCategory] || ob.category;
     if (!acc[cat]) acc[cat] = [];
     acc[cat].push(ob);
     return acc;
@@ -178,25 +172,25 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New Deadline</DialogTitle>
+          <DialogTitle>Nouvelle échéance</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Obligation type selector */}
           <div className="space-y-2">
-            <Label>Obligation Template</Label>
+            <Label>Modèle</Label>
             <Select value={selectedObligation} onValueChange={handleObligationChange}>
               <SelectTrigger>
-                <SelectValue placeholder="Select a template or create custom…" />
+                <SelectValue placeholder="Choisir un modèle ou créer librement…" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="custom">✏️ Custom deadline</SelectItem>
+                <SelectItem value="custom">✏️ Échéance libre</SelectItem>
                 {Object.entries(groupedObligations).map(([cat, items]) => (
                   <div key={cat}>
                     <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{cat}</div>
                     {items.map((ob) => (
                       <SelectItem key={ob.id} value={ob.id}>
                         {ob.name}
-                        <span className="text-muted-foreground ml-1 text-xs">({ob.frequency})</span>
+                        <span className="text-muted-foreground ml-1 text-xs">({(INTERVAL_LABELS[ob.frequency] ?? "Une fois").toLowerCase()})</span>
                       </SelectItem>
                     ))}
                   </div>
@@ -206,29 +200,29 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           </div>
 
           <div className="space-y-2">
-            <Label>Title *</Label>
-            <Input value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="e.g. Q1 VAT Return" required />
+            <Label htmlFor="deadline-title">Titre *</Label>
+            <Input id="deadline-title" value={form.title} onChange={(e) => update("title", e.target.value)} placeholder="p. ex. Comptes annuels" required />
           </div>
 
           <div className="grid gap-4 grid-cols-2">
             <div className="space-y-2">
-              <Label>Category</Label>
+              <Label>Catégorie</Label>
               <Select value={form.category} onValueChange={(v) => update("category", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Constants.public.Enums.deadline_category.map((c) => (
-                    <SelectItem key={c} value={c}>{categoryLabels[c]}</SelectItem>
+                    <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Priority</Label>
+              <Label>Priorité</Label>
               <Select value={form.priority} onValueChange={(v) => update("priority", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Constants.public.Enums.deadline_priority.map((p) => (
-                    <SelectItem key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</SelectItem>
+                    <SelectItem key={p} value={p}>{PRIORITY_LABELS[p]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -236,52 +230,44 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           </div>
 
           <div className="space-y-2">
-            <Label>Due Date *</Label>
+            <Label>Date *</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP") : "Pick a date"}
+                  {date ? format(date, "PPP", { locale: fr }) : "Choisir une date"}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
-                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus className={cn("p-3 pointer-events-auto")} />
+                <Calendar mode="single" locale={fr} selected={date} onSelect={setDate} initialFocus className={cn("p-3 pointer-events-auto")} />
               </PopoverContent>
             </Popover>
           </div>
 
           <div className="space-y-2">
-            <Label>Client (optional)</Label>
-            <Select value={form.client_id} onValueChange={(v) => update("client_id", v === "none" ? "" : v)}>
-              <SelectTrigger><SelectValue placeholder="No client" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">No client</SelectItem>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Client (facultatif)</Label>
+            <ClientPicker value={form.client_id} onChange={(id) => update("client_id", id)} clients={clients} />
           </div>
 
           <div className="space-y-2">
             <Label>Description</Label>
-            <Textarea value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Additional details…" />
+            <Textarea value={form.description} onChange={(e) => update("description", e.target.value)} placeholder="Précisions…" />
           </div>
 
+          <AssigneeSelect className="h-10 w-full text-sm" value={assignee || user?.id || ""} onChange={setAssignee} />
+
           <div className="flex items-center gap-2">
-            <Checkbox checked={form.recurring} onCheckedChange={(v) => update("recurring", !!v)} />
-            <Label className="cursor-pointer">Recurring deadline</Label>
+            <Checkbox id="deadline-recurring" checked={form.recurring} onCheckedChange={(v) => update("recurring", !!v)} />
+            <Label htmlFor="deadline-recurring" className="cursor-pointer">Répéter automatiquement</Label>
           </div>
 
           {form.recurring && (
             <div className="space-y-2">
-              <Label>Recurrence</Label>
+              <Label>Fréquence</Label>
               <Select value={form.recurrence_interval} onValueChange={(v) => update("recurrence_interval", v)}>
-                <SelectTrigger><SelectValue placeholder="Select interval" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Choisir la fréquence" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="monthly">Monthly</SelectItem>
-                  <SelectItem value="quarterly">Quarterly</SelectItem>
-                  <SelectItem value="yearly">Yearly</SelectItem>
+                  {Object.entries(INTERVAL_LABELS).map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -289,15 +275,17 @@ function AddDeadlineDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 
           <div className="flex gap-2 pt-2">
             <Button type="submit" disabled={createDeadline.isPending}>
-              {createDeadline.isPending ? "Creating…" : "Create deadline"}
+              {createDeadline.isPending ? "Création…" : "Créer l'échéance"}
             </Button>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
+
+const PAGE = 100;
 
 function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, onCompose, onVatImport }: {
   deadlines: any[];
@@ -315,14 +303,25 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [intervatDeadline, setIntervatDeadline] = useState<any>(null);
 
-  // Get task counts for all deadlines
-  const deadlineIds = deadlines.map((d: any) => d.id);
+  const { manages } = useFirmScope();
+  const [shown, setShown] = useState(PAGE);
+  const visible = deadlines.slice(0, shown);
+  const deadlineIds = visible.map((d: any) => d.id);
+  const { data: minutes } = useDeadlineMinutes(deadlineIds);
+  const save = async (id: string, changes: { assigned_to?: string; recurring?: boolean }, done: string) => {
+    try {
+      await updateDeadline.mutateAsync({ id, ...changes });
+      toast({ title: done });
+    } catch (e) {
+      toast({ title: "Modification impossible", description: (e as Error).message, variant: "destructive" });
+    }
+  };
   const { data: taskCounts = {} } = useTaskCounts(deadlineIds);
 
   const handleFileUpload = async (deadline: any, file: File) => {
     if (!user) return;
     if (file.type !== "application/pdf") {
-      toast({ title: "Only PDF files are allowed", variant: "destructive" });
+      toast({ title: "Seuls les fichiers PDF sont acceptés", variant: "destructive" });
       return;
     }
     const path = userStoragePath(user.id, deadline.id, file.name);
@@ -330,14 +329,14 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
       .from("deadline-documents")
       .upload(path, file, { upsert: true });
     if (uploadError) {
-      toast({ title: "Upload failed", description: uploadError.message, variant: "destructive" });
+      toast({ title: "Envoi impossible", description: uploadError.message, variant: "destructive" });
       return;
     }
     try {
       await updateDeadline.mutateAsync({ id: deadline.id, file_path: path });
-      toast({ title: "PDF attached, analyzing…" });
+      toast({ title: "PDF joint, analyse en cours…" });
     } catch {
-      toast({ title: "Failed to save attachment", variant: "destructive" });
+      toast({ title: "Le document n'a pas pu être joint", variant: "destructive" });
       return;
     }
 
@@ -368,7 +367,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to start PDF analysis");
+        throw new Error(errData.error || "L'analyse du PDF n'a pas démarré");
       }
 
       const { jobId } = await resp.json();
@@ -381,12 +380,12 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           .eq("id", jobId)
           .single();
 
-        if (error) throw new Error("Failed to check analysis status");
+        if (error) throw new Error("L'état de l'analyse est inconnu");
         if (data.status === "complete" && data.result) {
           return data.result as unknown as VatEmailSuggestion;
         }
         if (data.status === "failed") {
-          throw new Error(data.error || "PDF analysis failed");
+          throw new Error(data.error || "L'analyse du PDF a échoué");
         }
         await new Promise((r) => setTimeout(r, 2000));
         return pollResult();
@@ -396,7 +395,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
       onVatParsed({ ...result, sourceDeadline: deadline });
     } catch (err: any) {
       console.error("VAT parse error:", err);
-      toast({ title: "Could not analyze PDF", description: err.message, variant: "destructive" });
+      toast({ title: "Le PDF n'a pas pu être analysé", description: err.message, variant: "destructive" });
     } finally {
       setParsingId(null);
     }
@@ -407,7 +406,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
       .from("deadline-documents")
       .createSignedUrl(filePath, 60);
     if (error || !data?.signedUrl) {
-      toast({ title: "Could not generate download link", variant: "destructive" });
+      toast({ title: "Le document n'a pas pu être ouvert", variant: "destructive" });
       return;
     }
     window.open(data.signedUrl, "_blank");
@@ -416,15 +415,18 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
   return (
     <div className="space-y-2">
       {deadlines.length === 0 ? (
-        <p className="text-center py-12 text-muted-foreground">No deadlines yet. Create one to get started.</p>
+        <p className="text-center py-12 text-muted-foreground">Aucune échéance pour ces filtres.</p>
       ) : (
-        deadlines.map((d) => {
+        visible.map((d) => {
           const dueDate = parseLocalDate(d.due_date);
           const isOverdue = isBefore(dueDate, today) && !isDone(d.status);
           const StatusIcon = statusIcons[isOverdue ? "overdue" : d.status as DeadlineStatus];
 
           const tc = (taskCounts as Record<string, { total: number; done: number }>)[d.id];
           const isExpanded = expandedId === d.id;
+          const belgian = isBelgian(d);
+          // The last one of a series the user made: it creates the next, so it also ends the series.
+          const endsSeries = d.recurring && !d.next_created_at && !belgian && !!INTERVAL_LABELS[d.recurrence_interval];
 
           return (
             <Collapsible key={d.id} open={isExpanded} onOpenChange={(open) => setExpandedId(open ? d.id : null)}>
@@ -433,7 +435,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                   <button
                     onClick={() => onToggleComplete(d)}
                     className="shrink-0"
-                    title={d.status === "completed" ? "Reopen" : "Mark as done"}
+                    title={d.status === "completed" ? "Rouvrir" : "Marquer comme fait"}
                   >
                     <StatusIcon className={cn(
                       "h-5 w-5",
@@ -443,10 +445,10 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                   <div className="min-w-0 flex-1 basis-[180px]">
                     <p className="font-medium">{d.title}</p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-xs text-muted-foreground">{format(dueDate, "dd MMM yyyy")}</span>
-                      <Badge variant="outline" className="text-xs">{categoryLabels[d.category as DeadlineCategory]}</Badge>
+                      <span className="text-xs text-muted-foreground">{format(dueDate, "d MMM yyyy", { locale: fr })}</span>
+                      <Badge variant="outline" className="text-xs">{CATEGORY_LABELS[d.category as DeadlineCategory]}</Badge>
                                             <span className={cn("text-xs rounded-full px-2 py-0.5", priorityColors[d.priority as DeadlinePriority])}>
-                        {d.priority}
+                        {PRIORITY_LABELS[d.priority as DeadlinePriority]}
                       </span>
                       {d.clients?.company_name && (
                         <span className="text-xs text-muted-foreground">• {d.clients.company_name}</span>
@@ -454,13 +456,23 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       {(d as any).filing_reference && (
                         <span className="text-xs text-muted-foreground">• Ref: {(d as any).filing_reference}</span>
                       )}
-                      {isOverdue && <Badge variant="destructive" className="text-xs">Overdue</Badge>}
+                      {isOverdue && <Badge variant="destructive" className="text-xs">En retard</Badge>}
+                      {!!minutes?.get(d.id) && <Badge variant="outline" className="text-xs">{formatMinutes(minutes.get(d.id)!)}</Badge>}
+                      {endsSeries && (
+                        <Badge variant="outline" className="gap-1 text-xs">
+                          <Repeat className="h-3 w-3" /> {INTERVAL_LABELS[d.category === "advance_payment" ? "yearly" : d.recurrence_interval]}
+                          <button type="button" className="ml-1 underline underline-offset-2" onClick={() => save(d.id, { recurring: false }, "Répétition arrêtée")}>Arrêter</button>
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
+                  <AssigneeSelect value={d.assigned_to ?? d.created_by} createdBy={d.created_by} onChange={(assigned_to) => save(d.id, { assigned_to }, "Responsable modifié")} />
+                  <TimerButton item={{ title: d.title, clientId: d.client_id, deadlineId: d.id }} />
+
                   {/* Task count badge + expand toggle */}
                   <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 text-muted-foreground h-8 px-2">
+                    <Button variant="ghost" size="sm" className="shrink-0 gap-1.5 text-muted-foreground h-8 px-2" title="Tâches et documents" aria-label={`Tâches et documents : ${d.title}`}>
                       <ListTodo className="h-3.5 w-3.5" />
                       {tc ? (
                         <span className="text-xs">{tc.done}/{tc.total}</span>
@@ -477,7 +489,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-primary"
-                      title="View attached PDF"
+                      title="Voir le PDF joint"
                       onClick={() => handleDownload(d.file_path)}
                     >
                       <FileText className="h-4 w-4" />
@@ -487,7 +499,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-primary"
-                      title="Analyzing PDF…"
+                      title="Analyse du PDF…"
                       disabled
                     >
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -497,7 +509,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-muted-foreground"
-                      title={d.category === "vat_return" || d.category === "advance_payment" ? "Importer la déclaration TVA / l'avis VA (PDF/XML)" : "Attach PDF"}
+                      title={d.category === "vat_return" || d.category === "advance_payment" ? "Importer la déclaration TVA / l'avis VA (PDF/XML)" : "Joindre un PDF"}
                       onClick={() => {
                         if (d.category === "vat_return" || d.category === "advance_payment") { onVatImport(d); return; }
                         const input = document.createElement("input");
@@ -540,30 +552,30 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                       variant="ghost"
                       size="icon"
                       className="shrink-0 text-muted-foreground"
-                      title="Compose email"
+                      title="Rédiger un e-mail"
                       onClick={() => onCompose(d)}
                     >
                       <Mail className="h-4 w-4" />
                     </Button>
                   )}
 
-                  <AlertDialog>
+                  {manages(d.created_by) && <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0">
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive shrink-0" aria-label={`Supprimer : ${d.title}`}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Delete deadline?</AlertDialogTitle>
-                        <AlertDialogDescription>This will permanently delete "{d.title}".</AlertDialogDescription>
+                        <AlertDialogTitle>Supprimer cette échéance ?</AlertDialogTitle>
+                        <AlertDialogDescription>« {d.title} » et ses tâches seront définitivement supprimées. Les heures enregistrées sont conservées.{endsSeries && " C'est la dernière de sa série : la répétition s'arrête aussi."}</AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => onDelete(d.id)}>Delete</AlertDialogAction>
+                        <AlertDialogCancel>Annuler</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => onDelete(d.id)}>Supprimer</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
-                  </AlertDialog>
+                  </AlertDialog>}
                 </CardContent>
 
                 {/* Expandable task list */}
@@ -580,7 +592,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
                         }}
                       />
                     </div>
-                    <TaskList deadlineId={d.id} clientId={d.client_id || undefined} />
+                    <TaskList deadlineId={d.id} clientId={d.client_id || undefined} assignee={d.assigned_to ?? d.created_by} />
                   </div>
                 </CollapsibleContent>
               </Card>
@@ -588,6 +600,7 @@ function DeadlineListView({ deadlines, onToggleComplete, onDelete, onVatParsed, 
           );
         })
       )}
+      {deadlines.length > shown && <div className="text-center"><Button variant="ghost" onClick={() => setShown(shown + PAGE)}>Afficher plus ({deadlines.length - shown})</Button></div>}
 
       {/* Intervat export dialog */}
       <IntervatExportDialog
@@ -625,7 +638,7 @@ function BoardView({ deadlines, onChange }: { deadlines: any[]; onChange: (d: an
                 className={cn("rounded-md border p-2 text-xs bg-background", !isLocked(d.status) && "cursor-grab")}
               >
                 <p className="font-medium truncate">{d.title}</p>
-                <p className="text-muted-foreground truncate">{format(parseLocalDate(d.due_date), "dd MMM yyyy")}{d.clients?.company_name ? ` • ${d.clients.company_name}` : ""}</p>
+                <p className="text-muted-foreground truncate">{format(parseLocalDate(d.due_date), "d MMM yyyy", { locale: fr })}{d.clients?.company_name ? ` • ${d.clients.company_name}` : ""}</p>
               </div>
             ))}
           </div>
@@ -649,13 +662,13 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>← Prev</Button>
-        <h3 className="text-lg font-semibold">{format(currentMonth, "MMMM yyyy")}</h3>
-        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>Next →</Button>
+        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>← Précédent</Button>
+        <h3 className="text-lg font-semibold">{format(currentMonth, "MMMM yyyy", { locale: fr })}</h3>
+        <Button variant="outline" size="sm" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>Suivant →</Button>
       </div>
 
       <div className="grid grid-cols-7 gap-px bg-border rounded-lg overflow-hidden">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+        {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((day) => (
           <div key={day} className="bg-muted p-2 text-center text-xs font-medium text-muted-foreground">{day}</div>
         ))}
 
@@ -693,7 +706,7 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
                         STATUS_META[normalizeStatus(d.status)].className,
                         isOverdue && "ring-1 ring-destructive"
                       )}
-                      title={`${d.title} (${categoryLabels[d.category as DeadlineCategory]})`}
+                      title={`${d.title} (${CATEGORY_LABELS[d.category as DeadlineCategory]})`}
                     >
                       {d.title}
                     </button>
@@ -709,11 +722,12 @@ function CalendarView({ deadlines, onToggleComplete }: { deadlines: any[]; onTog
 }
 
 export default function Deadlines() {
-  const { data: deadlines = [], isLoading } = useDeadlines();
+  const { data: deadlines = [], isLoading, error } = useDeadlines();
   const updateDeadline = useUpdateDeadline();
   const deleteDeadline = useDeleteDeadline();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("open");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [activeClientsOnly, setActiveClientsOnly] = useState(true);
@@ -739,21 +753,20 @@ export default function Deadlines() {
     try {
       await updateDeadline.mutateAsync({
         id: d.id,
-        status: newStatus,
-        completed_at: isDone(newStatus) ? (d.completed_at ?? new Date().toISOString()) : null,
+        ...statusChange(d.completed_at, newStatus),
       });
       toast({ title: `Statut : ${STATUS_META[normalizeStatus(newStatus)].label}` });
     } catch {
-      toast({ title: "Error updating deadline", variant: "destructive" });
+      toast({ title: "Modification impossible", variant: "destructive" });
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await deleteDeadline.mutateAsync(id);
-      toast({ title: "Deadline deleted" });
+      toast({ title: "Échéance supprimée" });
     } catch {
-      toast({ title: "Error deleting deadline", variant: "destructive" });
+      toast({ title: "Suppression impossible", variant: "destructive" });
     }
   };
 
@@ -769,19 +782,22 @@ export default function Deadlines() {
   return (
     <FeatureGate requiredPlan="pro">
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Deadlines</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Échéances</h1>
           <p className="text-sm text-muted-foreground">
-            {pendingCount} pending{overdueCount > 0 ? `, ${overdueCount} overdue` : ""}
+            {pendingCount} à faire{overdueCount > 0 ? `, dont ${overdueCount} en retard` : ""}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setVatImport({})} className="gap-2">
             <Upload className="h-4 w-4" /> Importer TVA / VA
           </Button>
+          <Button variant="outline" onClick={() => setBulkOpen(true)} className="gap-2">
+            <Users className="h-4 w-4" /> Plusieurs clients
+          </Button>
           <Button onClick={() => setDialogOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Add deadline
+            <Plus className="h-4 w-4" /> Nouvelle échéance
           </Button>
         </div>
       </div>
@@ -805,24 +821,24 @@ export default function Deadlines() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">Toutes les catégories</SelectItem>
             {Constants.public.Enums.deadline_category.map((c) => (
-              <SelectItem key={c} value={c}>{categoryLabels[c]}</SelectItem>
+              <SelectItem key={c} value={c}>{CATEGORY_LABELS[c]}</SelectItem>
             ))}
           </SelectContent>
         </Select>
 
         <div className="flex items-center gap-2 ml-2">
           <Switch checked={activeClientsOnly} onCheckedChange={setActiveClientsOnly} id="active-only" />
-          <Label htmlFor="active-only" className="text-sm cursor-pointer">Active clients only</Label>
+          <Label htmlFor="active-only" className="text-sm cursor-pointer">Clients actifs uniquement</Label>
         </div>
       </div>
 
       <Tabs defaultValue="list">
         <TabsList>
-          <TabsTrigger value="list" className="gap-2"><List className="h-4 w-4" /> List</TabsTrigger>
+          <TabsTrigger value="list" className="gap-2"><List className="h-4 w-4" /> Liste</TabsTrigger>
           <TabsTrigger value="board" className="gap-2"><ListTodo className="h-4 w-4" /> Tableau</TabsTrigger>
-          <TabsTrigger value="calendar" className="gap-2"><CalendarIcon className="h-4 w-4" /> Calendar</TabsTrigger>
+          <TabsTrigger value="calendar" className="gap-2"><CalendarIcon className="h-4 w-4" /> Calendrier</TabsTrigger>
         </TabsList>
 
         <TabsContent value="list" className="mt-4">
@@ -830,6 +846,8 @@ export default function Deadlines() {
             <div className="flex items-center justify-center py-12">
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
             </div>
+          ) : error ? (
+            <p className="py-12 text-center text-destructive">Les échéances n'ont pas pu être chargées.</p>
           ) : (
             <DeadlineListView
               deadlines={filtered}
@@ -850,6 +868,8 @@ export default function Deadlines() {
           <CalendarView deadlines={filtered} onToggleComplete={handleToggleComplete} />
         </TabsContent>
       </Tabs>
+
+      <BulkDeadlinesDialog open={bulkOpen} onOpenChange={setBulkOpen} />
 
       <AddDeadlineDialog open={dialogOpen} onOpenChange={setDialogOpen} />
 

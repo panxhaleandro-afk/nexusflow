@@ -162,6 +162,13 @@
       "when": 1798202605608,
       "tag": "0022_document_zero_vat_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798202700000,
+      "tag": "0023_work_follow_up",
+      "breakpoints": true
     }
   ]
 }

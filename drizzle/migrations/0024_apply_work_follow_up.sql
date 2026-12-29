@@ -1,0 +1,1 @@
+-- No schema change: applies the pending 0023_work_follow_up.

@@ -2575,6 +2575,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "time_entries_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "time_entries_invoice_id_fkey"
             columns: ["invoice_id"]
             isOneToOne: false
@@ -2586,6 +2593,13 @@ export type Database = {
             columns: ["mandate_id"]
             isOneToOne: false
             referencedRelation: "client_mandates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -2809,7 +2823,10 @@ export type Database = {
       }
       deadline_minutes: {
         Args: { _ids: string[] }
-        Returns: { deadline_id: string; minutes: number }[]
+        Returns: {
+          deadline_id: string
+          minutes: number
+        }[]
       }
       firm_managed_user_ids: {
         Args: Record<PropertyKey, never>

@@ -173,15 +173,22 @@
     {
       "idx": 24,
       "version": "7",
-      "when": 1798202760000,
-      "tag": "0024_client_email",
+      "when": 1798580989361,
+      "tag": "0024_apply_work_follow_up",
       "breakpoints": true
     },
     {
       "idx": 25,
       "version": "7",
-      "when": 1798202820000,
-      "tag": "0025_document_requests",
+      "when": 1798581060000,
+      "tag": "0025_client_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798581120000,
+      "tag": "0026_document_requests",
       "breakpoints": true
     }
   ]

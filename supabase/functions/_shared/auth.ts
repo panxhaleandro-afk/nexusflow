@@ -1,5 +1,6 @@
 // Shared auth helpers for edge functions.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { authenticateCronRequest } from "./cron-auth.ts";
 import { needsSecondFactor } from "./mfa.ts";
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -48,12 +49,14 @@ export async function requireUser(req: Request): Promise<string | Response> {
 }
 
 /**
- * Require a cron-grade caller. Accepts either:
- *   - a Bearer Authorization header equal to SUPABASE_SERVICE_ROLE_KEY (pg_cron default), or
+ * Require a cron-grade caller. Accepts one of:
+ *   - a Bearer Authorization header equal to LOVABLE_CRON_SECRET (what the scheduled jobs send),
+ *   - a Bearer Authorization header equal to SUPABASE_SERVICE_ROLE_KEY, or
  *   - an x-cron-secret header equal to CRON_SECRET (if configured).
  * Returns null on success, or a 401 Response.
  */
 export function requireCron(req: Request): Response | null {
+  if (authenticateCronRequest(req) === null) return null;
   const auth = req.headers.get("authorization") ?? req.headers.get("Authorization") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (auth.toLowerCase().startsWith("bearer ") && serviceKey) {

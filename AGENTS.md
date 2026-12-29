@@ -51,3 +51,4 @@
 - Hours link to work through `time_entries.task_id` and `deadline_id`; the `link_time_entry` trigger fills the deadline from the task and drops the link when the client changes. Totals come from the `deadline_minutes` function.
 - One running timer for the whole app: start, stop and change it through `useTimer()` (`src/contexts/TimerContext.tsx`), never through localStorage directly; starting other work saves the running time first.
 - "Mon travail" grouping and the week grid are in `src/lib/myWork.ts`, bulk creation rules in `src/lib/bulkDeadlines.ts` (tested).
+- A null `clients.vat_frequency` means unknown: show it as "à compléter" and never save a default for it. Groups and preview for completing many files are in `src/lib/clientCompletion.ts` (tested); saving fills empty frequencies only.

@@ -197,6 +197,42 @@ export function useUpdateClient() {
   });
 }
 
+/** Saves the plan of `planCompletion` in batches, and answers how many files really changed. */
+export function useCompleteClients() {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async ({ typeIds, vatIds, changed, clientType, vatFrequency }: { typeIds: string[]; vatIds: string[]; changed: number; clientType: string; vatFrequency: string }) => {
+      const saved = new Set<string>();
+      const batches = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+      try {
+        for (const ids of batches(typeIds)) {
+          const { data, error } = await supabase.from("clients").update({ client_type: clientType }).in("id", ids).select("id");
+          if (error) throw error;
+          data.forEach((c) => saved.add(c.id));
+        }
+        for (const ids of batches(vatIds)) {
+          // A frequency filled in by someone else since the list was read stays as it is.
+          const { data, error } = await supabase.from("clients").update({ vat_frequency: vatFrequency }).in("id", ids).is("vat_frequency", null).select("id");
+          if (error) throw error;
+          data.forEach((c) => saved.add(c.id));
+        }
+      } catch (e) {
+        throw new Error(`${saved.size} fiches enregistrées sur ${changed}. ${(e as Error).message}.`);
+      } finally {
+        if (user && saved.size) {
+          supabase.from("audit_log").insert({
+            user_id: user.id, action: "complete_clients", table_name: "clients",
+            details: { count: saved.size, client_type: clientType || null, vat_frequency: vatFrequency || null },
+          }).then(() => {});
+        }
+      }
+      return saved.size;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["clients"] }),
+  });
+}
+
 export function useDeleteClient() {
   const queryClient = useQueryClient();
   const { user } = useAuth();

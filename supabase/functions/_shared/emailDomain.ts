@@ -66,6 +66,8 @@ async function own(db: Db, owner: string): Promise<{ provider_id: string | null;
 export async function checkDomain({ db, http, apiKey }: DomainContext, owner: string): Promise<Reply> {
   if (!apiKey) return NO_KEY;
   const row = await own(db, owner);
+  // Verified without a provider_id: a domain that other applications use too, registered by hand. Never touch it there.
+  if (row && !row.provider_id && row.status === "verified") return { code: 200 };
   if (!row?.provider_id) return { code: 404, error: "Aucun domaine enregistré" };
   try {
     if (row.status !== "verified") await resend(http, apiKey, "POST", `/domains/${row.provider_id}/verify`);

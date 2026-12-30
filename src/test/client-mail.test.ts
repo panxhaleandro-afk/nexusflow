@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendClientMail, applyMailEvent, type MailInput } from "../../supabase/functions/_shared/clientMail";
-import { addDomain, checkDomain, managedOwner, updateDomainStatus } from "../../supabase/functions/_shared/emailDomain";
+import { addDomain, checkDomain, managedOwner, removeDomain, updateDomainStatus } from "../../supabase/functions/_shared/emailDomain";
 import { sendMail } from "../../supabase/functions/_shared/mailer";
 import { firmScope } from "../../supabase/functions/_shared/firmAccess";
 import { verifySvix } from "../../supabase/functions/_shared/svix";
@@ -242,5 +242,17 @@ describe("domain of the firm", () => {
     expect(db.tables.email_senders[0].status).toBe("verified");
     await updateDomainStatus(db, { id: "dom1", status: "failed", records: [] });
     expect(db.tables.email_senders[0].status).toBe("failed");
+  });
+  it("leaves a domain shared with other applications alone at the mail service", async () => {
+    db.tables.email_senders[0].provider_id = null;
+    expect(await checkDomain(ctx(), "anna")).toMatchObject({ code: 200 });
+    expect(db.tables.email_senders[0].status).toBe("verified");
+    expect(await removeDomain(ctx(), "anna")).toMatchObject({ code: 200 });
+    expect(db.tables.email_senders).toHaveLength(0);
+    expect(http).not.toHaveBeenCalled();
+  });
+  it("cannot check a domain whose creation was cut off", async () => {
+    Object.assign(db.tables.email_senders[0], { provider_id: null, status: "pending" });
+    expect((await checkDomain(ctx(), "anna")).code).toBe(404);
   });
 });

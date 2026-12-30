@@ -56,3 +56,4 @@
 - Each firm sends from its own domain: `email_senders` (one row per firm owner) is written only through `_shared/emailDomain.ts`, and sending needs `status = 'verified'`. `invoice-reminders` uses the general sender until then. All mails of a firm share the daily counter `email_usage`.
 - `resend-webhook` accepts only reports signed by Svix (`_shared/svix.ts`), and a status only moves forward.
 - The VAT window preselects a deadline only through `src/lib/vat/deadlineMatch.ts`, for exactly the period of the document; no match means no choice, because sending completes the deadline.
+- A null `clients.vat_frequency` means unknown: show it as "à compléter" and never save a default for it. Groups and preview for completing many files are in `src/lib/clientCompletion.ts` (tested); saving fills empty frequencies only.

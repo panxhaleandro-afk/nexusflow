@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import AssigneeSelect from "@/components/AssigneeSelect";
+import SavedDateInput from "@/components/SavedDateInput";
 import TaskDocumentsPopover from "@/components/TaskDocumentsPopover";
 import { TimerButton } from "@/components/TimerControls";
 import { Button } from "@/components/ui/button";
@@ -51,11 +52,9 @@ export default function TaskList({ deadlineId, clientId, assignee }: {
             onCheckedChange={() => run(updateTask.mutateAsync({ id: t.id, status: t.status === "done" ? "todo" : "done" }))}
           />
           <span className={`min-w-40 flex-1 text-sm ${t.status === "done" ? "line-through text-muted-foreground" : ""}`}>{t.title}</span>
-          <Input
-            type="date" className="h-8 w-36 text-xs" aria-label={`Date : ${t.title}`} title="Sans date, la tâche suit l'échéance"
-            defaultValue={t.due_date ?? ""} key={t.due_date}
-            // Saved when leaving the field: a date being typed is not complete yet.
-            onBlur={(e) => e.target.value !== (t.due_date ?? "") && run(updateTask.mutateAsync({ id: t.id, due_date: e.target.value || null }))}
+          <SavedDateInput
+            className="h-8 w-36 text-xs" aria-label={`Date : ${t.title}`} title="Sans date, la tâche suit l'échéance"
+            value={t.due_date} onSave={(due_date) => run(updateTask.mutateAsync({ id: t.id, due_date }))}
           />
           <AssigneeSelect value={t.assigned_to ?? t.created_by} createdBy={t.created_by} onChange={(assigned_to) => run(updateTask.mutateAsync({ id: t.id, assigned_to }))} />
           <Select value={t.status} onValueChange={(status) => run(updateTask.mutateAsync({ id: t.id, status: status as TaskStatus }))}>

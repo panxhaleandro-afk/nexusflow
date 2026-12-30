@@ -92,8 +92,9 @@ function DeleteDocButton({ doc }: { doc: Doc }) {
   const qc = useQueryClient();
   const del = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("documents").delete().eq("id", doc.id);
+      const { data, error } = await supabase.from("documents").delete().eq("id", doc.id).select("id");
       if (error) throw error;
+      if (!data.length) throw new Error("Seul l'auteur peut supprimer ce document");
       await supabase.storage.from("client-documents").remove([doc.file_path]);
     },
     onSuccess: () => {

@@ -31,7 +31,11 @@ const languageOptions = [
   { value: "en", label: "🇬🇧 English" },
 ];
 
+/** A text written by the app itself, still to be checked by the user. */
+export interface PreparedMail { subject: string; body: string; notice?: string; documentRequestId?: string; statusMonth?: string }
+
 interface EmailComposerProps {
+  prepared?: PreparedMail | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client?: any;
@@ -53,6 +57,7 @@ export default function EmailComposer({
   profile,
   defaultCategory,
   aiSuggestion,
+  prepared,
 }: EmailComposerProps) {
   const { data: templates = [] } = useEmailTemplates();
   const logCorrespondence = useLogCorrespondence();
@@ -71,7 +76,10 @@ export default function EmailComposer({
 
   // Initialize with AI suggestion or first matching template
   if (open && !initialized) {
-    if (aiSuggestion) {
+    if (prepared) {
+      setSubject(prepared.subject);
+      setBody(prepared.body);
+    } else if (aiSuggestion) {
       setSubject(aiSuggestion.subject);
       setBody(aiSuggestion.body);
       setSelectedTemplateId("ai");
@@ -148,7 +156,7 @@ export default function EmailComposer({
   const sendable = canSend && !!clientId && !!client?.email;
   const unfilled = UNFILLED_FIELD.test(`${subject}\n${body}`);
 
-  const handleSend = () => sendEmail.mutate({ requestId: requestId.current, clientId: clientId!, subject, body, templateId, deadlineId: deadline?.id ?? null }, {
+  const handleSend = () => sendEmail.mutate({ requestId: requestId.current, clientId: clientId!, subject, body, templateId, deadlineId: deadline?.id ?? null, documentRequestId: prepared?.documentRequestId ?? null, statusMonth: prepared?.statusMonth ?? null }, {
     onSuccess: (r) => {
       if (r.status === "failed") {
         requestId.current = crypto.randomUUID();
@@ -181,6 +189,8 @@ export default function EmailComposer({
           body,
           recipient_email: recipientEmail,
           deadline_id: deadline?.id || null,
+          document_request_id: prepared?.documentRequestId ?? null,
+          status_month: prepared?.statusMonth ?? null,
         });
       } catch (e) {
         toast({ title: "E-mail non ajouté à l'historique", description: (e as Error).message, variant: "destructive" });
@@ -207,13 +217,14 @@ export default function EmailComposer({
             Composer un email
           </DialogTitle>
           <DialogDescription>
-            Choisissez un modèle ou utilisez la suggestion IA, puis modifiez et envoyez.
+            {prepared ? "Vérifiez le texte et modifiez-le si nécessaire, puis envoyez." : "Choisissez un modèle ou utilisez la suggestion IA, puis modifiez et envoyez."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          {prepared?.notice && <p className="rounded-md border border-amber-500 p-3 text-sm">{prepared.notice}</p>}
           {/* Template picker + language */}
-          <div className="grid grid-cols-3 gap-3">
+          {!prepared && <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2 space-y-2">
               <Label>Modèle</Label>
               <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
@@ -256,7 +267,7 @@ export default function EmailComposer({
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          </div>}
 
           {translating && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -5,6 +5,7 @@ import { fr } from "date-fns/locale";
 import { CalendarClock, Plus, Search } from "lucide-react";
 import AssigneeSelect from "@/components/AssigneeSelect";
 import ClientPicker from "@/components/ClientPicker";
+import DocumentFollowUp from "@/components/DocumentFollowUp";
 import { TimerButton } from "@/components/TimerControls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,8 @@ export default function MyWork() {
           </Select>
         )}
       </div>
+
+      <DocumentFollowUp person={(id) => person === "all" || id === (person === "me" ? me : person)} search={query} />
 
       {failed ? (
         <Card><CardContent className="flex flex-wrap items-center gap-3 p-4 text-sm">

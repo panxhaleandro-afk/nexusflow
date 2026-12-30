@@ -12,7 +12,7 @@ export function useDeadlines() {
     queryKey: ["deadlines"],
     queryFn: () => fetchAll((from, to) => supabase
       .from("deadlines")
-      .select("*, clients(company_name, status, email, vat_number), obligation_types(name)")
+      .select("*, clients(company_name, status, email, vat_number, preferred_language), obligation_types(name)")
       .order("due_date").order("id").range(from, to)),
     enabled: !!user,
   });

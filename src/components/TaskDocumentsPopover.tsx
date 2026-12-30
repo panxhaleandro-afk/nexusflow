@@ -94,9 +94,10 @@ export default function TaskDocumentsPopover({ taskId, clientId, deadlineId }: P
 
   const handleDelete = async (doc: any) => {
     try {
-      await supabase.storage.from("client-documents").remove([doc.file_path]);
-      const { error } = await supabase.from("documents").delete().eq("id", doc.id);
+      const { data, error } = await supabase.from("documents").delete().eq("id", doc.id).select("id");
       if (error) throw error;
+      if (!data.length) throw new Error("Seul l'auteur peut supprimer ce document");
+      await supabase.storage.from("client-documents").remove([doc.file_path]);
       qc.invalidateQueries({ queryKey: ["task_documents", taskId] });
       qc.invalidateQueries({ queryKey: ["task_doc_counts"] });
     } catch (e: any) {

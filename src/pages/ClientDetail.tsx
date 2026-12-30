@@ -45,6 +45,9 @@ import { Constants } from "@/integrations/supabase/types";
 import ComplianceTab from "@/components/ComplianceTab";
 import ContactPersonsTab from "@/components/ContactPersonsTab";
 import DocumentsTab from "@/components/DocumentsTab";
+import DocumentRequests from "@/components/DocumentRequests";
+import { updateFor, useUpdateDraft } from "@/hooks/useClientUpdates";
+import { useDocumentRequests } from "@/hooks/useDocumentRequests";
 import PeppolStatusBadge from "@/components/PeppolStatusBadge";
 import PeppolHistoryCard from "@/components/PeppolHistoryCard";
 import { usePeppolLookup } from "@/hooks/usePeppolLookup";
@@ -104,6 +107,8 @@ export default function ClientDetail() {
   const [noteTarget, setNoteTarget] = useState<string>("primary");
   const [mandateTarget, setMandateTarget] = useState<string>("primary");
   const [emailComposerOpen, setEmailComposerOpen] = useState(false);
+  const { data: documentRequests = [] } = useDocumentRequests({ clientId: id });
+  const updateDraft = useUpdateDraft();
   const [newMandate, setNewMandate] = useState<{ mandate_type: MandateType; status: MandateStatus }>({
     mandate_type: "vat_returns",
     status: "active",
@@ -715,9 +720,16 @@ export default function ClientDetail() {
         </TabsContent>
 
         <TabsContent value="emails" className="space-y-4 mt-4">
-          <Button onClick={() => setEmailComposerOpen(true)} className="gap-2">
-            <Mail className="h-4 w-4" /> Écrire un e-mail
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setEmailComposerOpen(true)} className="gap-2">
+              <Mail className="h-4 w-4" /> Écrire un e-mail
+            </Button>
+            <Button variant="outline" disabled={updateDraft.preparing} onClick={() => {
+              const update = updateFor(client, allDeadlines.filter((d) => d.client_id === client.id), documentRequests, false);
+              if (update.empty) toast({ title: "Rien à signaler", description: update.late.length ? `En retard : ${update.late.join(", ")}` : "Aucune échéance terminée, en cours ou à venir ces 30 prochains jours." });
+              else updateDraft.prepare(client, update, documentRequests);
+            }}>Faire le point avec le client</Button>
+          </div>
 
           <CorrespondenceList mails={correspondence} />
 
@@ -726,6 +738,7 @@ export default function ClientDetail() {
             onOpenChange={setEmailComposerOpen}
             client={client}
           />
+          <EmailComposer open={!!updateDraft.draft} onOpenChange={(open) => !open && updateDraft.close()} client={client} prepared={updateDraft.draft?.mail} />
         </TabsContent>
 
         <TabsContent value="billing" className="space-y-4 mt-4">
@@ -790,7 +803,8 @@ export default function ClientDetail() {
           <ContactPersonsTab clientId={id!} />
         </TabsContent>
 
-        <TabsContent value="documents" className="mt-4">
+        <TabsContent value="documents" className="mt-4 space-y-6">
+          <DocumentRequests client={client} />
           <DocumentsTab clientId={id!} />
         </TabsContent>
       </Tabs>

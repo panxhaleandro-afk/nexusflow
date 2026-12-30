@@ -1,4 +1,5 @@
-import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck, FolderOpen, ChevronDown, ListTodo } from "lucide-react";
+import { LayoutDashboard, Users, Settings, LogOut, CalendarClock, Timer, Receipt, Shield, Crown, ShieldCheck, TrendingUp, CalendarCheck, FolderOpen,
+  MailCheck, ChevronDown, ListTodo } from "lucide-react";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -33,6 +34,7 @@ const navItems = [
   { title: "Tableau de bord", url: "/dashboard", icon: LayoutDashboard, requiresPro: false },
   { title: "Clients", url: "/clients", icon: Users, requiresPro: false, children: [
     { title: "Liste des clients", url: "/clients", icon: Users },
+    { title: "Points clients", url: "/updates", icon: MailCheck },
     { title: "Documents", url: "/documents", icon: FolderOpen },
   ] },
   { title: "Échéances", url: "/deadlines", icon: CalendarClock, requiresPro: true },

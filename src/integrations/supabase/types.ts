@@ -364,6 +364,7 @@ export type Database = {
           created_by: string
           deadline_id: string | null
           document_id: string | null
+          document_request_id: string | null
           error: string | null
           id: string
           provider_id: string | null
@@ -371,6 +372,7 @@ export type Database = {
           request_id: string | null
           sent_at: string
           status: string
+          status_month: string | null
           subject: string
           template_id: string | null
           vat_submission_id: string | null
@@ -382,6 +384,7 @@ export type Database = {
           created_by: string
           deadline_id?: string | null
           document_id?: string | null
+          document_request_id?: string | null
           error?: string | null
           id?: string
           provider_id?: string | null
@@ -389,6 +392,7 @@ export type Database = {
           request_id?: string | null
           sent_at?: string
           status?: string
+          status_month?: string | null
           subject: string
           template_id?: string | null
           vat_submission_id?: string | null
@@ -399,6 +403,7 @@ export type Database = {
           created_by?: string
           deadline_id?: string | null
           document_id?: string | null
+          document_request_id?: string | null
           error?: string | null
           id?: string
           provider_id?: string | null
@@ -406,11 +411,19 @@ export type Database = {
           request_id?: string | null
           sent_at?: string
           status?: string
+          status_month?: string | null
           subject?: string
           template_id?: string | null
           vat_submission_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "client_correspondence_document_request_id_fkey"
+            columns: ["document_request_id"]
+            isOneToOne: false
+            referencedRelation: "document_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "client_correspondence_client_id_fkey"
             columns: ["client_id"]
@@ -671,6 +684,38 @@ export type Database = {
             columns: ["tag_id"]
             isOneToOne: false
             referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_updates: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          month: string
+          state: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          month: string
+          state: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          month?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_updates_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -1235,6 +1280,133 @@ export type Database = {
           },
         ]
       }
+      document_request_items: {
+        Row: {
+          client_note: string | null
+          id: string
+          label: string
+          note: string | null
+          position: number
+          request_id: string
+          status: string
+        }
+        Insert: {
+          client_note?: string | null
+          id?: string
+          label: string
+          note?: string | null
+          position: number
+          request_id: string
+          status?: string
+        }
+        Update: {
+          client_note?: string | null
+          id?: string
+          label?: string
+          note?: string | null
+          position?: number
+          request_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_request_items_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "document_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_request_links: {
+        Row: {
+          expires_on: string
+          request_id: string
+          token: string
+        }
+        Insert: {
+          expires_on: string
+          request_id: string
+          token: string
+        }
+        Update: {
+          expires_on?: string
+          request_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_request_links_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "document_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_requests: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          deadline_id: string | null
+          due_date: string
+          id: string
+          language: string
+          last_contact_on: string | null
+          mails_sent: number
+          reminder_error: string | null
+          reminders: boolean
+          sent_at: string | null
+          status: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by: string
+          deadline_id?: string | null
+          due_date: string
+          id?: string
+          language?: string
+          last_contact_on?: string | null
+          mails_sent?: number
+          reminder_error?: string | null
+          reminders?: boolean
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          deadline_id?: string | null
+          due_date?: string
+          id?: string
+          language?: string
+          last_contact_on?: string | null
+          mails_sent?: number
+          reminder_error?: string | null
+          reminders?: boolean
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_requests_deadline_id_fkey"
+            columns: ["deadline_id"]
+            isOneToOne: false
+            referencedRelation: "deadlines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           ai_suggestion: Json | null
@@ -1247,6 +1419,7 @@ export type Database = {
           file_path: string
           id: string
           notes: string | null
+          request_item_id: string | null
           status: string
           tags: string[] | null
           task_id: string | null
@@ -1263,6 +1436,7 @@ export type Database = {
           file_path: string
           id?: string
           notes?: string | null
+          request_item_id?: string | null
           status?: string
           tags?: string[] | null
           task_id?: string | null
@@ -1278,11 +1452,19 @@ export type Database = {
           file_path?: string
           id?: string
           notes?: string | null
+          request_item_id?: string | null
           status?: string
           tags?: string[] | null
           task_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_request_item_id_fkey"
+            columns: ["request_item_id"]
+            isOneToOne: false
+            referencedRelation: "document_request_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "documents_client_id_fkey"
             columns: ["client_id"]

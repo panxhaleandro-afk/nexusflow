@@ -363,11 +363,17 @@ export type Database = {
           client_id: string
           created_by: string
           deadline_id: string | null
+          document_id: string | null
+          error: string | null
           id: string
+          provider_id: string | null
           recipient_email: string | null
+          request_id: string | null
           sent_at: string
+          status: string
           subject: string
           template_id: string | null
+          vat_submission_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -375,22 +381,34 @@ export type Database = {
           client_id: string
           created_by: string
           deadline_id?: string | null
+          document_id?: string | null
+          error?: string | null
           id?: string
+          provider_id?: string | null
           recipient_email?: string | null
+          request_id?: string | null
           sent_at?: string
+          status?: string
           subject: string
           template_id?: string | null
+          vat_submission_id?: string | null
         }
         Update: {
           body?: string
           client_id?: string
           created_by?: string
           deadline_id?: string | null
+          document_id?: string | null
+          error?: string | null
           id?: string
+          provider_id?: string | null
           recipient_email?: string | null
+          request_id?: string | null
           sent_at?: string
+          status?: string
           subject?: string
           template_id?: string | null
+          vat_submission_id?: string | null
         }
         Relationships: [
           {
@@ -408,10 +426,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "client_correspondence_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "client_correspondence_template_id_fkey"
             columns: ["template_id"]
             isOneToOne: false
             referencedRelation: "email_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_correspondence_vat_submission_id_fkey"
+            columns: ["vat_submission_id"]
+            isOneToOne: false
+            referencedRelation: "vat_submissions"
             referencedColumns: ["id"]
           },
         ]
@@ -1266,6 +1298,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_senders: {
+        Row: {
+          checked_at: string | null
+          created_at: string
+          domain: string
+          from_email: string
+          owner_id: string
+          provider_id: string | null
+          records: Json
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string | null
+          created_at?: string
+          domain: string
+          from_email: string
+          owner_id: string
+          provider_id?: string | null
+          records?: Json
+          status?: string
+        }
+        Update: {
+          checked_at?: string | null
+          created_at?: string
+          domain?: string
+          from_email?: string
+          owner_id?: string
+          provider_id?: string | null
+          records?: Json
+          status?: string
+        }
+        Relationships: []
       }
       email_templates: {
         Row: {

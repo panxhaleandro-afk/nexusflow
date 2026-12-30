@@ -23,6 +23,7 @@ import {
 import { useDeadlines } from "@/hooks/useDeadlines";
 import { useGenerateBelgianDeadlines } from "@/hooks/useBelgianDeadlines";
 import { useClientCorrespondence } from "@/hooks/useEmailTemplates";
+import CorrespondenceList from "@/components/CorrespondenceList";
 import EmailComposer from "@/components/EmailComposer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -265,7 +266,7 @@ export default function ClientDetail() {
           <TabsTrigger value="contacts">Contacts</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
-          <TabsTrigger value="emails">Emails ({correspondence.length})</TabsTrigger>
+          <TabsTrigger value="emails">E-mails ({correspondence.length})</TabsTrigger>
           <TabsTrigger value="notes">Notes ({notes.length})</TabsTrigger>
           <TabsTrigger value="billing">Forfaits</TabsTrigger>
           <TabsTrigger value="vat">TVA</TabsTrigger>
@@ -715,26 +716,10 @@ export default function ClientDetail() {
 
         <TabsContent value="emails" className="space-y-4 mt-4">
           <Button onClick={() => setEmailComposerOpen(true)} className="gap-2">
-            <Mail className="h-4 w-4" /> Compose email
+            <Mail className="h-4 w-4" /> Écrire un e-mail
           </Button>
 
-          {correspondence.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No emails sent yet</p>
-          ) : (
-            <div className="space-y-2">
-              {correspondence.map((c: any) => (
-                <Card key={c.id}>
-                  <CardContent className="p-4">
-                    <p className="font-medium text-sm">{c.subject}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      To: {c.recipient_email || "—"} • {new Date(c.sent_at).toLocaleString()}
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap line-clamp-3">{c.body}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+          <CorrespondenceList mails={correspondence} />
 
           <EmailComposer
             open={emailComposerOpen}

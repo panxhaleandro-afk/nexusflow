@@ -19,11 +19,11 @@ export default function VatSubmissionsCard({ clientId }: { clientId: string }) {
   });
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Déclarations TVA et versements anticipés envoyés</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-base">Déclarations TVA et versements anticipés</CardTitle></CardHeader>
       <CardContent>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p>
           : error ? <p className="text-sm text-destructive">Impossible de charger l'historique.</p>
-          : data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune déclaration envoyée pour l'instant.</p>
+          : data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune déclaration pour l'instant.</p>
           : (
             <ul className="divide-y">
               {data.map((v) => (
@@ -35,7 +35,7 @@ export default function VatSubmissionsCard({ clientId }: { clientId: string }) {
                   {v.payment_due_date && <span className="text-muted-foreground">échéance {v.payment_due_date}</span>}
                   {v.ogm && <span className="font-mono text-xs">{formatOgm(v.ogm)}</span>}
                   <Badge variant="outline">{v.source_format.toUpperCase()} · {v.language.toUpperCase()}</Badge>
-                  {v.email_sent_at && <span className="text-xs text-muted-foreground ml-auto">envoyé le {new Date(v.email_sent_at).toLocaleDateString("fr-BE")}</span>}
+                  <span className="text-xs text-muted-foreground ml-auto">{v.email_sent_at ? `envoyé le ${new Date(v.email_sent_at).toLocaleDateString("fr-BE")}` : "e-mail pas encore envoyé"}</span>
                 </li>
               ))}
             </ul>

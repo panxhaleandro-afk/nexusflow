@@ -11,7 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, Mail, FileText, Languages, Loader2 } from "lucide-react";
+import { Copy, ExternalLink, Mail, FileText, Languages, Loader2 } from "lucide-react";
+import { UNFILLED_FIELD } from "../../supabase/functions/_shared/mailer";
+import { useCanSendEmail, useSendClientEmail } from "@/hooks/useClientEmail";
 
 const categoryLabels: Record<string, string> = {
   vat_return: "Déclaration TVA",
@@ -55,6 +57,10 @@ export default function EmailComposer({
   const { data: templates = [] } = useEmailTemplates();
   const logCorrespondence = useLogCorrespondence();
   const { toast } = useToast();
+  const canSend = useCanSendEmail();
+  const sendEmail = useSendClientEmail();
+  // Stays the same until a definite answer, so clicking again never sends the e-mail twice.
+  const requestId = useRef(crypto.randomUUID());
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("ai");
   const [subject, setSubject] = useState("");
@@ -84,6 +90,7 @@ export default function EmailComposer({
   // Reset when dialog closes
   if (!open && initialized) {
     setInitialized(false);
+    requestId.current = crypto.randomUUID();
     setSelectedTemplateId("ai");
     setSubject("");
     setBody("");
@@ -136,6 +143,26 @@ export default function EmailComposer({
     toast({ title: "Email copié dans le presse-papiers" });
   };
 
+  const clientId: string | undefined = client?.id ?? deadline?.client_id ?? undefined;
+  const templateId = selectedTemplateId === "ai" ? null : selectedTemplateId;
+  const sendable = canSend && !!clientId && !!client?.email;
+  const unfilled = UNFILLED_FIELD.test(`${subject}\n${body}`);
+
+  const handleSend = () => sendEmail.mutate({ requestId: requestId.current, clientId: clientId!, subject, body, templateId, deadlineId: deadline?.id ?? null }, {
+    onSuccess: (r) => {
+      if (r.status === "failed") {
+        requestId.current = crypto.randomUUID();
+        toast({ title: "E-mail non envoyé", description: r.error ?? undefined, variant: "destructive" });
+        return;
+      }
+      toast(r.status === "sending"
+        ? { title: "Résultat inconnu", description: "Le service e-mail n'a pas répondu. Suivez cet e-mail dans la fiche du client." }
+        : { title: "E-mail envoyé", description: `À ${client.email}` });
+      onOpenChange(false);
+    },
+    onError: (e) => toast({ title: "E-mail non envoyé", description: e.message, variant: "destructive" }),
+  });
+
   const handleSendViaMailto = async () => {
     if (!recipientEmail) {
       toast({ title: "Aucun destinataire", variant: "destructive" });
@@ -145,18 +172,18 @@ export default function EmailComposer({
     const mailtoUrl = `mailto:${recipientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(mailtoUrl, "_blank");
 
-    if (client?.id) {
+    if (clientId) {
       try {
         await logCorrespondence.mutateAsync({
-          client_id: client.id,
-          template_id: selectedTemplateId === "ai" ? null : selectedTemplateId,
+          client_id: clientId,
+          template_id: templateId,
           subject,
           body,
           recipient_email: recipientEmail,
           deadline_id: deadline?.id || null,
         });
-      } catch {
-        // Non-critical
+      } catch (e) {
+        toast({ title: "E-mail non ajouté à l'historique", description: (e as Error).message, variant: "destructive" });
       }
     }
 
@@ -239,30 +266,36 @@ export default function EmailComposer({
 
           {/* Recipient */}
           <div className="space-y-2">
-            <Label>Destinataire</Label>
-            <Input value={recipientEmail} disabled className="font-mono text-sm" />
+            <Label htmlFor="mail-to">Destinataire</Label>
+            <Input id="mail-to" value={recipientEmail} disabled className="font-mono text-sm" />
           </div>
 
           {/* Subject */}
           <div className="space-y-2">
-            <Label>Objet</Label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="text-sm" />
+            <Label htmlFor="mail-subject">Objet</Label>
+            <Input id="mail-subject" maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} className="text-sm" />
           </div>
 
           {/* Body */}
           <div className="space-y-2">
-            <Label>Corps du message</Label>
-            <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="font-mono text-sm" />
+            <Label htmlFor="mail-body">Corps du message</Label>
+            <Textarea id="mail-body" value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="font-mono text-sm" />
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        {sendable && unfilled && <p className="text-sm text-destructive">Complétez les champs entre accolades, par exemple {"{{deadline_title}}"}, avant d'envoyer.</p>}
+        <DialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
           <Button variant="outline" onClick={handleCopy} className="gap-2">
             <Copy className="h-4 w-4" /> Copier
           </Button>
-          <Button onClick={handleSendViaMailto} className="gap-2" disabled={!recipientEmail}>
-            <Mail className="h-4 w-4" /> Ouvrir dans le client mail
+          <Button variant={sendable ? "outline" : "default"} onClick={handleSendViaMailto} className="gap-2" disabled={!recipientEmail || sendEmail.isPending}>
+            <ExternalLink className="h-4 w-4" /> Ouvrir dans ma messagerie
           </Button>
+          {sendable && (
+            <Button onClick={handleSend} className="gap-2" disabled={sendEmail.isPending || translating || unfilled || !subject.trim() || !body.trim()}>
+              {sendEmail.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Envoyer
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

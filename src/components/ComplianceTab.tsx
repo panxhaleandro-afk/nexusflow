@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import SavedDateInput from "@/components/SavedDateInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,8 +67,10 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
         ...{ [field]: value },
       });
       toast({ title: "Updated" });
+      return true;
     } catch {
       toast({ title: "Error", variant: "destructive" });
+      return false;
     }
   };
 
@@ -229,7 +232,7 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
             </div>
             <div className="space-y-2">
               <Label>Next Review Date</Label>
-              <Input type="date" value={compliance?.next_review_date || ""} onChange={(e) => handleComplianceField("next_review_date", e.target.value || null)} />
+              <SavedDateInput aria-label="Next Review Date" value={compliance?.next_review_date} onSave={(date) => handleComplianceField("next_review_date", date)} />
             </div>
           </div>
 
@@ -447,11 +450,11 @@ export default function ComplianceTab({ clientId, clientName, compliance }: Comp
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Privacy Notice Date</Label>
-              <Input type="date" value={compliance?.privacy_notice_date || ""} onChange={(e) => handleComplianceField("privacy_notice_date", e.target.value || null)} />
+              <SavedDateInput aria-label="Privacy Notice Date" value={compliance?.privacy_notice_date} onSave={(date) => handleComplianceField("privacy_notice_date", date)} />
             </div>
             <div className="space-y-2">
               <Label>Data Retention Expiry</Label>
-              <Input type="date" value={compliance?.retention_expiry_date || ""} onChange={(e) => handleComplianceField("retention_expiry_date", e.target.value || null)} />
+              <SavedDateInput aria-label="Data Retention Expiry" value={compliance?.retention_expiry_date} onSave={(date) => handleComplianceField("retention_expiry_date", date)} />
             </div>
           </div>
           <div className="flex items-center gap-2">

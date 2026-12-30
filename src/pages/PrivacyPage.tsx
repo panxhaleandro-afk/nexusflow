@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <PublicNavbar />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="mb-8 text-3xl font-bold text-foreground">Politique de confidentialité</h1>
-        <p className="mb-4 text-sm text-muted-foreground">Dernière mise à jour : 22 décembre 2026</p>
+        <p className="mb-4 text-sm text-muted-foreground">Dernière mise à jour : 30 décembre 2026</p>
 
         <section className="space-y-4 text-foreground/90 [&_h2]:mb-3 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mb-2 [&_h3]:mt-6 [&_h3]:text-lg [&_h3]:font-medium [&_h3]:text-foreground [&_ul]:ml-6 [&_ul]:list-disc [&_ul]:space-y-1">
           <h2>1. Responsable du traitement</h2>
@@ -45,7 +45,7 @@ export default function PrivacyPage() {
             <li><strong>Hébergement & base de données</strong> : infrastructure cloud européenne (serveurs UE)</li>
             <li><strong>Authentification</strong> : service d'authentification intégré (serveurs UE)</li>
             <li><strong>Stockage de fichiers</strong> : stockage cloud sécurisé (serveurs UE)</li>
-            <li><strong>Email transactionnel</strong> : service d'envoi d'emails (serveurs UE/US avec clauses contractuelles types)</li>
+            <li><strong>Envoi d'e-mails</strong> : Resend (Plus Five Five, Inc., San Francisco, États-Unis). Les e-mails partent d'Irlande ; leurs données (adresses, contenu, statut d'envoi) sont conservées aux États-Unis, sous clauses contractuelles types</li>
           </ul>
           <p>Aucune donnée n'est transférée en dehors de l'Espace Économique Européen sans garanties appropriées (clauses contractuelles types, art. 46.2.c RGPD).</p>
 

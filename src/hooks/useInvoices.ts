@@ -98,10 +98,18 @@ export function useUpdateInvoice() {
 
 export function useDeleteInvoice() {
   const qc = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("invoices").delete().eq("id", id);
+      const { data, error } = await supabase.from("invoices").delete().eq("id", id).select("invoice_number, total, client_id").maybeSingle();
       if (error) throw error;
+      // Row security answers "nothing deleted" without an error.
+      if (!data) throw new Error("Facture introuvable ou non modifiable avec ce compte.");
+      if (user) {
+        supabase.from("audit_log").insert({
+          user_id: user.id, action: "delete_invoice", table_name: "invoices", record_id: id, details: data,
+        }).then(() => {});
+      }
     },
     onSuccess: () => refreshBilling(qc),
   });

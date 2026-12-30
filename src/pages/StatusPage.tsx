@@ -48,9 +48,9 @@ export default function StatusPage() {
       results.push({ name: "Authentification", status: "down", detail: "Service indisponible" });
     }
 
-    // API / Edge functions check (simple fetch to supabase URL)
+    // API check: the health address, because the public key may not list the API root
     try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/`, {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/health`, {
         headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
       });
       results.push({ name: "API", status: res.ok ? "ok" : "degraded", detail: res.ok ? undefined : `HTTP ${res.status}` });

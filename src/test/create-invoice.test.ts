@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCreateInvoice, useDeleteInvoice } from "@/hooks/useInvoices";
 
-const state = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), invalidateQueries: vi.fn() }));
+const state = vi.hoisted(() => ({ deleted: {} as { data: unknown; error: unknown }, insert: vi.fn(), rpc: vi.fn(), from: vi.fn(), invalidateQueries: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: state.rpc, from: state.from } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@tanstack/react-query", () => ({
@@ -22,7 +22,9 @@ const input = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.from.mockReturnValue({ insert: () => Promise.resolve({ error: null }), delete: () => ({ eq: () => Promise.resolve({ error: null }) }) });
+  state.deleted = { data: { invoice_number: "2026-001", total: 121, client_id: "c" }, error: null };
+  state.insert.mockResolvedValue({ error: null });
+  state.from.mockReturnValue({ insert: state.insert, delete: () => ({ eq: () => ({ select: () => ({ maybeSingle: () => Promise.resolve(state.deleted) }) }) }) });
 });
 
 describe("creating an invoice", () => {
@@ -46,4 +48,18 @@ it("refreshes the released hours, expenses, fees and advances after a deletion",
   await useDeleteInvoice().mutateAsync("inv");
   const keys = state.invalidateQueries.mock.calls.map(([q]) => q.queryKey[0]);
   expect(keys).toEqual(expect.arrayContaining(["invoices", "time_entries", "expenses", "client_flat_fees", "advance_deductions", "closing_inputs"]));
+});
+
+it("leaves a trace of a deleted invoice", async () => {
+  await useDeleteInvoice().mutateAsync("inv");
+  expect(state.insert).toHaveBeenCalledExactlyOnceWith({
+    user_id: "me", action: "delete_invoice", table_name: "invoices", record_id: "inv",
+    details: { invoice_number: "2026-001", total: 121, client_id: "c" },
+  });
+});
+
+it("does not report a deletion that did not happen", async () => {
+  state.deleted = { data: null, error: null };
+  await expect(useDeleteInvoice().mutateAsync("inv")).rejects.toThrow("Facture introuvable");
+  expect(state.insert).not.toHaveBeenCalled();
 });

@@ -56,6 +56,8 @@ import type { Database } from "@/integrations/supabase/types";
 type MandateType = Database["public"]["Enums"]["mandate_type"];
 type MandateStatus = Database["public"]["Enums"]["mandate_status"];
 
+const VAT_FREQUENCY_LABELS: Record<string, string> = { monthly: "mensuelle", quarterly: "trimestrielle", none: "aucune" };
+
 const mandateTypeLabels: Record<MandateType, string> = {
   vat_returns: "VAT Returns",
   income_tax: "Income Tax",
@@ -221,7 +223,7 @@ export default function ClientDetail() {
               <Badge variant="outline" className="text-xs font-mono">KBO: {(client as any).company_number}</Badge>
             )}
             <Badge variant="outline" className="text-xs">
-              VAT: {(client as any).vat_frequency === "monthly" ? "Monthly" : (client as any).vat_frequency === "none" ? "None" : "Quarterly"}
+              TVA : {VAT_FREQUENCY_LABELS[client.vat_frequency ?? ""] ?? "à compléter"}
             </Badge>
             {(client as any).legal_form && (
               <Badge variant="outline" className="text-xs">{(client as any).legal_form}</Badge>
@@ -540,23 +542,24 @@ export default function ClientDetail() {
             <CardHeader><CardTitle className="text-base">Generate Belgian Deadlines</CardTitle></CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-3">
-                Auto-generate Belgian VAT return deadlines ({(client as any).vat_frequency === "monthly" ? "monthly" : (client as any).vat_frequency === "none" ? "no VAT" : "quarterly"}) and {isBusiness ? "corporate tax (ISOC) + advance payments" : "personal income tax (IPP)"} deadlines for a given year.
+                Crée les échéances belges d'une année : déclarations TVA ({VAT_FREQUENCY_LABELS[client.vat_frequency ?? ""] ?? "périodicité à compléter"}) et {isBusiness ? "impôt des sociétés (ISOC) avec versements anticipés" : "impôt des personnes physiques (IPP)"}.
               </p>
               <div className="flex items-end gap-3">
                 <div className="space-y-2">
-                  <Label>VAT frequency</Label>
+                  <Label>Périodicité TVA</Label>
                   <Select
-                    value={(client as any).vat_frequency || "quarterly"}
+                    value={client.vat_frequency ?? ""}
                     onValueChange={async (v) => {
+                      if (!v) return;
                       await updateClient.mutateAsync({ id: id!, vat_frequency: v });
-                      toast({ title: "VAT frequency updated" });
+                      toast({ title: "Périodicité TVA enregistrée" });
                     }}
                   >
-                    <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-36" aria-label="Périodicité TVA"><SelectValue placeholder="À compléter" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="quarterly">Quarterly</SelectItem>
-                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="monthly">Mensuelle</SelectItem>
+                      <SelectItem value="quarterly">Trimestrielle</SelectItem>
+                      <SelectItem value="none">Aucune</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -573,7 +576,7 @@ export default function ClientDetail() {
                 </div>
                 <Button
                   className="gap-2"
-                  disabled={generateBelgianDeadlines.isPending}
+                  disabled={generateBelgianDeadlines.isPending || !client.vat_frequency}
                   onClick={async () => {
                     const yearEl = document.getElementById("deadline-year") as HTMLButtonElement;
                     const year = parseInt(yearEl?.textContent || String(new Date().getFullYear()));
@@ -581,7 +584,7 @@ export default function ClientDetail() {
                       const result = await generateBelgianDeadlines.mutateAsync({
                         clientId: id!,
                         clientType: clientType as "business" | "physical_person",
-                        vatFrequency: ((client as any).vat_frequency || "quarterly") as "monthly" | "quarterly" | "none",
+                        vatFrequency: client.vat_frequency as "monthly" | "quarterly" | "none",
                         year,
                       });
                       toast({

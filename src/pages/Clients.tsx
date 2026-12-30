@@ -5,7 +5,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Search, Trash2, Eye, User, Building2, Lock } from "lucide-react";
+import { Plus, Search, Trash2, Eye, User, Building2, Lock, ListChecks } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -23,6 +23,8 @@ import PeppolStatusBadge from "@/components/PeppolStatusBadge";
 import { UpgradeModal, useUpgradeModal } from "@/components/UpgradeModal";
 import { useMemo } from "react";
 import AdminPulseImportDialog from "@/components/adminpulse/AdminPulseImportDialog";
+import CompleteClientsDialog from "@/components/CompleteClientsDialog";
+import { needsCompletion } from "@/lib/clientCompletion";
 
 export default function Clients() {
   const { data: clients = [], isLoading } = useClients();
@@ -30,6 +32,8 @@ export default function Clients() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const [completing, setCompleting] = useState(false);
+  const toComplete = useMemo(() => clients.filter(needsCompletion).length, [clients]);
   const { isFreemium, clientLimit } = useSubscription();
   const atClientLimit = clients.length >= clientLimit;
   const upgradeModal = useUpgradeModal();
@@ -76,6 +80,12 @@ export default function Clients() {
           <p className="text-sm text-muted-foreground">{clients.length} client{clients.length !== 1 ? "s" : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+        {toComplete > 0 && (
+          <Button variant="outline" onClick={() => setCompleting(true)} className="gap-2">
+            <ListChecks className="h-4 w-4" />
+            Compléter les fiches ({toComplete})
+          </Button>
+        )}
         <AdminPulseImportDialog />
         <Button onClick={() => atClientLimit ? (isFreemium ? upgradeModal.show() : navigate("/pricing")) : navigate("/clients/new")} className="gap-2">
           {atClientLimit ? <Lock className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -184,6 +194,7 @@ export default function Clients() {
         </Table>
       </div>
 
+      <CompleteClientsDialog open={completing} onOpenChange={setCompleting} clients={clients} />
       <UpgradeModal open={upgradeModal.open} onOpenChange={upgradeModal.setOpen} />
     </div>
   );

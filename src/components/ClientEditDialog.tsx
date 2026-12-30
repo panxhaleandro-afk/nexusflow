@@ -30,7 +30,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
     contact_person: "",
     status: "active",
     client_type: "business",
-    vat_frequency: "quarterly",
+    vat_frequency: "",
     preferred_language: "fr",
     vat_payment_reference: "",
     va_payment_reference: "",
@@ -61,7 +61,7 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
         contact_person: client.contact_person || "",
         status: client.status || "active",
         client_type: client.client_type || "business",
-        vat_frequency: client.vat_frequency || "quarterly",
+        vat_frequency: client.vat_frequency || "", // unknown stays unknown
         preferred_language: (client as any).preferred_language || "fr",
         vat_payment_reference: (client as any).vat_payment_reference || "",
         va_payment_reference: (client as any).va_payment_reference || "",
@@ -285,8 +285,8 @@ export default function ClientEditDialog({ client, open, onOpenChange }: ClientE
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
                 <Label>Fréquence TVA</Label>
-                <Select value={form.vat_frequency} onValueChange={(v) => update("vat_frequency", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Select value={form.vat_frequency} onValueChange={(v) => v && update("vat_frequency", v)}>
+                  <SelectTrigger aria-label="Fréquence TVA"><SelectValue placeholder="À compléter" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="monthly">Mensuelle</SelectItem>
                     <SelectItem value="quarterly">Trimestrielle</SelectItem>
